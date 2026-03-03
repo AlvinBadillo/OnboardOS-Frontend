@@ -1,14 +1,21 @@
-# binaries
-bin/
-*.exe
-*.out
+# dependencies
+node_modules/
+
+# Next.js build
+.next/
+out/
+build/
 
 # env
 .env
+.env.local
 
 # IDE
 .vscode/
 .idea/
 
-# temp
-tmp/
+# logs
+npm-debug.log*
+
+# OS
+.DS_Store
