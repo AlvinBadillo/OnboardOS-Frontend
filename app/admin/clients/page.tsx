@@ -1,0 +1,161 @@
+'use client';
+
+import Link from 'next/link';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+
+import { useDevUser } from '../../../components/providers/dev-user-context';
+import { useToast } from '../../../components/providers/toast-context';
+import CopyIdButton from '../../../components/ui/copy-id-button';
+import Pagination from '../../../components/ui/pagination';
+import { EmptyState, LoadingState } from '../../../components/ui/page-states';
+import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
+import { formatDate } from '../../../lib/format';
+import { ApiError, Client, CreateClientPayload } from '../../../types';
+
+const defaultForm: CreateClientPayload = {
+  name: '',
+  business_email: '',
+  primary_contact_name: '',
+  primary_contact_email: '',
+  phone_number: '',
+  country_region: 'PR',
+  status: 'draft',
+  confirm_duplicate: false,
+};
+
+const PAGE_SIZE = 10;
+
+export default function ClientsPage() {
+  const { userId } = useDevUser();
+  const { notify } = useToast();
+
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<Client[]>([]);
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [form, setForm] = useState<CreateClientPayload>(defaultForm);
+  const [pendingDuplicatePayload, setPendingDuplicatePayload] = useState<CreateClientPayload | null>(null);
+
+  const hasNextPage = rows.length === PAGE_SIZE;
+
+  async function load() {
+    setLoading(true);
+    try {
+      const result = await apiRequest<Client[]>({
+        path: '/clients',
+        userId,
+        query: { search: search || undefined, limit: PAGE_SIZE, offset },
+      });
+      setRows(result);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId, search, offset]);
+
+  async function create(payload: CreateClientPayload) {
+    try {
+      const created = await apiRequest<{ client_id: string; name: string }>({
+        path: '/clients',
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Client created', description: `${created.name} (${created.client_id})` });
+      setPendingDuplicatePayload(null);
+      setForm(defaultForm);
+      load();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.payload?.requires_confirmation) {
+        setPendingDuplicatePayload(payload);
+        notify({ kind: 'info', title: 'Duplicate warning', description: 'Backend requires confirmation before create.' });
+        return;
+      }
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    await create({ ...form });
+  }
+
+  async function createAnyway() {
+    if (!pendingDuplicatePayload) return;
+    await create({ ...pendingDuplicatePayload, confirm_duplicate: true });
+  }
+
+  const subtitle = useMemo(() => {
+    if (!search) return `Showing ${rows.length} rows`;
+    return `Showing ${rows.length} rows for "${search}"`;
+  }, [rows.length, search]);
+
+  return (
+    <section className="stack">
+      <article className="card">
+        <h2>Clients</h2>
+        <p className="muted">Search + pagination via `GET /clients` and duplicate confirmation via `409` flow.</p>
+      </article>
+
+      <article className="card">
+        <h3>Create Client</h3>
+        <form className="stack" onSubmit={submit}>
+          <div className="grid-2">
+            <label className="field"><span>Name *</span><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label className="field"><span>Business Email *</span><input required type="email" value={form.business_email} onChange={(e) => setForm({ ...form, business_email: e.target.value })} /></label>
+            <label className="field"><span>Primary Contact Name *</span><input required value={form.primary_contact_name} onChange={(e) => setForm({ ...form, primary_contact_name: e.target.value })} /></label>
+            <label className="field"><span>Primary Contact Email *</span><input required type="email" value={form.primary_contact_email} onChange={(e) => setForm({ ...form, primary_contact_email: e.target.value })} /></label>
+            <label className="field"><span>Phone Number *</span><input required value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} /></label>
+            <label className="field"><span>Country / Region *</span><input required value={form.country_region} onChange={(e) => setForm({ ...form, country_region: e.target.value })} /></label>
+            <label className="field"><span>Status</span><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'active' })}><option value="draft">draft</option><option value="active">active</option></select></label>
+            <label className="field"><span>Time Zone</span><input value={form.time_zone || ''} onChange={(e) => setForm({ ...form, time_zone: e.target.value })} /></label>
+            <label className="field span-2"><span>Billing Address</span><input value={form.billing_address || ''} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} /></label>
+            <label className="field span-2"><span>Notes</span><textarea rows={3} value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+          </div>
+          <div className="inline-actions">
+            <button className="button button-primary" type="submit">Create Client</button>
+            {pendingDuplicatePayload ? <button type="button" className="button button-secondary" onClick={createAnyway}>Create anyway</button> : null}
+          </div>
+        </form>
+      </article>
+
+      <article className="card">
+        <div className="inline-actions spread">
+          <div>
+            <h3>Client List</h3>
+            <p className="muted">{subtitle}</p>
+          </div>
+          <input className="search-input" placeholder="Search by client name" value={search} onChange={(e) => {
+            setOffset(0);
+            setSearch(e.target.value);
+          }} />
+        </div>
+
+        {loading ? <LoadingState label="Loading clients..." /> : null}
+        {!loading && rows.length === 0 ? <EmptyState label="No clients found for current filter." /> : null}
+        {!loading && rows.map((item) => (
+          <div className="list-row" key={item.client_id}>
+            <div>
+              <p className="row-title">{item.name}</p>
+              <p className="muted">{item.status} · {formatDate(item.created_at)}</p>
+            </div>
+            <div className="inline-actions">
+              <CopyIdButton value={item.client_id} />
+              <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">Details</Link>
+            </div>
+          </div>
+        ))}
+
+        <Pagination offset={offset} limit={PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
+      </article>
+    </section>
+  );
+}

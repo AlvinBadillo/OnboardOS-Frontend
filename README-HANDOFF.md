@@ -1,0 +1,215 @@
+# Admin UI Handoff README
+
+This document is the project handoff for the current Next.js Admin UI implementation.
+It explains what was built, how data flows, which APIs are wired, and what to do next.
+
+## 1) Current Scope
+
+Implemented frontend scope (Admin-focused):
+- Dashboard
+- Clients
+- Onboarding Templates
+- Phase Template Catalog
+- Step Template Catalog
+
+Implemented without login/auth pages.
+All protected calls rely on `X-User-Id` from a Dev User Header input in the top bar.
+
+## 2) Runtime Architecture
+
+Request path:
+1. UI page/component calls `apiRequest(...)` from `lib/api.ts`
+2. `apiRequest` sends request to same-origin `/api/backend/*`
+3. Next route handler `app/api/backend/[...path]/route.ts` proxies to backend base URL
+4. Backend receives `X-User-Id` header and applies role checks
+
+Why this design:
+- Avoids browser CORS issues
+- Centralizes headers and error shaping
+- Keeps UI code simple and consistent
+
+## 3) Project Structure (Important Files)
+
+- `app/admin/*`: Admin pages
+- `app/admin/layout.tsx`: Admin layout shell
+- `components/admin/*`: nav, shell, dev user header, protected gate
+- `components/providers/dev-user-context.tsx`: localStorage user ID state
+- `components/providers/toast-context.tsx`: global toasts
+- `components/ui/*`: pagination, loading/empty state, copy ID button
+- `lib/api.ts`: centralized request helper + error mapping
+- `types/index.ts`: shared TS models/payloads
+- `docs/admin-ui.md`: compact usage guide
+
+## 4) Route Inventory
+
+- `/admin` Dashboard
+- `/admin/clients` Client list/create
+- `/admin/clients/[client_id]` Client detail
+- `/admin/templates` Template list
+- `/admin/templates/new` Template create
+- `/admin/templates/[template_id]` Template detail + phase operations + phase reorder
+- `/admin/phases` Phase template catalog
+- `/admin/phases/[phase_template_id]` Phase detail/patch/delete + step add/reuse/reorder
+- `/admin/steps` Step template catalog + patch/delete
+
+Also present for future role separation:
+- `/account-manager`
+- `/onboarding-manager`
+
+## 5) API Coverage Matrix
+
+Clients:
+- `GET /clients` wired (search + pagination)
+- `GET /clients/:client_id` wired
+- `POST /clients` wired (includes duplicate-confirmation 409 flow)
+
+Onboarding templates:
+- `GET /onboarding-templates` wired (search + pagination)
+- `GET /onboarding-templates/:template_id` wired
+- `POST /onboarding-templates` wired
+- `POST /onboarding-templates/:template_id/phases` wired
+- `POST /onboarding-templates/:template_id/phases/reuse` wired
+- `POST /onboarding-templates/:template_id/phases/reorder` wired
+
+Phase templates:
+- `GET /phase-templates` wired
+- `PATCH /phase-templates/:phase_template_id` wired
+- `DELETE /phase-templates/:phase_template_id` wired
+
+Step templates:
+- `GET /step-templates` wired
+- `POST /phase-templates/:phase_template_id/steps` wired
+- `POST /phase-templates/:phase_template_id/steps/reuse` wired
+- `POST /phase-templates/:phase_template_id/steps/reorder` wired
+- `PATCH /step-templates/:step_template_id` wired
+- `DELETE /step-templates/:step_template_id` wired
+
+## 6) Data Contracts Used by UI
+
+Canonical TS models are in `types/index.ts`:
+- `Client`
+- `OnboardingTemplate`
+- `TemplatePhase`
+- `TemplateTask`
+- `PhaseTemplate`
+- `StepTemplate`
+- `CreateClientPayload`
+- `CreateOnboardingTemplatePayload`
+- `CreateTemplatePhasePayload`
+- `CreateTemplateTaskPayload`
+- `CreateStepPayload`
+- `ReorderPhasesPayload`
+- `ReorderStepsPayload`
+
+Error model:
+- `ApiError` + `ApiErrorPayload`
+- status-aware message normalization in `normalizeErrorMessage(...)`
+
+## 7) Dev User Header and Auth Behavior
+
+- Header required by backend for protected routes: `X-User-Id`
+- UI source of truth: localStorage key `dev_user_id_header`
+- If empty, protected UI is blocked by `ProtectedGate` and user is prompted inline
+- No auth pages are intentionally implemented
+
+## 8) Error UX Mapping
+
+Mapped in `lib/api.ts` and surfaced in toast notifications:
+- `400` Validation failed
+- `401` Missing X-User-Id
+- `403` Insufficient permissions
+- `404` Not found
+- `409` Conflict (includes duplicate/ordering details when provided)
+
+## 9) Search + Pagination Behavior
+
+Implemented where backend supports it:
+- `/clients?search=&limit=&offset=`
+- `/onboarding-templates?search=&limit=&offset=`
+
+Current pagination strategy:
+- Cursorless offset pagination
+- Page size currently `10`
+- Next page enabled when returned row count equals page size
+
+## 10) Ordering UX
+
+Phases:
+- Template detail page supports up/down reordering
+- Save calls `POST /onboarding-templates/:template_id/phases/reorder`
+- Sends full `phase_template_ids` array
+
+Steps:
+- Phase detail page supports up/down reordering
+- Save calls `POST /phase-templates/:phase_template_id/steps/reorder`
+- Sends full `step_template_ids` array
+
+## 11) Setup and Run
+
+Environment:
+```bash
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+```
+
+Run:
+```bash
+npm install
+npm run dev
+```
+
+Open:
+```text
+http://localhost:3000/admin
+```
+
+## 12) Known Environment Issue (Important)
+
+In this workspace, old Next build folders are root-owned and can block builds:
+- `.next`
+- `.next-local`
+- `.next-user`
+
+If build/dev fails with `EACCES .../.next*/trace`, run:
+```bash
+sudo chown -R $USER:$USER .next .next-local .next-user 2>/dev/null || true
+rm -rf .next .next-local .next-user
+```
+
+Then run:
+```bash
+npm run dev
+```
+
+## 13) Validation Status
+
+- TypeScript check passes:
+  - `npx tsc --noEmit`
+- `next lint` currently triggers Next.js interactive migration prompt in this repo
+  - not used as blocking CI signal yet
+
+## 14) How To Extend Safely
+
+When adding new backend endpoints:
+1. Add/extend payload + response types in `types/index.ts`
+2. Add API call in page/component via `apiRequest(...)`
+3. Reuse existing error normalization/toasts
+4. Keep IDs selected from list/catalog APIs (no hardcoded UUIDs)
+5. Re-run:
+```bash
+npx tsc --noEmit
+```
+
+## 15) Suggested Next Improvements
+
+- Add reusable data hooks (`useClients`, `useTemplates`, etc.) to reduce duplicate page logic
+- Add stronger form validation with zod/react-hook-form
+- Add active-tab styling in top admin nav
+- Add optimistic updates for reorder interactions
+- Add lightweight E2E checks for critical flows
+
+---
+
+Owner handoff summary:
+- The app is operational for admin template/client management with current APIs.
+- Data flow and contracts are centralized.
+- No fake endpoints were introduced.

@@ -6,13 +6,14 @@ const BACKEND_BASE_URL =
 export const dynamic = 'force-dynamic';
 
 type RouteContext = {
-  params: {
+  params: Promise<{
     path: string[];
-  };
+  }>;
 };
 
-async function proxyRequest(request: NextRequest, { params }: RouteContext) {
-  const path = params.path?.join('/') || '';
+async function proxyRequest(request: NextRequest, context: RouteContext) {
+  const { path: segments } = await context.params;
+  const path = segments?.join('/') || '';
   const upstreamUrl = new URL(
     `${BACKEND_BASE_URL.replace(/\/$/, '')}/${path}`,
   );

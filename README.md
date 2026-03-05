@@ -173,3 +173,22 @@ docker compose up --build
 ```
 http://localhost:3000
 ```
+
+---
+
+## Admin UI
+
+- Main route: `http://localhost:3000/admin`
+- No login/auth pages are used.
+- Set **Dev User Header (X-User-Id)** in the top bar. This value is saved in `localStorage`.
+- All backend calls go through Next proxy route `/api/backend/*` and forward to `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8080`).
+
+Implemented admin sections:
+- Dashboard
+- Clients (list/search/pagination/create/detail + duplicate-confirm flow)
+- Onboarding Templates (list/search/pagination/create/detail + add phase/reuse phase/reorder phases)
+- Phase Template Catalog (list + detail with edit/delete/reorder steps/add step/reuse step)
+- Step Template Catalog (list + edit + delete + jump to phase)
+
+See [docs/admin-ui.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/admin-ui.md) for detailed usage.
+For full project transfer documentation, see [README-HANDOFF.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README-HANDOFF.md).
