@@ -25,6 +25,9 @@
       ]
     },
     "allowJs": true,
+    "types": [
+      "node"
+    ],
     "incremental": true,
     "plugins": [
       {
