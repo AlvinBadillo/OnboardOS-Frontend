@@ -10,7 +10,14 @@ import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
-import { ApiError, Client, CreateClientPayload } from '../../../types';
+import {
+  ApiError,
+  Client,
+  CreateClientPayload,
+  CreateOnboardingInstancePayload,
+  OnboardingInstance,
+  OnboardingTemplate,
+} from '../../../types';
 
 const defaultForm: CreateClientPayload = {
   name: '',
@@ -35,8 +42,16 @@ export default function ClientsPage() {
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState<CreateClientPayload>(defaultForm);
   const [pendingDuplicatePayload, setPendingDuplicatePayload] = useState<CreateClientPayload | null>(null);
+  const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [adminOverride, setAdminOverride] = useState(false);
+  const [launchingClientId, setLaunchingClientId] = useState('');
 
   const hasNextPage = rows.length === PAGE_SIZE;
+  const publishedTemplates = useMemo(
+    () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
+    [templates],
+  );
 
   async function load() {
     setLoading(true);
@@ -59,6 +74,26 @@ export default function ClientsPage() {
   useEffect(() => {
     load();
   }, [userId, search, offset]);
+
+  useEffect(() => {
+    async function loadTemplates() {
+      try {
+        const result = await apiRequest<OnboardingTemplate[]>({
+          path: '/onboarding-templates',
+          userId,
+          query: { limit: 200, offset: 0 },
+        });
+        setTemplates(result);
+        setSelectedTemplateId((current) => current || result.find((item) => (item.status || '').toLowerCase() === 'published')?.template_id || '');
+      } catch (error) {
+        const msg = normalizeErrorMessage(error);
+        notify({ kind: 'error', title: msg.title, description: msg.description });
+        setTemplates([]);
+      }
+    }
+
+    loadTemplates();
+  }, [userId, notify]);
 
   async function create(payload: CreateClientPayload) {
     try {
@@ -91,6 +126,39 @@ export default function ClientsPage() {
   async function createAnyway() {
     if (!pendingDuplicatePayload) return;
     await create({ ...pendingDuplicatePayload, confirm_duplicate: true });
+  }
+
+  async function startOnboardingForClient(clientId: string) {
+    if (!selectedTemplateId) {
+      notify({ kind: 'info', title: 'Template required', description: 'Select a published template before starting onboarding.' });
+      return;
+    }
+
+    const payload: CreateOnboardingInstancePayload = {
+      client_id: clientId,
+      template_id: selectedTemplateId,
+      admin_override: adminOverride,
+    };
+
+    setLaunchingClientId(clientId);
+    try {
+      const created = await apiRequest<OnboardingInstance>({
+        path: '/onboarding-instances',
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({
+        kind: 'success',
+        title: 'Onboarding started',
+        description: `Pipeline ${created.instance_id} created for client ${clientId}.`,
+      });
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setLaunchingClientId('');
+    }
   }
 
   const subtitle = useMemo(() => {
@@ -139,6 +207,38 @@ export default function ClientsPage() {
           }} />
         </div>
 
+        <div className="panel subtle stack-sm">
+          <p className="muted">Quick action: start onboarding from this list (draft clients only).</p>
+          {publishedTemplates.length === 0 ? (
+            <p className="muted">No published templates found. Create a template with status `published` first.</p>
+          ) : null}
+          <div className="grid-2">
+            <label className="field">
+              <span>Published template</span>
+              <select value={selectedTemplateId} onChange={(event) => setSelectedTemplateId(event.target.value)}>
+                <option value="">Select a template</option>
+                {templates.map((item) => {
+                  const status = (item.status || 'draft').toLowerCase();
+                  const isPublished = status === 'published';
+                  return (
+                    <option key={item.template_id} value={item.template_id} disabled={!isPublished}>
+                      {item.name} v{item.version} · {(item.category || 'general')} · {status}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            <label className="checkbox-inline">
+              <input
+                type="checkbox"
+                checked={adminOverride}
+                onChange={(event) => setAdminOverride(event.target.checked)}
+              />
+              Use admin override
+            </label>
+          </div>
+        </div>
+
         {loading ? <LoadingState label="Loading clients..." /> : null}
         {!loading && rows.length === 0 ? <EmptyState label="No clients found for current filter." /> : null}
         {!loading && rows.map((item) => (
@@ -149,6 +249,15 @@ export default function ClientsPage() {
             </div>
             <div className="inline-actions">
               <CopyIdButton value={item.client_id} />
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => startOnboardingForClient(item.client_id)}
+                disabled={item.status !== 'draft' || launchingClientId === item.client_id}
+                title={item.status !== 'draft' ? 'Client must be draft to start onboarding in current backend rules.' : ''}
+              >
+                {launchingClientId === item.client_id ? 'Starting...' : 'Start Onboarding'}
+              </button>
               <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>

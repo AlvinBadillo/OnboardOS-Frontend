@@ -22,30 +22,53 @@ export default function TemplatesPage() {
   const [rows, setRows] = useState<OnboardingTemplate[]>([]);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [publishingTemplateId, setPublishingTemplateId] = useState('');
 
   const hasNextPage = rows.length === PAGE_SIZE;
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const result = await apiRequest<OnboardingTemplate[]>({
-          path: '/onboarding-templates',
-          userId,
-          query: { search: search || undefined, limit: PAGE_SIZE, offset },
-        });
-        setRows(result);
-      } catch (error) {
-        const msg = normalizeErrorMessage(error);
-        notify({ kind: 'error', title: msg.title, description: msg.description });
-        setRows([]);
-      } finally {
-        setLoading(false);
-      }
+  async function load() {
+    setLoading(true);
+    try {
+      const result = await apiRequest<OnboardingTemplate[]>({
+        path: '/onboarding-templates',
+        userId,
+        query: { search: search || undefined, limit: PAGE_SIZE, offset },
+      });
+      setRows(result);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+      setRows([]);
+    } finally {
+      setLoading(false);
     }
+  }
 
+  useEffect(() => {
     load();
   }, [userId, search, offset, notify]);
+
+  async function publishTemplate(templateID: string) {
+    setPublishingTemplateId(templateID);
+    try {
+      const updated = await apiRequest<OnboardingTemplate>({
+        path: `/onboarding-templates/${templateID}/publish`,
+        method: 'PATCH',
+        userId,
+      });
+      notify({
+        kind: 'success',
+        title: 'Template published',
+        description: `${updated.name} is now ${updated.status || 'published'}.`,
+      });
+      await load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPublishingTemplateId('');
+    }
+  }
 
   return (
     <section className="stack">
@@ -79,10 +102,24 @@ export default function TemplatesPage() {
           <div key={item.template_id} className="list-row">
             <div>
               <p className="row-title">{item.name}</p>
-              <p className="muted">v{item.version} · {formatDate(item.created_at)}</p>
+              <p className="muted">
+                v{item.version} · status: {(item.status || 'draft')} · category: {(item.category || 'general')} · {formatDate(item.created_at)}
+              </p>
             </div>
             <div className="inline-actions">
               <CopyIdButton value={item.template_id} />
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => publishTemplate(item.template_id)}
+                disabled={(item.status || 'draft').toLowerCase() === 'published' || publishingTemplateId === item.template_id}
+              >
+                {publishingTemplateId === item.template_id
+                  ? 'Publishing...'
+                  : (item.status || 'draft').toLowerCase() === 'published'
+                    ? 'Published'
+                    : 'Publish'}
+              </button>
               <Link href={`/admin/templates/${item.template_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>
