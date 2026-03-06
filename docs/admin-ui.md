@@ -1,0 +1,58 @@
+# Admin UI
+
+## Overview
+
+This frontend provides a practical admin workspace for managing clients, onboarding templates, phase templates, and step templates.
+
+Routes:
+- `/admin` Dashboard
+- `/admin/clients`
+- `/admin/clients/[client_id]`
+- `/admin/templates`
+- `/admin/templates/new`
+- `/admin/templates/[template_id]`
+- `/admin/phases`
+- `/admin/phases/[phase_template_id]`
+- `/admin/steps`
+
+## Dev User Header (`X-User-Id`)
+
+- No login page is used.
+- Every protected request includes `X-User-Id`.
+- Set it from the top bar input **Dev User Header (X-User-Id)**.
+- The value is stored in `localStorage` under `dev_user_id_header`.
+- If missing, pages are blocked with an inline prompt.
+
+## Networking
+
+- Browser requests use same-origin `/api/backend/*`.
+- Next.js route handler proxies to backend base URL (`NEXT_PUBLIC_API_BASE_URL`).
+- This avoids browser CORS issues.
+
+## Run
+
+1. Set env vars (`.env` or `.env.local`):
+```bash
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+```
+2. Install deps:
+```bash
+npm install
+```
+3. Start dev server:
+```bash
+npm run dev
+```
+4. Open:
+```text
+http://localhost:3000/admin
+```
+
+## Error Handling
+
+UI maps backend errors as:
+- `400`: validation failed
+- `401`: missing `X-User-Id`
+- `403`: insufficient permissions
+- `404`: not found
+- `409`: conflict + backend detail/matches when provided

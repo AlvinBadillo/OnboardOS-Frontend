@@ -1,0 +1,19 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: development
+    container_name: onboarding-frontend
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: "http://host.docker.internal:8080"
+      NEXT_PUBLIC_DEV_USER_ID: "${NEXT_PUBLIC_DEV_USER_ID:-11111111-1111-1111-1111-111111111111}"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
