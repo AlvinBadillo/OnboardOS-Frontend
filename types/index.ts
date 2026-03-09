@@ -80,6 +80,8 @@ export type OnboardingTemplate = {
   template_id: string;
   name: string;
   version: number;
+  status?: 'draft' | 'published' | string;
+  category?: string;
   created_at?: string;
   phases: TemplatePhase[];
 };
@@ -100,7 +102,84 @@ export type CreateTemplatePhasePayload = {
 export type CreateOnboardingTemplatePayload = {
   name: string;
   status?: 'draft' | 'published';
+  category?: string;
   phases: CreateTemplatePhasePayload[];
+};
+
+export type StepInstance = {
+  step_instance_id: string;
+  step_template_id: string;
+  name: string;
+  step_order: number;
+  status: string;
+  responsibility: string;
+  owner_user_id?: string | null;
+  opened_at?: string;
+  closed_at?: string | null;
+};
+
+export type PhaseInstance = {
+  phase_instance_id: string;
+  phase_template_id?: string | null;
+  name: string;
+  description?: string | null;
+  phase_order: number;
+  target_duration_days?: number | null;
+  internal_notes?: string | null;
+  is_client_specific: boolean;
+  status: string;
+  steps: StepInstance[];
+};
+
+export type OnboardingInstance = {
+  instance_id: string;
+  client_id: string;
+  template_id: string;
+  status: string;
+  start_date?: string;
+  phases: PhaseInstance[];
+};
+
+export type OnboardingProgress = {
+  total_tasks: number;
+  completed_tasks: number;
+  total_phases: number;
+  completed_phases: number;
+  task_completion_percent: number;
+  is_complete: boolean;
+};
+
+export type OnboardingInstanceDetailResponse = {
+  onboarding_instance: OnboardingInstance;
+  progress: OnboardingProgress;
+};
+
+export type CreateOnboardingInstancePayload = {
+  client_id: string;
+  template_id: string;
+  status?: string;
+  responsibility?: string;
+  admin_override?: boolean;
+};
+
+export type CreateClientPhasePayload = {
+  name: string;
+  description?: string;
+  sequence_position?: number;
+  target_duration_days?: number;
+  internal_notes?: string;
+};
+
+export type UpdateClientPhasePayload = {
+  name: string;
+  description?: string;
+  target_duration_days?: number;
+  internal_notes?: string;
+};
+
+export type AssignStepOwnerPayload = {
+  owner_user_id: string;
+  reason?: string;
 };
 
 export type PhaseTemplate = {

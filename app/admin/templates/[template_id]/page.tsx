@@ -34,6 +34,7 @@ export default function TemplateDetailPage() {
   const [loading, setLoading] = useState(true);
   const [template, setTemplate] = useState<OnboardingTemplate | null>(null);
   const [phaseCatalog, setPhaseCatalog] = useState<PhaseTemplate[]>([]);
+  const [publishing, setPublishing] = useState(false);
 
   const [newPhaseName, setNewPhaseName] = useState('');
   const [newPhaseOrder, setNewPhaseOrder] = useState('');
@@ -167,6 +168,30 @@ export default function TemplateDetailPage() {
     }
   }
 
+  async function publishTemplate() {
+    if (!template) return;
+    setPublishing(true);
+    try {
+      const updated = await apiRequest<OnboardingTemplate>({
+        path: `/onboarding-templates/${template_id}/publish`,
+        method: 'PATCH',
+        userId,
+      });
+      setTemplate(updated);
+      notify({
+        kind: 'success',
+        title: 'Template published',
+        description: `${updated.name} is now ${updated.status || 'published'}.`,
+      });
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPublishing(false);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading template details..." />;
 
   if (!template) {
@@ -184,10 +209,24 @@ export default function TemplateDetailPage() {
         <div className="inline-actions spread">
           <div>
             <h2>{template.name}</h2>
-            <p className="muted">Version {template.version}</p>
+            <p className="muted">
+              Version {template.version} · status: {(template.status || 'draft')} · category: {(template.category || 'general')}
+            </p>
           </div>
           <div className="inline-actions">
             <CopyIdButton value={template.template_id} />
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={publishTemplate}
+              disabled={(template.status || 'draft').toLowerCase() === 'published' || publishing}
+            >
+              {publishing
+                ? 'Publishing...'
+                : (template.status || 'draft').toLowerCase() === 'published'
+                  ? 'Published'
+                  : 'Publish'}
+            </button>
             <Link href="/admin/templates" className="button button-secondary">Back</Link>
           </div>
         </div>
