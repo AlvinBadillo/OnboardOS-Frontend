@@ -20,8 +20,8 @@ export default function AdminShell({ children }: AdminShellProps) {
           <header className="topbar">
             <div>
               <p className="eyebrow">Medido Health</p>
-              <h1>Admin Console</h1>
-              <p className="muted">Template and onboarding management</p>
+              <h1>Onboarding Workspace</h1>
+              <p className="muted">Manage clients, templates, phases, and onboarding progress in one place.</p>
             </div>
             <DevUserHeader />
           </header>

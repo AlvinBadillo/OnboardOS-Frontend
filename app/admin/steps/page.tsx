@@ -94,7 +94,7 @@ export default function StepCatalogPage() {
     <section className="stack">
       <article className="card">
         <h2>Step Template Catalog</h2>
-        <p className="muted">Edit, delete, and jump to parent phase templates.</p>
+        <p className="muted">Update reusable tasks and jump to their parent phase when needed.</p>
       </article>
 
       <article className="card">

@@ -76,7 +76,7 @@ export default function TemplatesPage() {
         <div className="inline-actions spread">
           <div>
             <h2>Onboarding Templates</h2>
-            <p className="muted">Search + pagination via `GET /onboarding-templates`.</p>
+            <p className="muted">Browse, publish, and manage onboarding templates.</p>
           </div>
           <Link href="/admin/templates/new" className="button button-primary">Create Template</Link>
         </div>
@@ -87,7 +87,7 @@ export default function TemplatesPage() {
           <h3>Template List ({rows.length})</h3>
           <input
             className="search-input"
-            placeholder="Search templates"
+            placeholder="Search templates by name"
             value={search}
             onChange={(event) => {
               setOffset(0);

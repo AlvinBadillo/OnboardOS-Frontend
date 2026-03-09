@@ -2,8 +2,8 @@ import { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata = {
-  title: 'Medido Health Onboarding Admin',
-  description: 'Admin frontend for onboarding setup APIs',
+  title: 'Medido Health Onboarding Workspace',
+  description: 'Workspace for onboarding operations and template management',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

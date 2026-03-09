@@ -7,11 +7,11 @@ export default function DevUserHeader() {
 
   return (
     <label className="field compact">
-      <span>Dev User Header (X-User-Id)</span>
+      <span>Working User ID</span>
       <input
         value={userId}
         onChange={(event) => setUserId(event.target.value)}
-        placeholder="Paste UUID here"
+        placeholder="Paste user UUID"
       />
     </label>
   );

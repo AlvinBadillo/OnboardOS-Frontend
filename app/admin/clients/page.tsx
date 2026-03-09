@@ -170,7 +170,7 @@ export default function ClientsPage() {
     <section className="stack">
       <article className="card">
         <h2>Clients</h2>
-        <p className="muted">Search + pagination via `GET /clients` and duplicate confirmation via `409` flow.</p>
+        <p className="muted">Create clients, search records, and launch onboarding from a published template.</p>
       </article>
 
       <article className="card">
@@ -201,14 +201,14 @@ export default function ClientsPage() {
             <h3>Client List</h3>
             <p className="muted">{subtitle}</p>
           </div>
-          <input className="search-input" placeholder="Search by client name" value={search} onChange={(e) => {
+          <input className="search-input" placeholder="Search clients by name" value={search} onChange={(e) => {
             setOffset(0);
             setSearch(e.target.value);
           }} />
         </div>
 
         <div className="panel subtle stack-sm">
-          <p className="muted">Quick action: start onboarding from this list (draft clients only).</p>
+          <p className="muted">Quick action: launch onboarding directly from this list (draft clients only).</p>
           {publishedTemplates.length === 0 ? (
             <p className="muted">No published templates found. Create a template with status `published` first.</p>
           ) : null}
