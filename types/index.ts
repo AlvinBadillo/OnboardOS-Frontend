@@ -211,6 +211,18 @@ export type CreateClientStepPayload = {
   owner_user_id?: string;
 };
 
+export type UpdateStepStatusPayload = {
+  status: string;
+  completion_method?: string;
+};
+
+export type UpdateStepStatusResponse = {
+  step_instance: StepInstance;
+  phase_auto_completed: boolean;
+  phase_reopened: boolean;
+  next_phase_activated: boolean;
+};
+
 export type PhaseTemplate = {
   phase_template_id: string;
   template_id: string;

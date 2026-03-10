@@ -23,6 +23,7 @@ import {
   PhaseInstance,
   StepInstance,
   UpdateClientPhasePayload,
+  UpdateStepStatusResponse,
 } from '../../../../types';
 
 type CreateClientPhaseFormState = {
@@ -51,6 +52,7 @@ const defaultCreateClientPhaseForm: CreateClientPhaseFormState = {
   initial_step_owner_user_id: '',
 };
 
+type StatusInputState = Record<string, string>;
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
 type ClientStepFormState = Record<
   string,
@@ -95,6 +97,7 @@ export default function ClientDetailPage() {
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
+  const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
   const [clientStepForms, setClientStepForms] = useState<ClientStepFormState>({});
 
   const publishedTemplates = useMemo(
@@ -553,6 +556,48 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function updateStepStatus(step: StepInstance) {
+    const newStatus = statusInputs[step.step_instance_id];
+    if (!newStatus || newStatus === step.status) {
+      notify({ kind: 'info', title: 'No change', description: 'Select a different status first.' });
+      return;
+    }
+    if (step.status === 'blocked' && newStatus === 'completed') {
+      notify({ kind: 'info', title: 'Not allowed', description: 'Blocked tasks cannot be completed directly.' });
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<UpdateStepStatusResponse>({
+        path: `/step-instances/${step.step_instance_id}/status`,
+        method: 'PATCH',
+        userId,
+        body: { status: newStatus, completion_method: 'manual' },
+      });
+
+      const parts: string[] = [];
+      if (result.phase_auto_completed) parts.push('phase auto-completed');
+      if (result.phase_reopened) parts.push('phase reopened');
+      if (result.next_phase_activated) parts.push('next phase activated');
+
+      notify({
+        kind: 'success',
+        title: 'Task status updated',
+        description: parts.length > 0 ? parts.join(', ') : undefined,
+      });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
   async function assignStepOwner(step: StepInstance) {
     const form = ownerInputs[step.step_instance_id] || { owner_user_id: step.owner_user_id || '', reason: '' };
     const ownerUserID = form.owner_user_id.trim();
@@ -999,10 +1044,34 @@ export default function ClientDetailPage() {
                           </p>
                           <p className="muted">
                             status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
                         </div>
                         <div className="inline-actions">
                           <CopyIdButton value={step.step_instance_id} />
+                          <select
+                            value={statusInputs[step.step_instance_id] ?? step.status}
+                            onChange={(event) =>
+                              setStatusInputs((prev) => ({
+                                ...prev,
+                                [step.step_instance_id]: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="not_started">not_started</option>
+                            <option value="in_progress">in_progress</option>
+                            <option value="completed" disabled={step.status === 'blocked'}>completed</option>
+                            <option value="skipped">skipped</option>
+                            <option value="blocked">blocked</option>
+                          </select>
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            onClick={() => updateStepStatus(step)}
+                            disabled={!statusInputs[step.step_instance_id] || statusInputs[step.step_instance_id] === step.status}
+                          >
+                            Update Status
+                          </button>
                           <input
                             className="search-input"
                             style={{ minWidth: 190 }}
