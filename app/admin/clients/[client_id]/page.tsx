@@ -101,6 +101,13 @@ export default function ClientDetailPage() {
     () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
     [templates],
   );
+  const orderedPipelinePhases = useMemo(
+    () =>
+      onboardingDetail?.onboarding_instance.phases
+        .slice()
+        .sort((a, b) => a.phase_order - b.phase_order) || [],
+    [onboardingDetail],
+  );
 
   async function loadPipeline(instanceIdOrName: string, options?: PipelineLoadOptions) {
     const lookup = instanceIdOrName.trim();
@@ -395,6 +402,87 @@ export default function ClientDetailPage() {
         await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
       }
     } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function moveClientPhase(phase: PhaseInstance, direction: -1 | 1) {
+    if (!onboardingDetail) return;
+    if (!phase.is_client_specific) {
+      notify({ kind: 'info', title: 'Not supported', description: 'Only client-specific phases can be moved from this page.' });
+      return;
+    }
+    if (phase.status === 'completed') {
+      notify({ kind: 'info', title: 'Not allowed', description: 'Completed phases cannot be reordered.' });
+      return;
+    }
+
+    const maxOrder = Math.max(...orderedPipelinePhases.map((item) => item.phase_order));
+    if (direction < 0 && phase.phase_order <= 1) return;
+    if (direction > 0 && phase.phase_order >= maxOrder) return;
+
+    // Downward moves need +1 offset because original phase still occupies its slot until deleted.
+    const targetSequencePosition = direction > 0 ? phase.phase_order + 2 : phase.phase_order - 1;
+
+    setPipelineLoading(true);
+    let createdPhase: PhaseInstance | null = null;
+    try {
+      const createPhasePayload: CreateClientPhasePayload = {
+        name: phase.name,
+        description: phase.description || undefined,
+        sequence_position: targetSequencePosition,
+        target_duration_days: phase.target_duration_days || undefined,
+        internal_notes: phase.internal_notes || undefined,
+      };
+      createdPhase = await apiRequest<PhaseInstance>({
+        path: `/onboarding-instances/${encodeLookup(onboardingLookupValue(onboardingDetail.onboarding_instance))}/phases`,
+        method: 'POST',
+        userId,
+        body: createPhasePayload,
+      });
+
+      const orderedSteps = phase.steps.slice().sort((a, b) => a.step_order - b.step_order);
+      for (const step of orderedSteps) {
+        const stepPayload: CreateClientStepPayload = {
+          name: step.name,
+          step_order: step.step_order,
+          status: step.status,
+          responsibility: step.responsibility,
+          owner_user_id: step.owner_user_id || undefined,
+        };
+        await apiRequest<StepInstance>({
+          path: `/phase-instances/${createdPhase.phase_instance_id}/steps`,
+          method: 'POST',
+          userId,
+          body: stepPayload,
+        });
+      }
+
+      await apiRequest<{ status: string }>({
+        path: `/phase-instances/${phase.phase_instance_id}/client`,
+        method: 'DELETE',
+        userId,
+        body: {},
+      });
+
+      notify({ kind: 'success', title: 'Phase order updated' });
+      await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+    } catch (error) {
+      if (createdPhase) {
+        try {
+          await apiRequest<{ status: string }>({
+            path: `/phase-instances/${createdPhase.phase_instance_id}/client`,
+            method: 'DELETE',
+            userId,
+            body: {},
+          });
+        } catch {
+          // Best effort rollback only.
+        }
+      }
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
     } finally {
@@ -739,10 +827,8 @@ export default function ClientDetailPage() {
 
           <article className="card stack-sm">
             <h3>Pipeline Phases & Tasks</h3>
-            {onboardingDetail.onboarding_instance.phases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
-            {onboardingDetail.onboarding_instance.phases
-              .slice()
-              .sort((a, b) => a.phase_order - b.phase_order)
+            {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
+            {orderedPipelinePhases
               .map((phase) => (
                 <div key={phase.phase_instance_id} className="panel subtle stack-sm">
                   <div className="inline-actions spread">
@@ -758,6 +844,22 @@ export default function ClientDetailPage() {
                       <CopyIdButton value={phase.phase_instance_id} />
                       {phase.is_client_specific ? (
                         <>
+                          <button
+                            className="button button-ghost"
+                            type="button"
+                            onClick={() => moveClientPhase(phase, -1)}
+                            disabled={phase.status === 'completed' || phase.phase_order <= 1}
+                          >
+                            Up
+                          </button>
+                          <button
+                            className="button button-ghost"
+                            type="button"
+                            onClick={() => moveClientPhase(phase, 1)}
+                            disabled={phase.status === 'completed' || phase.phase_order >= orderedPipelinePhases.length}
+                          >
+                            Down
+                          </button>
                           <button
                             className="button button-ghost"
                             type="button"
