@@ -6,6 +6,7 @@ import { useTheme } from '../providers/theme-provider';
 
 const links = [
   { href: '/admin', label: 'Dashboard', description: 'Overview and quick status' },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles' },
   { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding' },
   { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library' },
   { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog' },

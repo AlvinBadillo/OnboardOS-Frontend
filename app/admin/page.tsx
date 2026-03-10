@@ -124,14 +124,14 @@ export default function AdminDashboardPage() {
           <Link href="/admin/templates" className="button button-secondary">View Templates</Link>
         </div>
         {state.templates.length === 0 ? <EmptyState label="No templates on first page." /> : state.templates.map((item) => (
-          <div className="list-row" key={item.template_id}>
+          <div className="list-row" key={item.template_id || item.name}>
             <div>
               <p className="row-title">{item.name}</p>
               <p className="muted">v{item.version} · {formatDate(item.created_at)}</p>
             </div>
             <div className="inline-actions">
               <CopyIdButton value={item.template_id} />
-              <Link href={`/admin/templates/${item.template_id}`} className="button button-ghost">Details</Link>
+              <Link href={`/admin/templates/${encodeURIComponent(item.template_name || item.name || item.template_id)}`} className="button button-ghost">Details</Link>
             </div>
           </div>
         ))}

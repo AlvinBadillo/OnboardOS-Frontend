@@ -14,7 +14,7 @@ type ContextConfig = {
   items: ContextItem[];
 };
 
-const CONTEXT_BY_SECTION: Record<'dashboard' | 'clients' | 'templates' | 'phases' | 'steps', ContextConfig> = {
+const CONTEXT_BY_SECTION: Record<'dashboard' | 'users' | 'clients' | 'templates' | 'phases' | 'steps', ContextConfig> = {
   dashboard: {
     title: 'Dashboard Shortcuts',
     items: [
@@ -31,6 +31,21 @@ const CONTEXT_BY_SECTION: Record<'dashboard' | 'clients' | 'templates' | 'phases
       {
         label: 'Template Library',
         href: '/admin/templates',
+        activeWhen: () => false,
+      },
+    ],
+  },
+  users: {
+    title: 'User Workspace',
+    items: [
+      {
+        label: 'User Directory',
+        href: '/admin/users',
+        activeWhen: (pathname) => pathname.startsWith('/admin/users'),
+      },
+      {
+        label: 'Client Directory',
+        href: '/admin/clients',
         activeWhen: () => false,
       },
     ],
@@ -111,6 +126,7 @@ const CONTEXT_BY_SECTION: Record<'dashboard' | 'clients' | 'templates' | 'phases
 
 function getSection(pathname: string): keyof typeof CONTEXT_BY_SECTION {
   if (pathname === '/admin') return 'dashboard';
+  if (pathname.startsWith('/admin/users')) return 'users';
   if (pathname.startsWith('/admin/clients')) return 'clients';
   if (pathname.startsWith('/admin/templates')) return 'templates';
   if (pathname.startsWith('/admin/phases')) return 'phases';

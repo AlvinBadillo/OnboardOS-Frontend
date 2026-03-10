@@ -28,6 +28,8 @@ const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
 
 export default function TemplateDetailPage() {
   const { template_id } = useParams<{ template_id: string }>();
+  const templateLookup = decodeURIComponent(template_id);
+  const encodedTemplateLookup = encodeURIComponent(templateLookup);
   const { userId } = useDevUser();
   const { notify } = useToast();
 
@@ -50,7 +52,7 @@ export default function TemplateDetailPage() {
   async function loadTemplate() {
     try {
       const detail = await apiRequest<OnboardingTemplate>({
-        path: `/onboarding-templates/${template_id}`,
+        path: `/onboarding-templates/${encodedTemplateLookup}`,
         userId,
       });
       setTemplate(detail);
@@ -66,7 +68,7 @@ export default function TemplateDetailPage() {
     async function load() {
       setLoading(true);
       const [detail, catalog] = await Promise.allSettled([
-        apiRequest<OnboardingTemplate>({ path: `/onboarding-templates/${template_id}`, userId }),
+        apiRequest<OnboardingTemplate>({ path: `/onboarding-templates/${encodedTemplateLookup}`, userId }),
         apiRequest<PhaseTemplate[]>({ path: '/phase-templates', userId }),
       ]);
 
@@ -86,7 +88,7 @@ export default function TemplateDetailPage() {
     }
 
     load();
-  }, [template_id, userId, notify]);
+  }, [encodedTemplateLookup, userId, notify]);
 
   const orderedPhases: TemplatePhase[] = useMemo(() => {
     if (!template) return [];
@@ -106,9 +108,10 @@ export default function TemplateDetailPage() {
   }
 
   async function savePhaseOrder() {
+    const mutationLookup = encodeURIComponent(template?.template_id || templateLookup);
     try {
       await apiRequest({
-        path: `/onboarding-templates/${template_id}/phases/reorder`,
+        path: `/onboarding-templates/${mutationLookup}/phases/reorder`,
         method: 'POST',
         userId,
         body: { phase_template_ids: phaseOrderIds },
@@ -123,10 +126,11 @@ export default function TemplateDetailPage() {
 
   async function addPhase(event: FormEvent) {
     event.preventDefault();
+    const mutationLookup = encodeURIComponent(template?.template_id || templateLookup);
 
     try {
       await apiRequest({
-        path: `/onboarding-templates/${template_id}/phases`,
+        path: `/onboarding-templates/${mutationLookup}/phases`,
         method: 'POST',
         userId,
         body: {
@@ -148,10 +152,11 @@ export default function TemplateDetailPage() {
 
   async function reusePhase(event: FormEvent) {
     event.preventDefault();
+    const mutationLookup = encodeURIComponent(template?.template_id || templateLookup);
 
     try {
       await apiRequest({
-        path: `/onboarding-templates/${template_id}/phases/reuse`,
+        path: `/onboarding-templates/${mutationLookup}/phases/reuse`,
         method: 'POST',
         userId,
         body: {
@@ -170,10 +175,11 @@ export default function TemplateDetailPage() {
 
   async function publishTemplate() {
     if (!template) return;
+    const encodedTemplateID = encodeURIComponent(template.template_id);
     setPublishing(true);
     try {
       const updated = await apiRequest<OnboardingTemplate>({
-        path: `/onboarding-templates/${template_id}/publish`,
+        path: `/onboarding-templates/${encodedTemplateID}/publish`,
         method: 'PATCH',
         userId,
       });

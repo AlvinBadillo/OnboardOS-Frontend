@@ -60,6 +60,21 @@ export type CreateClientPayload = {
   confirm_duplicate?: boolean;
 };
 
+export type User = {
+  user_id: string;
+  name: string;
+  email: string;
+  is_active: boolean;
+  roles: string[];
+};
+
+export type CreateUserPayload = {
+  name: string;
+  email: string;
+  is_active?: boolean;
+  roles?: string[];
+};
+
 export type TemplateTask = {
   step_template_id: string;
   step_order: number;
@@ -78,6 +93,7 @@ export type TemplatePhase = {
 
 export type OnboardingTemplate = {
   template_id: string;
+  template_name?: string;
   name: string;
   version: number;
   status?: 'draft' | 'published' | string;
@@ -133,8 +149,12 @@ export type PhaseInstance = {
 
 export type OnboardingInstance = {
   instance_id: string;
+  name?: string;
+  instance_name?: string;
+  client_name?: string;
   client_id: string;
   template_id: string;
+  template_name?: string;
   status: string;
   start_date?: string;
   phases: PhaseInstance[];
@@ -156,7 +176,8 @@ export type OnboardingInstanceDetailResponse = {
 
 export type CreateOnboardingInstancePayload = {
   client_id: string;
-  template_id: string;
+  template_id?: string;
+  template_name?: string;
   status?: string;
   responsibility?: string;
   admin_override?: boolean;
@@ -180,6 +201,14 @@ export type UpdateClientPhasePayload = {
 export type AssignStepOwnerPayload = {
   owner_user_id: string;
   reason?: string;
+};
+
+export type CreateClientStepPayload = {
+  name: string;
+  step_order?: number;
+  status?: string;
+  responsibility?: string;
+  owner_user_id?: string;
 };
 
 export type PhaseTemplate = {
