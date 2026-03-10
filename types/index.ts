@@ -144,6 +144,8 @@ export type PhaseInstance = {
   internal_notes?: string | null;
   is_client_specific: boolean;
   status: string;
+  completed_at?: string | null;
+  completed_by_user_id?: string | null;
   steps: StepInstance[];
 };
 
@@ -209,6 +211,18 @@ export type CreateClientStepPayload = {
   status?: string;
   responsibility?: string;
   owner_user_id?: string;
+};
+
+export type CompletePhasePayload = {
+  reason?: string;
+  override: boolean;
+};
+
+export type CompletePhaseResponse = {
+  phase_instance: PhaseInstance;
+  next_phase_activated: boolean;
+  onboarding_completed: boolean;
+  incomplete_tasks: { step_instance_id: string; name: string; status: string }[];
 };
 
 export type UpdateStepStatusPayload = {

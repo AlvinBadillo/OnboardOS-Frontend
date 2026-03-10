@@ -14,6 +14,7 @@ import {
   ApiError,
   AssignStepOwnerPayload,
   Client,
+  CompletePhaseResponse,
   CreateClientPhasePayload,
   CreateClientStepPayload,
   CreateOnboardingInstancePayload,
@@ -556,6 +557,59 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function completePhase(phase: PhaseInstance, override: boolean) {
+    if (phase.status === 'completed') {
+      notify({ kind: 'info', title: 'Already completed', description: 'This phase is already completed.' });
+      return;
+    }
+
+    let reason: string | undefined;
+    if (override) {
+      const incomplete = phase.steps.filter((s) => s.status !== 'completed' && s.status !== 'skipped');
+      const taskList = incomplete.map((s) => `• ${s.name} (${s.status})`).join('\n');
+      const prompt = taskList
+        ? `Override complete with ${incomplete.length} incomplete task(s):\n${taskList}\n\nEnter a reason (required):`
+        : 'Enter a reason for override completion (required):';
+      const input = window.prompt(prompt);
+      if (input === null) return;
+      reason = input.trim();
+      if (!reason) {
+        notify({ kind: 'info', title: 'Reason required', description: 'A reason is required for override completion.' });
+        return;
+      }
+    } else {
+      if (!window.confirm(`Complete phase "${phase.name}"?`)) return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<CompletePhaseResponse>({
+        path: `/phase-instances/${phase.phase_instance_id}/complete`,
+        method: 'PATCH',
+        userId,
+        body: { reason, override },
+      });
+
+      const parts: string[] = ['Phase completed'];
+      if (result.next_phase_activated) parts.push('next phase activated');
+      if (result.onboarding_completed) parts.push('onboarding completed');
+      if (result.incomplete_tasks.length > 0) {
+        parts.push(`${result.incomplete_tasks.length} task(s) were incomplete`);
+      }
+
+      notify({ kind: 'success', title: parts[0], description: parts.slice(1).join(', ') || undefined });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
   async function updateStepStatus(step: StepInstance) {
     const newStatus = statusInputs[step.step_instance_id];
     if (!newStatus || newStatus === step.status) {
@@ -874,7 +928,11 @@ export default function ClientDetailPage() {
             <h3>Pipeline Phases & Tasks</h3>
             {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
             {orderedPipelinePhases
-              .map((phase) => (
+              .map((phase) => {
+                const phaseTasksDone = phase.steps.every((s) => s.status === 'completed' || s.status === 'skipped');
+                const canComplete = phase.status === 'in_progress' || phase.status === 'blocked';
+
+                return (
                 <div key={phase.phase_instance_id} className="panel subtle stack-sm">
                   <div className="inline-actions spread">
                     <div>
@@ -883,10 +941,30 @@ export default function ClientDetailPage() {
                       </p>
                       <p className="muted">
                         status: {phase.status} · client-specific: {String(phase.is_client_specific)}
+                        {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
+                        {phase.completed_by_user_id ? ` · by: ${phase.completed_by_user_id}` : null}
                       </p>
                     </div>
                     <div className="inline-actions">
                       <CopyIdButton value={phase.phase_instance_id} />
+                      {canComplete && phaseTasksDone ? (
+                        <button
+                          className="button button-primary"
+                          type="button"
+                          onClick={() => completePhase(phase, false)}
+                        >
+                          Complete Phase
+                        </button>
+                      ) : null}
+                      {canComplete ? (
+                        <button
+                          className="button button-ghost"
+                          type="button"
+                          onClick={() => completePhase(phase, true)}
+                        >
+                          Override Complete
+                        </button>
+                      ) : null}
                       {phase.is_client_specific ? (
                         <>
                           <button
@@ -1110,7 +1188,8 @@ export default function ClientDetailPage() {
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
           </article>
         </>
       ) : null}
