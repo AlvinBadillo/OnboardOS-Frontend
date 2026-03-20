@@ -45,7 +45,7 @@ export default function PhaseCatalogPage() {
     <section className="stack">
       <article className="card">
         <h2>Phase Template Catalog</h2>
-        <p className="muted">Manage phase templates and jump to phase detail screens.</p>
+        <p className="muted">Review reusable phases and open details to edit structure and order.</p>
       </article>
 
       <article className="card">

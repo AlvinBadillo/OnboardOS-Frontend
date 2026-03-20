@@ -1,21 +1,55 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useTheme } from '../providers/theme-provider';
 
 const links = [
-  { href: '/admin', label: 'Dashboard' },
-  { href: '/admin/clients', label: 'Clients' },
-  { href: '/admin/templates', label: 'Onboarding Templates' },
-  { href: '/admin/phases', label: 'Phase Template Catalog' },
-  { href: '/admin/steps', label: 'Step Template Catalog' },
+  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status' },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles' },
+  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding' },
+  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library' },
+  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog' },
+  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog' },
 ];
 
 export default function AdminNav() {
+  const pathname = usePathname();
+  const { theme, ready, toggleTheme } = useTheme();
+
+  function isActive(href: string) {
+    if (href === '/admin') return pathname === href;
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
+
   return (
-    <nav className="tabs">
-      {links.map((item) => (
-        <Link key={item.href} href={item.href} className="tab-link">
-          {item.label}
-        </Link>
-      ))}
-    </nav>
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <p className="sidebar-brand-eyebrow">Workspace</p>
+        <p className="sidebar-brand-title">Onboarding Admin</p>
+      </div>
+      <p className="sidebar-title">Navigation</p>
+      <nav className="sidebar-nav">
+        {links.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`sidebar-link ${isActive(item.href) ? 'active' : ''}`}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+          >
+            <span className="sidebar-link-title">{item.label}</span>
+            <span className="sidebar-link-description">{item.description}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="sidebar-footer">
+        <button type="button" className="sidebar-theme-toggle" onClick={toggleTheme}>
+          <span className="sidebar-theme-toggle-icon" aria-hidden="true">
+            {theme === 'dark' ? '☀' : '☾'}
+          </span>
+          <span>{ready ? (theme === 'dark' ? 'Switch to Light' : 'Switch to Dark') : 'Toggle Theme'}</span>
+        </button>
+      </div>
+    </aside>
   );
 }

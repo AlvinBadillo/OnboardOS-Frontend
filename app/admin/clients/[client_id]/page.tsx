@@ -11,9 +11,12 @@ import { EmptyState, LoadingState } from '../../../../components/ui/page-states'
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { formatDate } from '../../../../lib/format';
 import {
+  ApiError,
   AssignStepOwnerPayload,
   Client,
+  CompletePhaseResponse,
   CreateClientPhasePayload,
+  CreateClientStepPayload,
   CreateOnboardingInstancePayload,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
@@ -21,6 +24,7 @@ import {
   PhaseInstance,
   StepInstance,
   UpdateClientPhasePayload,
+  UpdateStepStatusResponse,
 } from '../../../../types';
 
 type CreateClientPhaseFormState = {
@@ -29,6 +33,11 @@ type CreateClientPhaseFormState = {
   sequence_position: string;
   target_duration_days: string;
   internal_notes: string;
+  initial_step_name: string;
+  initial_step_order: string;
+  initial_step_status: string;
+  initial_step_responsibility: string;
+  initial_step_owner_user_id: string;
 };
 
 const defaultCreateClientPhaseForm: CreateClientPhaseFormState = {
@@ -37,9 +46,42 @@ const defaultCreateClientPhaseForm: CreateClientPhaseFormState = {
   sequence_position: '',
   target_duration_days: '',
   internal_notes: '',
+  initial_step_name: '',
+  initial_step_order: '',
+  initial_step_status: '',
+  initial_step_responsibility: '',
+  initial_step_owner_user_id: '',
 };
 
+type StatusInputState = Record<string, string>;
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
+type ClientStepFormState = Record<
+  string,
+  {
+    name: string;
+    step_order: string;
+    status: string;
+    responsibility: string;
+    owner_user_id: string;
+  }
+>;
+
+type PipelineLoadOptions = {
+  silent?: boolean;
+  suppressMissingLookupNotice?: boolean;
+};
+
+function encodeLookup(value: string): string {
+  return encodeURIComponent(value.trim());
+}
+
+function templateLookupValue(template?: OnboardingTemplate): string {
+  return (template?.template_id || template?.template_name || template?.name || '').trim();
+}
+
+function onboardingLookupValue(instance: OnboardingInstance): string {
+  return (instance.instance_id || instance.instance_name || instance.name || '').trim();
+}
 
 export default function ClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
@@ -49,18 +91,89 @@ export default function ClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<Client | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [adminOverride, setAdminOverride] = useState(false);
-  const [instanceLookupId, setInstanceLookupId] = useState('');
+  const [instanceLookup, setInstanceLookup] = useState('');
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
+  const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [clientStepForms, setClientStepForms] = useState<ClientStepFormState>({});
 
   const publishedTemplates = useMemo(
     () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
     [templates],
   );
+  const orderedPipelinePhases = useMemo(
+    () =>
+      onboardingDetail?.onboarding_instance.phases
+        .slice()
+        .sort((a, b) => a.phase_order - b.phase_order) || [],
+    [onboardingDetail],
+  );
+
+  async function loadPipeline(instanceIdOrName: string, options?: PipelineLoadOptions) {
+    const lookup = instanceIdOrName.trim();
+    if (!lookup) {
+      if (!options?.suppressMissingLookupNotice) {
+        notify({ kind: 'info', title: 'Missing instance lookup', description: 'Enter an onboarding instance name or ID to load.' });
+      }
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const detail = await apiRequest<OnboardingInstanceDetailResponse>({
+        path: `/onboarding-instances/${encodeLookup(lookup)}`,
+        userId,
+      });
+      setOnboardingDetail(detail);
+      setInstanceLookup(onboardingLookupValue(detail.onboarding_instance));
+    } catch (error) {
+      if (!options?.silent) {
+        const msg = normalizeErrorMessage(error);
+        notify({ kind: 'error', title: msg.title, description: msg.description });
+      }
+      setOnboardingDetail(null);
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function createOnboardingInstance(template: OnboardingTemplate) {
+    const requestByName: CreateOnboardingInstancePayload = {
+      client_id,
+      template_name: template.name,
+      admin_override: adminOverride,
+    };
+    const requestById: CreateOnboardingInstancePayload = {
+      client_id,
+      template_id: template.template_id,
+      admin_override: adminOverride,
+    };
+
+    const requests = template.template_id ? [requestByName, requestById] : [requestByName];
+    let lastError: unknown;
+
+    for (const payload of requests) {
+      try {
+        return await apiRequest<OnboardingInstance>({
+          path: '/onboarding-instances',
+          method: 'POST',
+          userId,
+          body: payload,
+        });
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof ApiError) || ![400, 404].includes(error.status)) {
+          throw error;
+        }
+      }
+    }
+
+    throw lastError;
+  }
 
   useEffect(() => {
     async function load() {
@@ -74,15 +187,48 @@ export default function ClientDetailPage() {
             query: { limit: 200, offset: 0 },
           }),
         ]);
+        let instances: OnboardingInstance[] = [];
+        try {
+          instances = await apiRequest<OnboardingInstance[]>({
+            path: '/onboarding-instances',
+            userId,
+            query: { search: row.name, limit: 200, offset: 0 },
+          });
+        } catch {
+          instances = [];
+        }
 
         setClient(row);
         setTemplates(availableTemplates);
-        setSelectedTemplateId((current) => current || availableTemplates.find((item) => (item.status || '').toLowerCase() === 'published')?.template_id || '');
+        setSelectedTemplateLookup(
+          (current) =>
+            current ||
+            templateLookupValue(
+              availableTemplates.find((item) => (item.status || '').toLowerCase() === 'published')
+              || availableTemplates[0],
+            ),
+        );
+
+        const assignedInstances = instances.filter(
+          (item) =>
+            item.client_id === client_id ||
+            (item.client_name || '').toLowerCase() === row.name.toLowerCase(),
+        );
+        if (assignedInstances.length > 0) {
+          const preferred = assignedInstances[0];
+          const lookup = onboardingLookupValue(preferred);
+          if (lookup) {
+            await loadPipeline(lookup, { silent: true, suppressMissingLookupNotice: true });
+          }
+        } else {
+          setOnboardingDetail(null);
+        }
       } catch (error) {
         const msg = normalizeErrorMessage(error);
         notify({ kind: 'error', title: msg.title, description: msg.description });
         setClient(null);
         setTemplates([]);
+        setOnboardingDetail(null);
       } finally {
         setLoading(false);
       }
@@ -90,17 +236,6 @@ export default function ClientDetailPage() {
 
     load();
   }, [client_id, userId, notify]);
-
-  if (loading) return <LoadingState label="Loading client details..." />;
-
-  if (!client) {
-    return (
-      <article className="card blocked">
-        <h3>Client not found</h3>
-        <p className="muted">Could not load client details.</p>
-      </article>
-    );
-  }
 
   function optionalString(value: string): string | undefined {
     const out = value.trim();
@@ -115,64 +250,59 @@ export default function ClientDetailPage() {
     return Math.floor(parsed);
   }
 
-  async function loadPipeline(instanceId: string) {
-    const lookup = instanceId.trim();
-    if (!lookup) {
-      notify({ kind: 'info', title: 'Missing instance ID', description: 'Enter an onboarding instance ID to load.' });
+  function getClientStepForm(phaseInstanceID: string) {
+    return clientStepForms[phaseInstanceID] || {
+      name: '',
+      step_order: '',
+      status: '',
+      responsibility: '',
+      owner_user_id: '',
+    };
+  }
+
+  async function startOnboardingFromTemplate() {
+    if (!selectedTemplateLookup) {
+      notify({ kind: 'info', title: 'Template required', description: 'Choose a published template first.' });
+      return;
+    }
+
+    const template = templates.find((item) => templateLookupValue(item) === selectedTemplateLookup);
+    if (!template) {
+      notify({ kind: 'error', title: 'Template not found', description: 'The selected template is no longer available.' });
       return;
     }
 
     setPipelineLoading(true);
     try {
-      const detail = await apiRequest<OnboardingInstanceDetailResponse>({
-        path: `/onboarding-instances/${lookup}`,
-        userId,
+      const created = await createOnboardingInstance(template);
+      const createdLookup = onboardingLookupValue(created);
+
+      notify({
+        kind: 'success',
+        title: 'Onboarding started',
+        description: `Pipeline ${createdLookup || created.instance_id} was created.`,
       });
-      setOnboardingDetail(detail);
-      setInstanceLookupId(detail.onboarding_instance.instance_id);
+
+      if (createdLookup) {
+        await loadPipeline(createdLookup, { suppressMissingLookupNotice: true });
+      }
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
-      setOnboardingDetail(null);
     } finally {
       setPipelineLoading(false);
     }
   }
 
-  async function startOnboardingFromTemplate() {
-    if (!selectedTemplateId) {
-      notify({ kind: 'info', title: 'Template required', description: 'Choose a published template first.' });
-      return;
-    }
+  if (loading) return <LoadingState label="Loading client details..." />;
 
-    const payload: CreateOnboardingInstancePayload = {
-      client_id,
-      template_id: selectedTemplateId,
-      admin_override: adminOverride,
-    };
-
-    setPipelineLoading(true);
-    try {
-      const created = await apiRequest<OnboardingInstance>({
-        path: '/onboarding-instances',
-        method: 'POST',
-        userId,
-        body: payload,
-      });
-
-      notify({
-        kind: 'success',
-        title: 'Onboarding started',
-        description: `Pipeline ${created.instance_id} was created.`,
-      });
-
-      await loadPipeline(created.instance_id);
-    } catch (error) {
-      const msg = normalizeErrorMessage(error);
-      notify({ kind: 'error', title: msg.title, description: msg.description });
-    } finally {
-      setPipelineLoading(false);
-    }
+  if (!client) {
+    return (
+      <article className="card blocked">
+        <h3>Client not found</h3>
+        <p className="muted">Could not load client details.</p>
+      </article>
+    );
   }
 
   async function createClientPhase(event: FormEvent) {
@@ -194,19 +324,169 @@ export default function ClientDetailPage() {
       notify({ kind: 'info', title: 'Phase name required', description: 'Name is required to create a client phase.' });
       return;
     }
+    const initialStepName = createPhaseForm.initial_step_name.trim();
+    if (!initialStepName) {
+      notify({ kind: 'info', title: 'Initial step required', description: 'Add at least one step when creating a client phase.' });
+      return;
+    }
 
     setPipelineLoading(true);
     try {
-      await apiRequest<PhaseInstance>({
-        path: `/onboarding-instances/${onboardingDetail.onboarding_instance.instance_id}/phases`,
+      const instanceLookupValue = onboardingLookupValue(onboardingDetail.onboarding_instance);
+      const createdPhase = await apiRequest<PhaseInstance>({
+        path: `/onboarding-instances/${encodeLookup(instanceLookupValue)}/phases`,
         method: 'POST',
         userId,
         body: payload,
       });
+      const initialStepPayload: CreateClientStepPayload = {
+        name: initialStepName,
+        step_order: optionalPositiveInt(createPhaseForm.initial_step_order),
+        status: optionalString(createPhaseForm.initial_step_status),
+        responsibility: optionalString(createPhaseForm.initial_step_responsibility),
+        owner_user_id: optionalString(createPhaseForm.initial_step_owner_user_id),
+      };
+      await apiRequest<StepInstance>({
+        path: `/phase-instances/${createdPhase.phase_instance_id}/steps`,
+        method: 'POST',
+        userId,
+        body: initialStepPayload,
+      });
       notify({ kind: 'success', title: 'Client phase created' });
       setCreatePhaseForm(defaultCreateClientPhaseForm);
-      await loadPipeline(onboardingDetail.onboarding_instance.instance_id);
+      await loadPipeline(instanceLookupValue, { suppressMissingLookupNotice: true });
     } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function createClientStep(phase: PhaseInstance) {
+    if (!phase.is_client_specific) {
+      notify({ kind: 'info', title: 'Client-specific phase required', description: 'Only client-specific phases support ad-hoc step creation.' });
+      return;
+    }
+
+    const form = getClientStepForm(phase.phase_instance_id);
+    const payload: CreateClientStepPayload = {
+      name: form.name.trim(),
+      step_order: optionalPositiveInt(form.step_order),
+      status: optionalString(form.status),
+      responsibility: optionalString(form.responsibility),
+      owner_user_id: optionalString(form.owner_user_id),
+    };
+
+    if (!payload.name) {
+      notify({ kind: 'info', title: 'Step name required', description: 'Provide a step name before creating.' });
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest<StepInstance>({
+        path: `/phase-instances/${phase.phase_instance_id}/steps`,
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Client step created' });
+      setClientStepForms((prev) => ({
+        ...prev,
+        [phase.phase_instance_id]: {
+          name: '',
+          step_order: '',
+          status: '',
+          responsibility: '',
+          owner_user_id: '',
+        },
+      }));
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function moveClientPhase(phase: PhaseInstance, direction: -1 | 1) {
+    if (!onboardingDetail) return;
+    if (!phase.is_client_specific) {
+      notify({ kind: 'info', title: 'Not supported', description: 'Only client-specific phases can be moved from this page.' });
+      return;
+    }
+    if (phase.status === 'completed') {
+      notify({ kind: 'info', title: 'Not allowed', description: 'Completed phases cannot be reordered.' });
+      return;
+    }
+
+    const maxOrder = Math.max(...orderedPipelinePhases.map((item) => item.phase_order));
+    if (direction < 0 && phase.phase_order <= 1) return;
+    if (direction > 0 && phase.phase_order >= maxOrder) return;
+
+    // Downward moves need +1 offset because original phase still occupies its slot until deleted.
+    const targetSequencePosition = direction > 0 ? phase.phase_order + 2 : phase.phase_order - 1;
+
+    setPipelineLoading(true);
+    let createdPhase: PhaseInstance | null = null;
+    try {
+      const createPhasePayload: CreateClientPhasePayload = {
+        name: phase.name,
+        description: phase.description || undefined,
+        sequence_position: targetSequencePosition,
+        target_duration_days: phase.target_duration_days || undefined,
+        internal_notes: phase.internal_notes || undefined,
+      };
+      createdPhase = await apiRequest<PhaseInstance>({
+        path: `/onboarding-instances/${encodeLookup(onboardingLookupValue(onboardingDetail.onboarding_instance))}/phases`,
+        method: 'POST',
+        userId,
+        body: createPhasePayload,
+      });
+
+      const orderedSteps = phase.steps.slice().sort((a, b) => a.step_order - b.step_order);
+      for (const step of orderedSteps) {
+        const stepPayload: CreateClientStepPayload = {
+          name: step.name,
+          step_order: step.step_order,
+          status: step.status,
+          responsibility: step.responsibility,
+          owner_user_id: step.owner_user_id || undefined,
+        };
+        await apiRequest<StepInstance>({
+          path: `/phase-instances/${createdPhase.phase_instance_id}/steps`,
+          method: 'POST',
+          userId,
+          body: stepPayload,
+        });
+      }
+
+      await apiRequest<{ status: string }>({
+        path: `/phase-instances/${phase.phase_instance_id}/client`,
+        method: 'DELETE',
+        userId,
+        body: {},
+      });
+
+      notify({ kind: 'success', title: 'Phase order updated' });
+      await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+    } catch (error) {
+      if (createdPhase) {
+        try {
+          await apiRequest<{ status: string }>({
+            path: `/phase-instances/${createdPhase.phase_instance_id}/client`,
+            method: 'DELETE',
+            userId,
+            body: {},
+          });
+        } catch {
+          // Best effort rollback only.
+        }
+      }
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
     } finally {
@@ -243,7 +523,7 @@ export default function ClientDetailPage() {
       });
       notify({ kind: 'success', title: 'Client phase updated' });
       if (onboardingDetail) {
-        await loadPipeline(onboardingDetail.onboarding_instance.instance_id);
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
       }
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -267,7 +547,102 @@ export default function ClientDetailPage() {
       });
       notify({ kind: 'success', title: 'Client phase deleted' });
       if (onboardingDetail) {
-        await loadPipeline(onboardingDetail.onboarding_instance.instance_id);
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function completePhase(phase: PhaseInstance, override: boolean) {
+    if (phase.status === 'completed') {
+      notify({ kind: 'info', title: 'Already completed', description: 'This phase is already completed.' });
+      return;
+    }
+
+    let reason: string | undefined;
+    if (override) {
+      const incomplete = phase.steps.filter((s) => s.status !== 'completed' && s.status !== 'skipped');
+      const taskList = incomplete.map((s) => `• ${s.name} (${s.status})`).join('\n');
+      const prompt = taskList
+        ? `Override complete with ${incomplete.length} incomplete task(s):\n${taskList}\n\nEnter a reason (required):`
+        : 'Enter a reason for override completion (required):';
+      const input = window.prompt(prompt);
+      if (input === null) return;
+      reason = input.trim();
+      if (!reason) {
+        notify({ kind: 'info', title: 'Reason required', description: 'A reason is required for override completion.' });
+        return;
+      }
+    } else {
+      if (!window.confirm(`Complete phase "${phase.name}"?`)) return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<CompletePhaseResponse>({
+        path: `/phase-instances/${phase.phase_instance_id}/complete`,
+        method: 'PATCH',
+        userId,
+        body: { reason, override },
+      });
+
+      const parts: string[] = ['Phase completed'];
+      if (result.next_phase_activated) parts.push('next phase activated');
+      if (result.onboarding_completed) parts.push('onboarding completed');
+      if (result.incomplete_tasks.length > 0) {
+        parts.push(`${result.incomplete_tasks.length} task(s) were incomplete`);
+      }
+
+      notify({ kind: 'success', title: parts[0], description: parts.slice(1).join(', ') || undefined });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepStatus(step: StepInstance) {
+    const newStatus = statusInputs[step.step_instance_id];
+    if (!newStatus || newStatus === step.status) {
+      notify({ kind: 'info', title: 'No change', description: 'Select a different status first.' });
+      return;
+    }
+    if (step.status === 'blocked' && newStatus === 'completed') {
+      notify({ kind: 'info', title: 'Not allowed', description: 'Blocked tasks cannot be completed directly.' });
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<UpdateStepStatusResponse>({
+        path: `/step-instances/${step.step_instance_id}/status`,
+        method: 'PATCH',
+        userId,
+        body: { status: newStatus, completion_method: 'manual' },
+      });
+
+      const parts: string[] = [];
+      if (result.phase_auto_completed) parts.push('phase auto-completed');
+      if (result.phase_reopened) parts.push('phase reopened');
+      if (result.next_phase_activated) parts.push('next phase activated');
+
+      notify({
+        kind: 'success',
+        title: 'Task status updated',
+        description: parts.length > 0 ? parts.join(', ') : undefined,
+      });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
       }
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -304,7 +679,7 @@ export default function ClientDetailPage() {
         [step.step_instance_id]: { owner_user_id: ownerUserID, reason: '' },
       }));
       if (onboardingDetail) {
-        await loadPipeline(onboardingDetail.onboarding_instance.instance_id);
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
       }
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -345,7 +720,7 @@ export default function ClientDetailPage() {
       <article className="card stack-sm">
         <h3>Start / Load Onboarding</h3>
         <p className="muted">
-          Assign a published template to create a pipeline, or load an existing pipeline by instance ID.
+          Assign a published template to create a pipeline, or load an existing pipeline by instance name or ID.
         </p>
         {publishedTemplates.length === 0 ? (
           <p className="muted">No published templates found. Create a template with status `published` first.</p>
@@ -354,15 +729,16 @@ export default function ClientDetailPage() {
           <label className="field">
             <span>Published template</span>
             <select
-              value={selectedTemplateId}
-              onChange={(event) => setSelectedTemplateId(event.target.value)}
+              value={selectedTemplateLookup}
+              onChange={(event) => setSelectedTemplateLookup(event.target.value)}
             >
               <option value="">Select a template</option>
               {templates.map((item) => {
                 const status = (item.status || 'draft').toLowerCase();
                 const isPublished = status === 'published';
+                const lookup = templateLookupValue(item);
                 return (
-                  <option key={item.template_id} value={item.template_id} disabled={!isPublished}>
+                  <option key={lookup} value={lookup} disabled={!isPublished}>
                     {item.name} v{item.version} · {(item.category || 'general')} · {status}
                   </option>
                 );
@@ -371,11 +747,11 @@ export default function ClientDetailPage() {
           </label>
 
           <label className="field">
-            <span>Existing onboarding instance ID</span>
+            <span>Existing onboarding instance</span>
             <input
-              value={instanceLookupId}
-              onChange={(event) => setInstanceLookupId(event.target.value)}
-              placeholder="Paste instance_id to load"
+              value={instanceLookup}
+              onChange={(event) => setInstanceLookup(event.target.value)}
+              placeholder="Paste onboarding instance name or ID"
             />
           </label>
         </div>
@@ -393,7 +769,7 @@ export default function ClientDetailPage() {
           <button className="button button-primary" type="button" onClick={startOnboardingFromTemplate}>
             Start Onboarding From Template
           </button>
-          <button className="button button-secondary" type="button" onClick={() => loadPipeline(instanceLookupId)}>
+          <button className="button button-secondary" type="button" onClick={() => loadPipeline(instanceLookup)}>
             Load Pipeline
           </button>
         </div>
@@ -408,7 +784,7 @@ export default function ClientDetailPage() {
               <div>
                 <h3>Onboarding Pipeline</h3>
                 <p className="muted">
-                  instance_id: {onboardingDetail.onboarding_instance.instance_id} · status: {onboardingDetail.onboarding_instance.status}
+                  instance: {onboardingDetail.onboarding_instance.name || onboardingDetail.onboarding_instance.instance_name || onboardingDetail.onboarding_instance.instance_id} · status: {onboardingDetail.onboarding_instance.status}
                 </p>
               </div>
               <div className="inline-actions">
@@ -416,7 +792,7 @@ export default function ClientDetailPage() {
                 <button
                   className="button button-secondary"
                   type="button"
-                  onClick={() => loadPipeline(onboardingDetail.onboarding_instance.instance_id)}
+                  onClick={() => loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance))}
                 >
                   Refresh
                 </button>
@@ -492,6 +868,55 @@ export default function ClientDetailPage() {
                     onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, internal_notes: event.target.value }))}
                   />
                 </label>
+                <label className="field">
+                  <span>Initial step name *</span>
+                  <input
+                    required
+                    value={createPhaseForm.initial_step_name}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_name: event.target.value }))}
+                  />
+                </label>
+                <label className="field">
+                  <span>Initial step order (optional)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={createPhaseForm.initial_step_order}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_order: event.target.value }))}
+                  />
+                </label>
+                <label className="field">
+                  <span>Initial step status (optional)</span>
+                  <select
+                    value={createPhaseForm.initial_step_status}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_status: event.target.value }))}
+                  >
+                    <option value="">Default (not_started)</option>
+                    <option value="not_started">not_started</option>
+                    <option value="in_progress">in_progress</option>
+                    <option value="completed">completed</option>
+                    <option value="skipped">skipped</option>
+                    <option value="blocked">blocked</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Initial step responsibility (optional)</span>
+                  <input
+                    value={createPhaseForm.initial_step_responsibility}
+                    onChange={(event) =>
+                      setCreatePhaseForm((prev) => ({ ...prev, initial_step_responsibility: event.target.value }))
+                    }
+                  />
+                </label>
+                <label className="field span-2">
+                  <span>Initial step owner_user_id (optional)</span>
+                  <input
+                    value={createPhaseForm.initial_step_owner_user_id}
+                    onChange={(event) =>
+                      setCreatePhaseForm((prev) => ({ ...prev, initial_step_owner_user_id: event.target.value }))
+                    }
+                  />
+                </label>
               </div>
               <div className="inline-actions">
                 <button className="button button-primary" type="submit">Create Client Phase</button>
@@ -501,11 +926,13 @@ export default function ClientDetailPage() {
 
           <article className="card stack-sm">
             <h3>Pipeline Phases & Tasks</h3>
-            {onboardingDetail.onboarding_instance.phases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
-            {onboardingDetail.onboarding_instance.phases
-              .slice()
-              .sort((a, b) => a.phase_order - b.phase_order)
-              .map((phase) => (
+            {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
+            {orderedPipelinePhases
+              .map((phase) => {
+                const phaseTasksDone = phase.steps.every((s) => s.status === 'completed' || s.status === 'skipped');
+                const canComplete = phase.status === 'in_progress' || phase.status === 'blocked';
+
+                return (
                 <div key={phase.phase_instance_id} className="panel subtle stack-sm">
                   <div className="inline-actions spread">
                     <div>
@@ -514,12 +941,48 @@ export default function ClientDetailPage() {
                       </p>
                       <p className="muted">
                         status: {phase.status} · client-specific: {String(phase.is_client_specific)}
+                        {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
+                        {phase.completed_by_user_id ? ` · by: ${phase.completed_by_user_id}` : null}
                       </p>
                     </div>
                     <div className="inline-actions">
                       <CopyIdButton value={phase.phase_instance_id} />
+                      {canComplete && phaseTasksDone ? (
+                        <button
+                          className="button button-primary"
+                          type="button"
+                          onClick={() => completePhase(phase, false)}
+                        >
+                          Complete Phase
+                        </button>
+                      ) : null}
+                      {canComplete ? (
+                        <button
+                          className="button button-ghost"
+                          type="button"
+                          onClick={() => completePhase(phase, true)}
+                        >
+                          Override Complete
+                        </button>
+                      ) : null}
                       {phase.is_client_specific ? (
                         <>
+                          <button
+                            className="button button-ghost"
+                            type="button"
+                            onClick={() => moveClientPhase(phase, -1)}
+                            disabled={phase.status === 'completed' || phase.phase_order <= 1}
+                          >
+                            Up
+                          </button>
+                          <button
+                            className="button button-ghost"
+                            type="button"
+                            onClick={() => moveClientPhase(phase, 1)}
+                            disabled={phase.status === 'completed' || phase.phase_order >= orderedPipelinePhases.length}
+                          >
+                            Down
+                          </button>
                           <button
                             className="button button-ghost"
                             type="button"
@@ -541,6 +1004,108 @@ export default function ClientDetailPage() {
                     </div>
                   </div>
 
+                  {phase.is_client_specific ? (
+                    <div className="panel stack-sm">
+                      <p className="row-title">Add Client Step</p>
+                      <div className="grid-2">
+                        <label className="field">
+                          <span>Step name *</span>
+                          <input
+                            value={getClientStepForm(phase.phase_instance_id).name}
+                            onChange={(event) =>
+                              setClientStepForms((prev) => ({
+                                ...prev,
+                                [phase.phase_instance_id]: {
+                                  ...getClientStepForm(phase.phase_instance_id),
+                                  name: event.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Step order (optional)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={getClientStepForm(phase.phase_instance_id).step_order}
+                            onChange={(event) =>
+                              setClientStepForms((prev) => ({
+                                ...prev,
+                                [phase.phase_instance_id]: {
+                                  ...getClientStepForm(phase.phase_instance_id),
+                                  step_order: event.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Status (optional)</span>
+                          <select
+                            value={getClientStepForm(phase.phase_instance_id).status}
+                            onChange={(event) =>
+                              setClientStepForms((prev) => ({
+                                ...prev,
+                                [phase.phase_instance_id]: {
+                                  ...getClientStepForm(phase.phase_instance_id),
+                                  status: event.target.value,
+                                },
+                              }))
+                            }
+                          >
+                            <option value="">Default (not_started)</option>
+                            <option value="not_started">not_started</option>
+                            <option value="in_progress">in_progress</option>
+                            <option value="completed">completed</option>
+                            <option value="skipped">skipped</option>
+                            <option value="blocked">blocked</option>
+                          </select>
+                        </label>
+                        <label className="field">
+                          <span>Responsibility (optional)</span>
+                          <input
+                            value={getClientStepForm(phase.phase_instance_id).responsibility}
+                            onChange={(event) =>
+                              setClientStepForms((prev) => ({
+                                ...prev,
+                                [phase.phase_instance_id]: {
+                                  ...getClientStepForm(phase.phase_instance_id),
+                                  responsibility: event.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field span-2">
+                          <span>owner_user_id (optional)</span>
+                          <input
+                            value={getClientStepForm(phase.phase_instance_id).owner_user_id}
+                            onChange={(event) =>
+                              setClientStepForms((prev) => ({
+                                ...prev,
+                                [phase.phase_instance_id]: {
+                                  ...getClientStepForm(phase.phase_instance_id),
+                                  owner_user_id: event.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="inline-actions">
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          onClick={() => createClientStep(phase)}
+                          disabled={phase.status === 'completed'}
+                        >
+                          Add Client Step
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+
                   {phase.description ? <p className="muted">{phase.description}</p> : null}
                   {phase.steps.length === 0 ? <EmptyState label="No tasks in this phase." /> : null}
                   {phase.steps.map((step) => {
@@ -557,10 +1122,34 @@ export default function ClientDetailPage() {
                           </p>
                           <p className="muted">
                             status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
                         </div>
                         <div className="inline-actions">
                           <CopyIdButton value={step.step_instance_id} />
+                          <select
+                            value={statusInputs[step.step_instance_id] ?? step.status}
+                            onChange={(event) =>
+                              setStatusInputs((prev) => ({
+                                ...prev,
+                                [step.step_instance_id]: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="not_started">not_started</option>
+                            <option value="in_progress">in_progress</option>
+                            <option value="completed" disabled={step.status === 'blocked'}>completed</option>
+                            <option value="skipped">skipped</option>
+                            <option value="blocked">blocked</option>
+                          </select>
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            onClick={() => updateStepStatus(step)}
+                            disabled={!statusInputs[step.step_instance_id] || statusInputs[step.step_instance_id] === step.status}
+                          >
+                            Update Status
+                          </button>
                           <input
                             className="search-input"
                             style={{ minWidth: 190 }}
@@ -599,7 +1188,8 @@ export default function ClientDetailPage() {
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
           </article>
         </>
       ) : null}

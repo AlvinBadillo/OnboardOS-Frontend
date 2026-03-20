@@ -14,6 +14,10 @@ import { OnboardingTemplate } from '../../../types';
 
 const PAGE_SIZE = 10;
 
+function templateLookupValue(template: OnboardingTemplate): string {
+  return (template.template_name || template.name || template.template_id || '').trim();
+}
+
 export default function TemplatesPage() {
   const { userId } = useDevUser();
   const { notify } = useToast();
@@ -49,10 +53,11 @@ export default function TemplatesPage() {
   }, [userId, search, offset, notify]);
 
   async function publishTemplate(templateID: string) {
+    const encodedTemplateID = encodeURIComponent(templateID);
     setPublishingTemplateId(templateID);
     try {
       const updated = await apiRequest<OnboardingTemplate>({
-        path: `/onboarding-templates/${templateID}/publish`,
+        path: `/onboarding-templates/${encodedTemplateID}/publish`,
         method: 'PATCH',
         userId,
       });
@@ -76,7 +81,7 @@ export default function TemplatesPage() {
         <div className="inline-actions spread">
           <div>
             <h2>Onboarding Templates</h2>
-            <p className="muted">Search + pagination via `GET /onboarding-templates`.</p>
+            <p className="muted">Browse, publish, and manage onboarding templates.</p>
           </div>
           <Link href="/admin/templates/new" className="button button-primary">Create Template</Link>
         </div>
@@ -87,7 +92,7 @@ export default function TemplatesPage() {
           <h3>Template List ({rows.length})</h3>
           <input
             className="search-input"
-            placeholder="Search templates"
+            placeholder="Search templates by name"
             value={search}
             onChange={(event) => {
               setOffset(0);
@@ -98,32 +103,35 @@ export default function TemplatesPage() {
 
         {loading ? <LoadingState label="Loading templates..." /> : null}
         {!loading && rows.length === 0 ? <EmptyState label="No templates found." /> : null}
-        {!loading && rows.map((item) => (
-          <div key={item.template_id} className="list-row">
-            <div>
-              <p className="row-title">{item.name}</p>
-              <p className="muted">
-                v{item.version} · status: {(item.status || 'draft')} · category: {(item.category || 'general')} · {formatDate(item.created_at)}
-              </p>
+        {!loading && rows.map((item) => {
+          const lookup = templateLookupValue(item);
+          return (
+            <div key={lookup} className="list-row">
+              <div>
+                <p className="row-title">{item.name}</p>
+                <p className="muted">
+                  v{item.version} · status: {(item.status || 'draft')} · category: {(item.category || 'general')} · {formatDate(item.created_at)}
+                </p>
+              </div>
+              <div className="inline-actions">
+                <CopyIdButton value={item.template_id} />
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => publishTemplate(item.template_id)}
+                  disabled={(item.status || 'draft').toLowerCase() === 'published' || publishingTemplateId === item.template_id}
+                >
+                  {publishingTemplateId === item.template_id
+                    ? 'Publishing...'
+                    : (item.status || 'draft').toLowerCase() === 'published'
+                      ? 'Published'
+                      : 'Publish'}
+                </button>
+                <Link href={`/admin/templates/${encodeURIComponent(lookup)}`} className="button button-ghost">Details</Link>
+              </div>
             </div>
-            <div className="inline-actions">
-              <CopyIdButton value={item.template_id} />
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => publishTemplate(item.template_id)}
-                disabled={(item.status || 'draft').toLowerCase() === 'published' || publishingTemplateId === item.template_id}
-              >
-                {publishingTemplateId === item.template_id
-                  ? 'Publishing...'
-                  : (item.status || 'draft').toLowerCase() === 'published'
-                    ? 'Published'
-                    : 'Publish'}
-              </button>
-              <Link href={`/admin/templates/${item.template_id}`} className="button button-ghost">Details</Link>
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         <Pagination offset={offset} limit={PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
       </article>

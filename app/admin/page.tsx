@@ -90,7 +90,7 @@ export default function AdminDashboardPage() {
     <section className="stack">
       <article className="card">
         <h2>Dashboard</h2>
-        <p className="muted">If backend does not return total counts, we show first-page sample counts.</p>
+        <p className="muted">Quick snapshot of clients, templates, and reusable building blocks.</p>
         <div className="stats-grid">
           <div className="stat-card"><p>Clients</p><strong>showing {state.clientCountSample} (limit=1)</strong></div>
           <div className="stat-card"><p>Templates</p><strong>showing {state.templateCountSample} (limit=1)</strong></div>
@@ -102,7 +102,7 @@ export default function AdminDashboardPage() {
       <article className="card">
         <div className="inline-actions spread">
           <h3>Recent Clients</h3>
-          <Link href="/admin/clients" className="button button-secondary">Open Clients</Link>
+          <Link href="/admin/clients" className="button button-secondary">View Clients</Link>
         </div>
         {state.clients.length === 0 ? <EmptyState label="No clients on first page." /> : state.clients.map((item) => (
           <div className="list-row" key={item.client_id}>
@@ -121,17 +121,17 @@ export default function AdminDashboardPage() {
       <article className="card">
         <div className="inline-actions spread">
           <h3>Recent Templates</h3>
-          <Link href="/admin/templates" className="button button-secondary">Open Templates</Link>
+          <Link href="/admin/templates" className="button button-secondary">View Templates</Link>
         </div>
         {state.templates.length === 0 ? <EmptyState label="No templates on first page." /> : state.templates.map((item) => (
-          <div className="list-row" key={item.template_id}>
+          <div className="list-row" key={item.template_id || item.name}>
             <div>
               <p className="row-title">{item.name}</p>
               <p className="muted">v{item.version} · {formatDate(item.created_at)}</p>
             </div>
             <div className="inline-actions">
               <CopyIdButton value={item.template_id} />
-              <Link href={`/admin/templates/${item.template_id}`} className="button button-ghost">Details</Link>
+              <Link href={`/admin/templates/${encodeURIComponent(item.template_name || item.name || item.template_id)}`} className="button button-ghost">Details</Link>
             </div>
           </div>
         ))}

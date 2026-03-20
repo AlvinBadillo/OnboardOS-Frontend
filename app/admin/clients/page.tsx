@@ -32,6 +32,14 @@ const defaultForm: CreateClientPayload = {
 
 const PAGE_SIZE = 10;
 
+function templateLookupValue(template?: OnboardingTemplate): string {
+  return (template?.template_id || template?.template_name || template?.name || '').trim();
+}
+
+function onboardingLookupValue(instance: OnboardingInstance): string {
+  return (instance.instance_id || instance.instance_name || instance.name || '').trim();
+}
+
 export default function ClientsPage() {
   const { userId } = useDevUser();
   const { notify } = useToast();
@@ -43,7 +51,7 @@ export default function ClientsPage() {
   const [form, setForm] = useState<CreateClientPayload>(defaultForm);
   const [pendingDuplicatePayload, setPendingDuplicatePayload] = useState<CreateClientPayload | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [adminOverride, setAdminOverride] = useState(false);
   const [launchingClientId, setLaunchingClientId] = useState('');
 
@@ -84,7 +92,13 @@ export default function ClientsPage() {
           query: { limit: 200, offset: 0 },
         });
         setTemplates(result);
-        setSelectedTemplateId((current) => current || result.find((item) => (item.status || '').toLowerCase() === 'published')?.template_id || '');
+        setSelectedTemplateLookup(
+          (current) =>
+            current ||
+            templateLookupValue(
+              result.find((item) => (item.status || '').toLowerCase() === 'published') || result[0],
+            ),
+        );
       } catch (error) {
         const msg = normalizeErrorMessage(error);
         notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -129,29 +143,54 @@ export default function ClientsPage() {
   }
 
   async function startOnboardingForClient(clientId: string) {
-    if (!selectedTemplateId) {
+    if (!selectedTemplateLookup) {
       notify({ kind: 'info', title: 'Template required', description: 'Select a published template before starting onboarding.' });
       return;
     }
 
-    const payload: CreateOnboardingInstancePayload = {
-      client_id: clientId,
-      template_id: selectedTemplateId,
-      admin_override: adminOverride,
-    };
+    const template = templates.find((item) => templateLookupValue(item) === selectedTemplateLookup);
+    if (!template) {
+      notify({ kind: 'error', title: 'Template not found', description: 'The selected template is no longer available.' });
+      return;
+    }
 
     setLaunchingClientId(clientId);
     try {
-      const created = await apiRequest<OnboardingInstance>({
-        path: '/onboarding-instances',
-        method: 'POST',
-        userId,
-        body: payload,
-      });
+      const byNamePayload: CreateOnboardingInstancePayload = {
+        client_id: clientId,
+        template_name: template.name,
+        admin_override: adminOverride,
+      };
+      const byIdPayload: CreateOnboardingInstancePayload = {
+        client_id: clientId,
+        template_id: template.template_id,
+        admin_override: adminOverride,
+      };
+
+      let created: OnboardingInstance;
+      try {
+        created = await apiRequest<OnboardingInstance>({
+          path: '/onboarding-instances',
+          method: 'POST',
+          userId,
+          body: byNamePayload,
+        });
+      } catch (error) {
+        if (!(error instanceof ApiError) || ![400, 404].includes(error.status) || !template.template_id) {
+          throw error;
+        }
+        created = await apiRequest<OnboardingInstance>({
+          path: '/onboarding-instances',
+          method: 'POST',
+          userId,
+          body: byIdPayload,
+        });
+      }
+
       notify({
         kind: 'success',
         title: 'Onboarding started',
-        description: `Pipeline ${created.instance_id} created for client ${clientId}.`,
+        description: `Pipeline ${onboardingLookupValue(created)} created for client ${clientId}.`,
       });
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -170,7 +209,7 @@ export default function ClientsPage() {
     <section className="stack">
       <article className="card">
         <h2>Clients</h2>
-        <p className="muted">Search + pagination via `GET /clients` and duplicate confirmation via `409` flow.</p>
+        <p className="muted">Create clients, search records, and launch onboarding from a published template.</p>
       </article>
 
       <article className="card">
@@ -201,27 +240,28 @@ export default function ClientsPage() {
             <h3>Client List</h3>
             <p className="muted">{subtitle}</p>
           </div>
-          <input className="search-input" placeholder="Search by client name" value={search} onChange={(e) => {
+          <input className="search-input" placeholder="Search clients by name" value={search} onChange={(e) => {
             setOffset(0);
             setSearch(e.target.value);
           }} />
         </div>
 
         <div className="panel subtle stack-sm">
-          <p className="muted">Quick action: start onboarding from this list (draft clients only).</p>
+          <p className="muted">Quick action: launch onboarding directly from this list (draft clients only).</p>
           {publishedTemplates.length === 0 ? (
             <p className="muted">No published templates found. Create a template with status `published` first.</p>
           ) : null}
           <div className="grid-2">
             <label className="field">
               <span>Published template</span>
-              <select value={selectedTemplateId} onChange={(event) => setSelectedTemplateId(event.target.value)}>
+              <select value={selectedTemplateLookup} onChange={(event) => setSelectedTemplateLookup(event.target.value)}>
                 <option value="">Select a template</option>
                 {templates.map((item) => {
                   const status = (item.status || 'draft').toLowerCase();
                   const isPublished = status === 'published';
+                  const lookup = templateLookupValue(item);
                   return (
-                    <option key={item.template_id} value={item.template_id} disabled={!isPublished}>
+                    <option key={lookup} value={lookup} disabled={!isPublished}>
                       {item.name} v{item.version} · {(item.category || 'general')} · {status}
                     </option>
                   );
