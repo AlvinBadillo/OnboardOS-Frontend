@@ -162,6 +162,7 @@ export default function ClientsPage() {
     try {
       const byNamePayload: CreateOnboardingInstancePayload = {
         client_id: clientId,
+        template_id: template.template_id,
         template_name: template.name,
         admin_override: adminOverride,
       };

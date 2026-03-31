@@ -1,6 +1,7 @@
 'use client';
 
-import { ReactNode, useEffect, useId } from 'react';
+import { ReactNode, useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 type ModalProps = {
   open: boolean;
@@ -12,6 +13,11 @@ type ModalProps = {
 
 export default function Modal({ open, title, description, onClose, children }: ModalProps) {
   const titleId = useId();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -33,9 +39,9 @@ export default function Modal({ open, title, description, onClose, children }: M
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="modal-root" role="presentation">
       <button className="modal-backdrop" type="button" aria-label={`Close ${title}`} onClick={onClose} />
       <div className="modal-shell" role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -52,6 +58,7 @@ export default function Modal({ open, title, description, onClose, children }: M
           {children}
         </article>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
