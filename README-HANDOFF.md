@@ -187,7 +187,46 @@ npm run dev
 - `next lint` currently triggers Next.js interactive migration prompt in this repo
   - not used as blocking CI signal yet
 
-## 14) How To Extend Safely
+## 14) Playwright E2E Coverage
+
+The repo now includes a Playwright suite for the current admin UI under:
+- `playwright.config.ts`
+- `tests/e2e/*`
+- `tests/fixtures/*`
+- `docs/playwright-user-flows.md`
+
+Current automated inventory:
+- `tests/e2e/smoke.spec.ts`: 3 tests
+- `tests/e2e/users.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/onboarding.spec.ts`: 2 tests
+
+Current total:
+- `12` Playwright tests
+
+Required Playwright env:
+```bash
+PLAYWRIGHT_BASE_URL=http://localhost:3000
+PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
+PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
+PW_ADMIN_USER_ID=<uuid>
+PW_ACCOUNT_MANAGER_USER_ID=<uuid>
+PW_ONBOARDING_MANAGER_USER_ID=<uuid>
+PW_VIEWER_USER_ID=<uuid>
+```
+
+Notes:
+- Tests drive the UI through the frontend proxy route `/api/backend/*`.
+- API-backed setup helpers create disposable records before certain tests.
+- Cleanup is automatic after each test through `tests/fixtures/cleanup.ts`.
+- If the frontend server is already running, use `PLAYWRIGHT_SKIP_WEBSERVER=1` to stop Playwright from starting a second dev server.
+
+Primary docs:
+- [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md): full flow inventory, exact 12-test breakdown, debug mode, cleanup rules, and backlog gaps
+- [README.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README.md): quick-start E2E commands and env setup
+
+## 15) How To Extend Safely
 
 When adding new backend endpoints:
 1. Add/extend payload + response types in `types/index.ts`
@@ -199,7 +238,7 @@ When adding new backend endpoints:
 npx tsc --noEmit
 ```
 
-## 15) Suggested Next Improvements
+## 16) Suggested Next Improvements
 
 - Add reusable data hooks (`useClients`, `useTemplates`, etc.) to reduce duplicate page logic
 - Add stronger form validation with zod/react-hook-form

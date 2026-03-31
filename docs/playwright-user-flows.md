@@ -14,6 +14,7 @@
   - `PW_VIEWER_USER_ID`
 - Test teardown also requires `PLAYWRIGHT_DATABASE_URL`, pointed at the same PostgreSQL database the backend is using for the test run.
 - The shared `api` fixture assigns a unique prefix per test and uses that prefix for disposable records created through UI forms and API helpers.
+- If the frontend dev server is already running, `PLAYWRIGHT_SKIP_WEBSERVER=1` tells Playwright to reuse it instead of starting `npm run dev`.
 
 ## Implemented Flow Catalog
 
@@ -122,32 +123,53 @@
 - The backend clones the published template into a new draft version, then applies the mutation there.
 - Tests must verify the resulting draft-version behavior instead of assuming that the original published template was edited directly.
 
-## Initial Automated Coverage
+## Current Suite Inventory
+
+- `tests/e2e/smoke.spec.ts`: 3 tests
+- `tests/e2e/users.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/onboarding.spec.ts`: 2 tests
+- Current total: `12` Playwright tests
+
+## Current Automated Coverage
 
 ### Smoke And Platform
 
 - Protected gate when no stored user ID exists
 - Admin shell boot with a valid admin user ID
 - Root redirect to `/admin`
-- Proxy-based surfacing of normalized API errors
+- Viewer-session `403` surfacing through the existing toast path
 
 ### Implemented Admin Flows
 
-- Users: list, search, create, duplicate conflict
-- Clients: create, duplicate confirm, search, detail open
+- Users: create, search, duplicate conflict, invalid role validation
+- Clients: create, duplicate warning flow, confirmed conflict behavior, search, detail open, dashboard navigation to detail
 - Templates: create draft, create published, publish from list/detail
 - Template detail: add phase, reuse phase, reorder phases
-- Phase/step management: update/delete phase, add/reuse/reorder step, edit/delete step from catalog
-- Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete/move client-specific phases, create client-specific steps, assign owner
+- Phase/step management: update phase, add/reuse/reorder step, edit step from catalog, jump to phase
+- Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner
 
 ### RBAC And Negative Cases
 
-- Viewer receives blocked or forbidden behavior on admin data pages/actions
-- Missing user ID produces local block and backend `401` behavior where applicable
-- Invalid reorder payloads surface validation errors
-- Completed client-specific phases reject edit/delete actions
-- Invalid owner assignment surfaces validation feedback
-- Published-template mutation results in a new draft version
+- Viewer receives forbidden behavior on an admin-only page
+- Missing user ID produces the local protected-gate block
+- Invalid role input surfaces validation feedback during user creation
+
+## Documented But Not Yet Automated
+
+- Dashboard data-card content verification for clients, templates, phases, and steps
+- Users pagination behavior
+- Clients pagination behavior
+- Template publish from the template detail page
+- Phase delete flow
+- Step template delete flow
+- Client-specific phase move/reorder persistence
+- Invalid phase reorder and step reorder payload handling
+- Completed client-specific phase immutability
+- Invalid owner assignment
+- Published-template mutation cloning behavior
+- Backend `401` verification on forced requests without `X-User-Id`
 
 ## Current Test Breakdown
 
@@ -307,6 +329,8 @@ This section maps the current Playwright files to the exact behaviors each test 
   - `npm run test:e2e:headed`
 - Open Playwright UI mode:
   - `npm run test:e2e:ui`
+- Reuse an already-running frontend server:
+  - `PLAYWRIGHT_SKIP_WEBSERVER=1 npx playwright test --project=chromium --workers=1`
 - UI mode is useful when you want to re-run one test repeatedly, inspect traces, and watch locator resolution interactively.
 
 ### Traces And Videos

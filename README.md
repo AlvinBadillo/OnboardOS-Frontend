@@ -209,7 +209,7 @@ Add these vars to `.env.local` before running browser tests:
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000
 PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
-PLAYWRIGHT_DATABASE_URL=postgres://postgres:postgres@localhost:5432/onboarding_dev?sslmode=disable
+PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
 PW_ADMIN_USER_ID=<uuid>
 PW_ACCOUNT_MANAGER_USER_ID=<uuid>
 PW_ONBOARDING_MANAGER_USER_ID=<uuid>
@@ -223,6 +223,7 @@ Notes:
 - Tests use the frontend proxy route `/api/backend/*` for setup and assertions.
 - Tests are self-enclosed: after each test, the shared fixture deletes any users, clients, templates, onboarding instances, and audit rows created with that test's unique prefix.
 - Automatic cleanup requires `PLAYWRIGHT_DATABASE_URL` to point at the same PostgreSQL database used by the backend under test.
+- If you already have the frontend dev server running, set `PLAYWRIGHT_SKIP_WEBSERVER=1` before running the suite so Playwright reuses the existing app instead of starting another one.
 
 Commands:
 
@@ -231,6 +232,16 @@ npm run test:e2e
 npm run test:e2e:ui
 npm run test:e2e:headed
 ```
+
+Current automated inventory:
+
+- `tests/e2e/smoke.spec.ts`: 3 tests
+- `tests/e2e/users.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/onboarding.spec.ts`: 2 tests
+
+Current total: `12` Playwright tests.
 
 ### Debug Mode
 
