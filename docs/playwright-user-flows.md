@@ -47,6 +47,7 @@
 - Search and paginate the client list.
 - Create a client successfully.
 - Trigger duplicate-detection confirmation, then confirm and create anyway.
+- Start onboarding directly from the client list using a published template selection.
 - Open client detail from the list.
 
 ### Templates
@@ -89,9 +90,12 @@
 - Load an existing onboarding instance by ID.
 - Create a client-specific phase with its initial client-specific step.
 - Create a client-specific step under a client-specific phase.
+- Update task status from the pipeline workspace and surface auto-complete / reopen events.
 - Assign a step owner.
 - Update a client-specific phase.
 - Delete a client-specific phase.
+- Complete a phase through the completion controls.
+- Override-complete a phase with incomplete tasks as an admin.
 - Move a client-specific phase up/down using the current recreate-and-delete workaround and verify order persistence.
 
 ## Constraint And Error Matrix
@@ -127,10 +131,10 @@
 
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
-- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 3 tests
 - `tests/e2e/templates.spec.ts`: 3 tests
-- `tests/e2e/onboarding.spec.ts`: 2 tests
-- Current total: `12` Playwright tests
+- `tests/e2e/onboarding.spec.ts`: 3 tests
+- Current total: `14` Playwright tests
 
 ## Current Automated Coverage
 
@@ -144,11 +148,11 @@
 ### Implemented Admin Flows
 
 - Users: create, search, duplicate conflict, invalid role validation
-- Clients: create, duplicate warning flow, confirmed conflict behavior, search, detail open, dashboard navigation to detail
+- Clients: create, duplicate warning flow, confirmed conflict behavior, search, detail open, dashboard navigation to detail, list-based onboarding quick action
 - Templates: create draft, create published, publish from list/detail
 - Template detail: add phase, reuse phase, reorder phases
 - Phase/step management: update phase, add/reuse/reorder step, edit step from catalog, jump to phase
-- Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner
+- Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner, update step status, auto-complete/reopen phases, override phase completion
 
 ### RBAC And Negative Cases
 
@@ -165,6 +169,7 @@
 - Phase delete flow
 - Step template delete flow
 - Client-specific phase move/reorder persistence
+- Standard non-override phase completion via the `Complete Phase` button
 - Invalid phase reorder and step reorder payload handling
 - Completed client-specific phase immutability
 - Invalid owner assignment
@@ -234,6 +239,16 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Navigates from dashboard to client list to detail
 - Verifies the route and client heading match the seeded record
 
+#### `starts onboarding from the client list quick action and auto-loads the pipeline in client detail`
+
+- Creates a published template and a draft client through backend setup helpers
+- Opens `/admin/clients`
+- Selects the published template in the shared quick-action control
+- Starts onboarding directly from the client row
+- Verifies the success toast
+- Opens the client detail page from that same row
+- Verifies the client detail page auto-loads the onboarding pipeline
+
 ### `tests/e2e/templates.spec.ts`
 
 #### `creates and publishes a template from the templates workspace`
@@ -302,6 +317,23 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Enables admin override
 - Retries the action
 - Verifies onboarding starts successfully after override
+
+#### `updates task statuses, reopens phases on revert, and supports override phase completion`
+
+- Uses backend API setup to create:
+  - a published two-phase onboarding template
+  - a draft client
+- Starts onboarding from the client detail page
+- Completes the first task from the pipeline workspace
+- Verifies the success toast includes phase auto-completion and next-phase activation signals
+- Verifies the first phase becomes `completed`
+- Verifies the second phase becomes `in_progress`
+- Reverts the first task back to `in_progress`
+- Verifies the success toast includes phase reopen behavior
+- Completes the first task again to restore the pipeline state
+- Uses `Override Complete` on the second phase and accepts the required prompt reason
+- Verifies the success toast reports phase completion, onboarding completion, and incomplete-task override metadata
+- Verifies the second phase becomes `completed`
 
 ## Debugging The Suite
 

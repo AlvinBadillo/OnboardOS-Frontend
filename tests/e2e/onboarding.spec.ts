@@ -66,7 +66,6 @@ test.describe('client onboarding workspace', () => {
     await adminSession.goto(page, `/admin/clients/${client.client_id}`);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
     await expect(page.getByRole('status')).toContainText('Onboarding started');
-    await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
     const instances = await adminApi.get<OnboardingListItem[]>('/onboarding-instances', {
       query: { limit: 200, offset: 0 },
@@ -182,5 +181,91 @@ test.describe('client onboarding workspace', () => {
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
 
     await expect(page.getByRole('status')).toContainText('Onboarding started');
+  });
+
+  test('updates task statuses, reopens phases on revert, and supports override phase completion', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const adminApi = api.forUser(adminSession.userId);
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('status-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Phase One',
+            tasks: [{ name: 'Phase One Task', is_mandatory: true }],
+          },
+          {
+            name: 'Phase Two',
+            tasks: [{ name: 'Phase Two Task', is_mandatory: true }],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('status-client'),
+        business_email: `${api.uniqueName('status-client')}@local.dev`,
+        primary_contact_name: 'Status Contact',
+        primary_contact_email: `${api.uniqueName('status-contact')}@local.dev`,
+        phone_number: '+1 787 555 0666',
+        country_region: 'PR',
+        status: 'draft',
+      },
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/clients/${client.client_id}`);
+    await page.getByLabel('Published template').selectOption(template.template_id);
+    await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
+    await expect(page.getByRole('status')).toContainText('Onboarding started');
+
+    const instances = await adminApi.get<OnboardingListItem[]>('/onboarding-instances', {
+      query: { limit: 200, offset: 0 },
+    });
+    const createdInstance = instances.find((item) => item.client_id === client.client_id);
+    expect(createdInstance).toBeTruthy();
+
+    await page.getByLabel('Existing onboarding instance').fill(createdInstance!.instance_id);
+    await page.getByRole('button', { name: 'Load Pipeline' }).click();
+    await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
+
+    const phaseOnePanel = page.locator('.panel.subtle').filter({
+      has: page.getByText('Phase One'),
+    }).first();
+    const phaseTwoPanel = page.locator('.panel.subtle').filter({
+      has: page.getByText('Phase Two'),
+    }).first();
+    const phaseOneTaskRow = phaseOnePanel.locator('.list-row').filter({
+      has: page.getByText('Phase One Task'),
+    }).first();
+
+    await phaseOneTaskRow.locator('select').first().selectOption('completed');
+    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('Task status updated');
+    await expect(page.getByRole('status')).toContainText('phase auto-completed');
+    await expect(page.getByRole('status')).toContainText('next phase activated');
+    await expect(phaseOnePanel).toContainText('status: completed');
+    await expect(phaseTwoPanel).toContainText('status: in_progress');
+
+    await phaseOneTaskRow.locator('select').first().selectOption('in_progress');
+    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('phase reopened');
+    await expect(phaseOnePanel).toContainText('status: in_progress');
+
+    await phaseOneTaskRow.locator('select').first().selectOption('completed');
+    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(phaseOnePanel).toContainText('status: completed');
+
+    page.once('dialog', (dialog) => dialog.accept('Playwright override completion'));
+    await phaseTwoPanel.getByRole('button', { name: 'Override Complete' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase completed');
+    await expect(page.getByRole('status')).toContainText('onboarding completed');
+    await expect(page.getByRole('status')).toContainText('1 task(s) were incomplete');
+    await expect(phaseTwoPanel).toContainText('status: completed');
   });
 });

@@ -198,12 +198,12 @@ The repo now includes a Playwright suite for the current admin UI under:
 Current automated inventory:
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
-- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 3 tests
 - `tests/e2e/templates.spec.ts`: 3 tests
-- `tests/e2e/onboarding.spec.ts`: 2 tests
+- `tests/e2e/onboarding.spec.ts`: 3 tests
 
 Current total:
-- `12` Playwright tests
+- `14` Playwright tests
 
 Required Playwright env:
 ```bash

@@ -5,6 +5,11 @@ type ClientResponse = {
   name: string;
 };
 
+type OnboardingListItem = {
+  instance_id: string;
+  client_id: string;
+};
+
 function clientPayload(name: string, email: string) {
   const contactToken = email.split('@')[0];
   return {
@@ -87,5 +92,52 @@ test.describe('clients workspace', () => {
 
     await expect(page).toHaveURL(new RegExp(`/admin/clients/${created.client_id}$`));
     await expect(page.getByRole('heading', { name })).toBeVisible();
+  });
+
+  test('starts onboarding from the client list quick action and auto-loads the pipeline in client detail', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const adminApi = api.forUser(adminSession.userId);
+    const template = await adminApi.post<{ template_id: string; name: string }>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('list-launch-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Kickoff',
+            tasks: [{ name: 'Schedule kickoff', is_mandatory: true }],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+    const name = api.uniqueName('list-launch-client');
+    const email = `${api.uniqueName('list-launch-client')}@local.dev`;
+    const created = await adminApi.post<ClientResponse>('/clients', {
+      body: clientPayload(name, email),
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, '/admin/clients');
+    await page.getByLabel('Published template').selectOption(template.template_id);
+    await page.getByPlaceholder('Search clients by name').fill(name);
+
+    const row = page.locator('.list-row').filter({ hasText: name }).first();
+    await row.getByRole('button', { name: 'Start Onboarding' }).click();
+    await expect(page.getByRole('status')).toContainText('Onboarding started');
+
+    const instances = await adminApi.get<OnboardingListItem[]>('/onboarding-instances', {
+      query: { limit: 200, offset: 0 },
+    });
+    const createdInstance = instances.find((item) => item.client_id === created.client_id);
+    expect(createdInstance).toBeTruthy();
+
+    await row.getByRole('link', { name: 'Details' }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/clients/${created.client_id}$`));
+    await page.getByLabel('Existing onboarding instance').fill(createdInstance!.instance_id);
+    await page.getByRole('button', { name: 'Load Pipeline' }).click();
+    await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
   });
 });

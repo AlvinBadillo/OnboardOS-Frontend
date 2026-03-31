@@ -237,11 +237,11 @@ Current automated inventory:
 
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
-- `tests/e2e/clients.spec.ts`: 2 tests
+- `tests/e2e/clients.spec.ts`: 3 tests
 - `tests/e2e/templates.spec.ts`: 3 tests
-- `tests/e2e/onboarding.spec.ts`: 2 tests
+- `tests/e2e/onboarding.spec.ts`: 3 tests
 
-Current total: `12` Playwright tests.
+Current total: `14` Playwright tests.
 
 ### Debug Mode
 
