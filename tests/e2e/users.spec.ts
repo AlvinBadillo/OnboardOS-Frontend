@@ -16,6 +16,7 @@ test.describe('users workspace', () => {
       .filter({ has: page.getByRole('heading', { name: 'User Directory' }) });
 
     await adminSession.goto(page, '/admin/users');
+    await page.getByRole('button', { name: 'New User' }).click();
 
     await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
     await createUserCard.getByLabel('Email *').fill(email);
@@ -27,6 +28,7 @@ test.describe('users workspace', () => {
     await page.getByPlaceholder('Search users by name or email').fill(email);
     await expect(userDirectoryCard.locator('.list-row').filter({ hasText: email }).first()).toBeVisible();
 
+    await page.getByRole('button', { name: 'New User' }).click();
     await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
     await createUserCard.getByLabel('Email *').fill(email);
     await createUserCard.getByLabel('Roles (comma-separated)').fill('viewer');
@@ -41,6 +43,7 @@ test.describe('users workspace', () => {
       .filter({ has: page.getByRole('heading', { name: 'Create User' }) });
 
     await adminSession.goto(page, '/admin/users');
+    await page.getByRole('button', { name: 'New User' }).click();
 
     await createUserCard.getByLabel('Name *', { exact: true }).fill(api.uniqueName('broken-user'));
     await createUserCard.getByLabel('Email *').fill(`${api.uniqueName('broken-user')}@local.dev`);

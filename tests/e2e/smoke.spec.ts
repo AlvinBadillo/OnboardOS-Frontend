@@ -15,10 +15,10 @@ test.describe('smoke and access control', () => {
     await adminSession.goto(page, '/');
 
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { name: 'Onboarding Workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboarding Admin' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Dashboard/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Users/i })).toBeVisible();
-    await expect(page.getByText('Working User ID')).toBeVisible();
+    await expect(page.getByLabel('Working User ID')).toBeVisible();
   });
 
   test('surfaces forbidden backend responses for a viewer session', async ({

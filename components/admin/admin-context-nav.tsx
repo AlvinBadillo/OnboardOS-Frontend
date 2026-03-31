@@ -140,7 +140,6 @@ export default function AdminContextNav() {
 
   return (
     <nav className="context-bar" aria-label={config.title}>
-      <p className="context-title">{config.title}</p>
       <div className="context-links">
         {config.items.map((item) => {
           const active = item.activeWhen(pathname);

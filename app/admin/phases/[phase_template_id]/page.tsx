@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
@@ -211,21 +212,41 @@ export default function PhaseDetailPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <div className="inline-actions spread">
-          <div>
-            <h2>{phaseDetail.name}</h2>
-            <p className="muted">Template: {phaseMeta.template_name}</p>
-          </div>
-          <div className="inline-actions">
+      <AdminPageIntro
+        label="Phase Detail"
+        title={phaseDetail.name}
+        description={`Template: ${phaseMeta.template_name}`}
+        actions={(
+          <>
             <CopyIdButton value={phase_template_id} />
             <Link href="/admin/phases" className="button button-secondary">Back</Link>
+          </>
+        )}
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>step count</span>
+              <strong>{phaseDetail.tasks.length}</strong>
+              <span>reusable steps inside this phase</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>phase order</span>
+              <strong>{phaseDetail.phase_order}</strong>
+              <span>current sequence in the parent template</span>
+            </div>
+          </>
+        )}
+      />
+
+      <article className="card workspace-section">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Edit Phase Template</h3>
+            <p className="workspace-section-copy">
+              Update reusable phase metadata here before reordering or adding more steps below.
+            </p>
           </div>
         </div>
-      </article>
-
-      <article className="card">
-        <h3>Edit Phase Template</h3>
         <form className="grid-2" onSubmit={updatePhase}>
           <label className="field"><span>Name</span><input value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
           <label className="field"><span>phase_order</span><input type="number" min={1} value={newPhaseOrder} onChange={(e) => setNewPhaseOrder(e.target.value)} /></label>
@@ -236,15 +257,25 @@ export default function PhaseDetailPage() {
         </form>
       </article>
 
-      <article className="card">
+      <article className="card workspace-section workspace-section-dark">
         <div className="inline-actions spread">
-          <h3>Steps in Phase</h3>
+          <div className="workspace-section-heading">
+            <h3>Steps in Phase</h3>
+            <p className="workspace-section-copy">
+              Reorder reusable steps here, then save once the sequence matches the intended workflow.
+            </p>
+          </div>
           <button className="button button-primary" type="button" onClick={reorderSteps}>Save Step Order</button>
         </div>
         {orderedSteps.length === 0 ? <EmptyState label="No steps in this phase." /> : orderedSteps.map((step, index) => (
           <div key={step.step_template_id} className="list-row">
             <div>
-              <p>{index + 1}. {step.name}</p>
+              <div className="inline-actions">
+                <p className="row-title">{index + 1}. {step.name}</p>
+                {step.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
+                {step.requires_approval ? <AdminStatusPill value="approval" /> : null}
+                {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
+              </div>
               <p className="muted">step_order: {step.step_order} · mandatory: {String(step.is_mandatory)}</p>
             </div>
             <div className="inline-actions">
@@ -256,8 +287,15 @@ export default function PhaseDetailPage() {
         ))}
       </article>
 
-      <article className="card">
-        <h3>Add Step</h3>
+      <article className="card workspace-section">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Add Step</h3>
+            <p className="workspace-section-copy">
+              Add a brand-new reusable step directly into this phase template.
+            </p>
+          </div>
+        </div>
         <form className="stack" onSubmit={addStep}>
           <div className="grid-2">
             <label className="field"><span>Name *</span><input required value={newStepName} onChange={(e) => setNewStepName(e.target.value)} /></label>
@@ -272,8 +310,15 @@ export default function PhaseDetailPage() {
         </form>
       </article>
 
-      <article className="card">
-        <h3>Reuse Step</h3>
+      <article className="card workspace-section">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Reuse Step</h3>
+            <p className="workspace-section-copy">
+              Pull an existing step from the catalog when the behavior already exists elsewhere.
+            </p>
+          </div>
+        </div>
         <form className="grid-2" onSubmit={reuseStep}>
           <label className="field"><span>source_step_template_id</span><select required value={sourceStepTemplateId} onChange={(e) => setSourceStepTemplateId(e.target.value)}><option value="">Select source step</option>{stepCatalog.map((item) => <option key={item.step_template_id} value={item.step_template_id}>{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</option>)}</select></label>
           <label className="field"><span>step_order (optional)</span><input type="number" min={1} value={reuseOrder} onChange={(e) => setReuseOrder(e.target.value)} /></label>

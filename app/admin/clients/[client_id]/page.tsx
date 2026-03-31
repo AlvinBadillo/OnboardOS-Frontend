@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
+import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { formatDate } from '../../../../lib/format';
@@ -83,6 +85,30 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
   return (instance.instance_id || instance.instance_name || instance.name || '').trim();
 }
 
+function instanceDisplayName(instance?: Partial<OnboardingInstance> | null): string {
+  if (!instance) return 'Onboarding Instance';
+  return (
+    (instance.name || instance.instance_name || '').trim()
+    || `Instance ${instance.instance_id?.slice(0, 8) || ''}`.trim()
+  );
+}
+
+function summarizeInstancePhase(phase: PhaseInstance) {
+  const totalSteps = phase.steps.length;
+  const completedSteps = phase.steps.filter(
+    (step) => step.status === 'completed' || step.status === 'skipped',
+  ).length;
+  const blockedSteps = phase.steps.filter((step) => step.status === 'blocked').length;
+  const activeSteps = phase.steps.filter((step) => step.status === 'in_progress').length;
+
+  return {
+    totalSteps,
+    completedSteps,
+    blockedSteps,
+    activeSteps,
+  };
+}
+
 export default function ClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
   const { userId } = useDevUser();
@@ -91,11 +117,13 @@ export default function ClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<Client | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
+  const [clientInstances, setClientInstances] = useState<OnboardingInstance[]>([]);
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [adminOverride, setAdminOverride] = useState(false);
-  const [instanceLookup, setInstanceLookup] = useState('');
+  const [selectedInstanceId, setSelectedInstanceId] = useState('');
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
+  const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
@@ -112,12 +140,32 @@ export default function ClientDetailPage() {
         .sort((a, b) => a.phase_order - b.phase_order) || [],
     [onboardingDetail],
   );
+  const activePipelinePhaseCount = useMemo(
+    () =>
+      orderedPipelinePhases.filter((phase) => phase.status === 'in_progress' || phase.status === 'blocked').length,
+    [orderedPipelinePhases],
+  );
+  const selectedPreviewPhase = useMemo(
+    () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
+    [orderedPipelinePhases, selectedPhaseInstanceId],
+  );
+  const selectedPreviewPhasePosition = useMemo(
+    () =>
+      selectedPreviewPhase
+        ? orderedPipelinePhases.findIndex((phase) => phase.phase_instance_id === selectedPreviewPhase.phase_instance_id) + 1
+        : 0,
+    [orderedPipelinePhases, selectedPreviewPhase],
+  );
+  const selectedPreviewPhaseSummary = useMemo(
+    () => (selectedPreviewPhase ? summarizeInstancePhase(selectedPreviewPhase) : null),
+    [selectedPreviewPhase],
+  );
 
   async function loadPipeline(instanceIdOrName: string, options?: PipelineLoadOptions) {
     const lookup = instanceIdOrName.trim();
     if (!lookup) {
       if (!options?.suppressMissingLookupNotice) {
-        notify({ kind: 'info', title: 'Missing instance lookup', description: 'Enter an onboarding instance name or ID to load.' });
+        notify({ kind: 'info', title: 'Missing instance lookup', description: 'Select an onboarding instance first.' });
       }
       return;
     }
@@ -129,13 +177,25 @@ export default function ClientDetailPage() {
         userId,
       });
       setOnboardingDetail(detail);
-      setInstanceLookup(onboardingLookupValue(detail.onboarding_instance));
+      setSelectedInstanceId(detail.onboarding_instance.instance_id);
+      setSelectedPhaseInstanceId((current) => {
+        if (!current) return null;
+        return detail.onboarding_instance.phases.some((phase) => phase.phase_instance_id === current)
+          ? current
+          : null;
+      });
+      setClientInstances((prev) => {
+        const nextInstance = detail.onboarding_instance;
+        const rest = prev.filter((item) => item.instance_id !== nextInstance.instance_id);
+        return [nextInstance, ...rest];
+      });
     } catch (error) {
       if (!options?.silent) {
         const msg = normalizeErrorMessage(error);
         notify({ kind: 'error', title: msg.title, description: msg.description });
       }
       setOnboardingDetail(null);
+      setSelectedPhaseInstanceId(null);
     } finally {
       setPipelineLoading(false);
     }
@@ -200,6 +260,7 @@ export default function ClientDetailPage() {
 
         setClient(row);
         setTemplates(availableTemplates);
+        setSelectedPhaseInstanceId(null);
         setSelectedTemplateLookup(
           (current) =>
             current ||
@@ -214,13 +275,13 @@ export default function ClientDetailPage() {
             item.client_id === client_id ||
             (item.client_name || '').toLowerCase() === row.name.toLowerCase(),
         );
+        setClientInstances(assignedInstances);
         if (assignedInstances.length > 0) {
           const preferred = assignedInstances[0];
-          const lookup = onboardingLookupValue(preferred);
-          if (lookup) {
-            await loadPipeline(lookup, { silent: true, suppressMissingLookupNotice: true });
-          }
+          setSelectedInstanceId(preferred.instance_id);
+          await loadPipeline(preferred.instance_id, { silent: true, suppressMissingLookupNotice: true });
         } else {
+          setSelectedInstanceId('');
           setOnboardingDetail(null);
         }
       } catch (error) {
@@ -228,7 +289,10 @@ export default function ClientDetailPage() {
         notify({ kind: 'error', title: msg.title, description: msg.description });
         setClient(null);
         setTemplates([]);
+        setClientInstances([]);
+        setSelectedInstanceId('');
         setOnboardingDetail(null);
+        setSelectedPhaseInstanceId(null);
       } finally {
         setLoading(false);
       }
@@ -280,12 +344,12 @@ export default function ClientDetailPage() {
       notify({
         kind: 'success',
         title: 'Onboarding started',
-        description: `Pipeline ${createdLookup || created.instance_id} was created.`,
+        description: `Pipeline ${instanceDisplayName(created)} was created.`,
       });
 
-      if (createdLookup) {
-        await loadPipeline(createdLookup, { suppressMissingLookupNotice: true });
-      }
+      setClientInstances((prev) => [created, ...prev.filter((item) => item.instance_id !== created.instance_id)]);
+      setSelectedInstanceId(created.instance_id);
+      await loadPipeline(createdLookup || created.instance_id, { suppressMissingLookupNotice: true });
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -691,20 +755,34 @@ export default function ClientDetailPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <div className="inline-actions spread">
-          <div>
-            <h2>{client.name}</h2>
-            <p className="muted">Status: {client.status}</p>
-          </div>
-          <div className="inline-actions">
+      <AdminPageIntro
+        label="Client Detail"
+        title={client.name}
+        description={`Status: ${client.status}`}
+        actions={(
+          <>
             <CopyIdButton value={client.client_id} />
             <Link href="/admin/clients" className="button button-secondary">Back</Link>
-          </div>
-        </div>
-      </article>
+          </>
+        )}
+        pulse
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>client status</span>
+              <strong>{client.status}</strong>
+              <span>ready for onboarding when the backend rules allow it</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>published templates</span>
+              <strong>{publishedTemplates.length}</strong>
+              <span>available to start a pipeline for this client</span>
+            </div>
+          </>
+        )}
+      />
 
-      <article className="card details-grid">
+      <article className="card workspace-section workspace-detail-grid">
         <p><strong>Business Email:</strong> {client.business_email || '-'}</p>
         <p><strong>Primary Contact:</strong> {client.primary_contact_name || '-'}</p>
         <p><strong>Primary Contact Email:</strong> {client.primary_contact_email || '-'}</p>
@@ -717,11 +795,15 @@ export default function ClientDetailPage() {
         <p><strong>Updated:</strong> {formatDate(client.updated_at)}</p>
       </article>
 
-      <article className="card stack-sm">
-        <h3>Start / Load Onboarding</h3>
-        <p className="muted">
-          Assign a published template to create a pipeline, or load an existing pipeline by instance name or ID.
-        </p>
+      <article className="card workspace-section stack-sm">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Start / Load Onboarding</h3>
+            <p className="workspace-section-copy">
+              Assign a published template to create a pipeline, or switch between this client&apos;s existing onboarding instances without using raw database IDs.
+            </p>
+          </div>
+        </div>
         {publishedTemplates.length === 0 ? (
           <p className="muted">No published templates found. Create a template with status `published` first.</p>
         ) : null}
@@ -748,13 +830,39 @@ export default function ClientDetailPage() {
 
           <label className="field">
             <span>Existing onboarding instance</span>
-            <input
-              value={instanceLookup}
-              onChange={(event) => setInstanceLookup(event.target.value)}
-              placeholder="Paste onboarding instance name or ID"
-            />
+            <select
+              value={selectedInstanceId}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                setSelectedInstanceId(nextValue);
+                setSelectedPhaseInstanceId(null);
+                if (!nextValue) {
+                  setOnboardingDetail(null);
+                  return;
+                }
+                loadPipeline(nextValue, { suppressMissingLookupNotice: true });
+              }}
+              disabled={clientInstances.length === 0}
+            >
+              <option value="">
+                {clientInstances.length === 0 ? 'No onboarding instances yet' : 'Select an instance'}
+              </option>
+              {clientInstances.map((item) => (
+                <option key={item.instance_id} value={item.instance_id}>
+                  {instanceDisplayName(item)} · {(item.status || 'unknown')} {item.start_date ? `· ${formatDate(item.start_date)}` : ''}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
+
+        <p className="workspace-note instance-selection-note">
+          {onboardingDetail
+            ? `Viewing ${instanceDisplayName(onboardingDetail.onboarding_instance)}. Select another instance above to switch the live flow.`
+            : clientInstances.length > 0
+              ? 'Select one of this client’s existing instances to inspect the live onboarding flow.'
+              : 'Once onboarding starts for this client, its instance will appear here automatically.'}
+        </p>
 
         <label className="checkbox-inline">
           <input
@@ -769,9 +877,11 @@ export default function ClientDetailPage() {
           <button className="button button-primary" type="button" onClick={startOnboardingFromTemplate}>
             Start Onboarding From Template
           </button>
-          <button className="button button-secondary" type="button" onClick={() => loadPipeline(instanceLookup)}>
-            Load Pipeline
-          </button>
+          {onboardingDetail ? (
+            <Link href="#instance-workspace" className="button button-secondary">
+              Jump to Instance
+            </Link>
+          ) : null}
         </div>
       </article>
 
@@ -779,12 +889,12 @@ export default function ClientDetailPage() {
 
       {onboardingDetail ? (
         <>
-          <article className="card stack-sm">
+          <article className="card workspace-section workspace-section-dark stack-sm">
             <div className="inline-actions spread">
               <div>
                 <h3>Onboarding Pipeline</h3>
-                <p className="muted">
-                  instance: {onboardingDetail.onboarding_instance.name || onboardingDetail.onboarding_instance.instance_name || onboardingDetail.onboarding_instance.instance_id} · status: {onboardingDetail.onboarding_instance.status}
+                <p className="workspace-section-copy">
+                  instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · status: {onboardingDetail.onboarding_instance.status}
                 </p>
               </div>
               <div className="inline-actions">
@@ -823,8 +933,143 @@ export default function ClientDetailPage() {
             </div>
           </article>
 
-          <article className="card stack-sm">
-            <h3>Create Client-Specific Phase</h3>
+          <article className="card workspace-section template-flow-stage">
+            <div className="inline-actions spread template-flow-stage-header">
+              <div className="workspace-section-heading">
+                <h3>Instance Flow</h3>
+                <p className="workspace-section-copy">
+                  Read the active onboarding instance from left to right, preview phase detail in a modal, and jump into the detailed workspace when you need deeper controls.
+                </p>
+              </div>
+              <div className="template-flow-stage-actions">
+                <div className="template-flow-overview">
+                  <div className="template-flow-overview-pill">
+                    <span>Instance</span>
+                    <strong>{instanceDisplayName(onboardingDetail.onboarding_instance)}</strong>
+                  </div>
+                  <div className="template-flow-overview-pill">
+                    <span>Completion</span>
+                    <strong>{Math.round(onboardingDetail.progress.task_completion_percent)}%</strong>
+                  </div>
+                  <div className="template-flow-overview-pill">
+                    <span>Active Phases</span>
+                    <strong>{activePipelinePhaseCount}</strong>
+                  </div>
+                </div>
+                <div className="inline-actions">
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => loadPipeline(onboardingDetail.onboarding_instance.instance_id, { suppressMissingLookupNotice: true })}
+                  >
+                    Refresh
+                  </button>
+                  <Link href="#instance-workspace" className="button button-primary">
+                    Instance Workspace
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : (
+              <>
+                <div className="template-flow-scroll" role="region" aria-label={`${client.name} onboarding instance flow`}>
+                  <div className="template-flow-track">
+                    {orderedPipelinePhases.map((phase, index) => {
+                      const summary = summarizeInstancePhase(phase);
+                      const previewSteps = phase.steps.slice(0, 3);
+
+                      return (
+                        <div key={phase.phase_instance_id} className="panel template-flow-node instance-flow-node">
+                          <div className="template-flow-node-shell">
+                            <button
+                              type="button"
+                              className="template-flow-node-trigger"
+                              aria-label={`Preview phase ${phase.name}`}
+                              onClick={() => setSelectedPhaseInstanceId(phase.phase_instance_id)}
+                            >
+                              <div className="template-flow-node-top">
+                                <span className="template-flow-node-order">{String(index + 1).padStart(2, '0')}</span>
+                                <span className="template-flow-node-preview-link">Preview Phase</span>
+                              </div>
+
+                              <div className="template-flow-node-copy">
+                                <p className="template-flow-node-kicker">Instance Phase {index + 1}</p>
+                                <h4 className="template-flow-node-title">{phase.name}</h4>
+                                <div className="inline-actions instance-flow-phase-tags">
+                                  <AdminStatusPill value={phase.status} />
+                                  {phase.is_client_specific ? <AdminStatusPill value="client specific" /> : null}
+                                </div>
+                                <p className="template-flow-node-description">
+                                  {summary.completedSteps}/{summary.totalSteps} steps resolved · {summary.activeSteps} active · {summary.blockedSteps} blocked
+                                </p>
+                              </div>
+
+                              <div className="template-flow-node-stats" aria-hidden="true">
+                                <div>
+                                  <span>Steps</span>
+                                  <strong>{summary.totalSteps}</strong>
+                                </div>
+                                <div>
+                                  <span>Resolved</span>
+                                  <strong>{summary.completedSteps}</strong>
+                                </div>
+                                <div>
+                                  <span>Status</span>
+                                  <strong>{phase.status.replace(/_/g, ' ')}</strong>
+                                </div>
+                              </div>
+
+                              <div className="instance-flow-preview-list">
+                                {previewSteps.map((step) => (
+                                  <div key={step.step_instance_id} className="instance-flow-preview-step">
+                                    <span className="template-flow-preview-order">{step.step_order}</span>
+                                    <div className="instance-flow-preview-step-copy">
+                                      <span className="instance-flow-preview-step-name">{step.name}</span>
+                                      <span className="instance-flow-preview-step-meta">
+                                        {step.responsibility} · {step.owner_user_id || 'Unassigned'}
+                                      </span>
+                                    </div>
+                                    <AdminStatusPill value={step.status} />
+                                  </div>
+                                ))}
+                                {phase.steps.length > previewSteps.length ? (
+                                  <p className="template-flow-preview-more">
+                                    +{phase.steps.length - previewSteps.length} more steps in this phase
+                                  </p>
+                                ) : null}
+                              </div>
+                            </button>
+
+                            <div className="template-flow-node-footer">
+                              <CopyIdButton value={phase.phase_instance_id} />
+                              <Link href="#instance-workspace" className="button button-ghost">
+                                More Info
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="workspace-note template-flow-note">
+                  Scroll sideways when the instance grows. The modal gives a focused phase summary, while the workspace below keeps all editing and status controls.
+                </p>
+              </>
+            )}
+          </article>
+
+          <article className="card workspace-section stack-sm">
+            <div className="workspace-section-header">
+              <div className="workspace-section-heading">
+                <h3>Create Client-Specific Phase</h3>
+                <p className="workspace-section-copy">
+                  Add client-only work when the template needs to be adapted for a specific onboarding instance.
+                </p>
+              </div>
+            </div>
             <form className="stack-sm" onSubmit={createClientPhase}>
               <div className="grid-2">
                 <label className="field">
@@ -924,8 +1169,15 @@ export default function ClientDetailPage() {
             </form>
           </article>
 
-          <article className="card stack-sm">
-            <h3>Pipeline Phases & Tasks</h3>
+          <article id="instance-workspace" className="card workspace-section workspace-section-dark stack-sm">
+            <div className="workspace-section-header">
+              <div className="workspace-section-heading">
+                <h3>Instance Workspace</h3>
+                <p className="workspace-section-copy">
+                  Detailed controls for the loaded onboarding instance. Manage statuses, assign owners, and adapt client-specific work when the live pipeline needs intervention.
+                </p>
+              </div>
+            </div>
             {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
             {orderedPipelinePhases
               .map((phase) => {
@@ -936,9 +1188,13 @@ export default function ClientDetailPage() {
                 <div key={phase.phase_instance_id} className="panel subtle stack-sm">
                   <div className="inline-actions spread">
                     <div>
-                      <p className="row-title">
-                        {phase.phase_order}. {phase.name}
-                      </p>
+                      <div className="inline-actions">
+                        <p className="row-title">
+                          {phase.phase_order}. {phase.name}
+                        </p>
+                        <AdminStatusPill value={phase.status} />
+                        {phase.is_client_specific ? <AdminStatusPill value="client specific" /> : null}
+                      </div>
                       <p className="muted">
                         status: {phase.status} · client-specific: {String(phase.is_client_specific)}
                         {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
@@ -1117,9 +1373,12 @@ export default function ClientDetailPage() {
                     return (
                       <div key={step.step_instance_id} className="list-row">
                         <div>
-                          <p className="row-title">
-                            {step.step_order}. {step.name}
-                          </p>
+                          <div className="inline-actions">
+                            <p className="row-title">
+                              {step.step_order}. {step.name}
+                            </p>
+                            <AdminStatusPill value={step.status} />
+                          </div>
                           <p className="muted">
                             status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
@@ -1191,6 +1450,73 @@ export default function ClientDetailPage() {
                 );
               })}
           </article>
+
+          <Modal
+            open={Boolean(selectedPreviewPhase)}
+            title={selectedPreviewPhase ? `${selectedPreviewPhasePosition}. ${selectedPreviewPhase.name}` : 'Phase Preview'}
+            description={selectedPreviewPhase ? (
+              <>
+                Live phase snapshot for {instanceDisplayName(onboardingDetail.onboarding_instance)}. Use <strong>More Info</strong> to jump into the full instance workspace below.
+              </>
+            ) : undefined}
+            onClose={() => setSelectedPhaseInstanceId(null)}
+          >
+            {selectedPreviewPhase && selectedPreviewPhaseSummary ? (
+              <div className="stack-sm">
+                <div className="template-phase-modal-grid">
+                  <div className="workspace-metric-chip">
+                    <span>phase status</span>
+                    <strong>{selectedPreviewPhase.status.replace(/_/g, ' ')}</strong>
+                    <span>current live state for this onboarding segment</span>
+                  </div>
+                  <div className="workspace-metric-chip">
+                    <span>step completion</span>
+                    <strong>{selectedPreviewPhaseSummary.completedSteps}/{selectedPreviewPhaseSummary.totalSteps}</strong>
+                    <span>resolved steps including skipped work</span>
+                  </div>
+                  <div className="workspace-metric-chip">
+                    <span>phase type</span>
+                    <strong>{selectedPreviewPhase.is_client_specific ? 'Client Specific' : 'Template Derived'}</strong>
+                    <span>shows whether this segment was added for this client</span>
+                  </div>
+                </div>
+
+                {selectedPreviewPhase.steps.length === 0 ? (
+                  <div className="empty-panel">
+                    <p className="row-title">No steps in this phase yet.</p>
+                    <p className="muted">Use the instance workspace below to add client-specific steps if this phase needs more work.</p>
+                  </div>
+                ) : (
+                  <div className="template-phase-step-list">
+                    {selectedPreviewPhase.steps.map((step) => (
+                      <div key={step.step_instance_id} className="list-row template-phase-step-row">
+                        <div className="template-phase-step-copy">
+                          <p className="template-phase-step-title">{step.step_order}. {step.name}</p>
+                          <div className="inline-actions template-phase-step-meta">
+                            <AdminStatusPill value={step.status} />
+                            <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
+                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
+                          </div>
+                          <p className="muted">
+                            status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
+                          </p>
+                        </div>
+                        <CopyIdButton value={step.step_instance_id} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="inline-actions modal-actions">
+                  <CopyIdButton value={selectedPreviewPhase.phase_instance_id} />
+                  <Link href="#instance-workspace" className="button button-primary" onClick={() => setSelectedPhaseInstanceId(null)}>
+                    More Info
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+          </Modal>
         </>
       ) : null}
     </section>

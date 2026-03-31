@@ -37,6 +37,7 @@ test.describe('clients workspace', () => {
       .filter({ has: page.getByRole('heading', { name: 'Create Client' }) });
 
     await adminSession.goto(page, '/admin/clients');
+    await page.getByRole('button', { name: 'New Client' }).click();
 
     await createClientCard.getByLabel('Name *', { exact: true }).fill(name);
     await createClientCard.getByLabel('Business Email *').fill(email);
@@ -59,6 +60,7 @@ test.describe('clients workspace', () => {
     const duplicateWarningOwnerEmail = `${api.uniqueName('pw-client-warning-owner')}@local.dev`;
 
     await page.goto('/admin/clients');
+    await page.getByRole('button', { name: 'New Client' }).click();
     await createClientCard.getByLabel('Name *', { exact: true }).fill(name);
     await createClientCard.getByLabel('Business Email *').fill(duplicateWarningEmail);
     await createClientCard.getByLabel('Primary Contact Name *').fill('Jane Contact');
@@ -86,7 +88,7 @@ test.describe('clients workspace', () => {
     });
 
     await adminSession.goto(page, '/admin');
-    await page.getByRole('link', { name: 'View Clients' }).click();
+    await page.getByRole('link', { name: 'View Clients' }).first().click();
     await page.getByPlaceholder('Search clients by name').fill(name);
     await page.getByRole('link', { name: 'Details' }).first().click();
 
@@ -136,8 +138,6 @@ test.describe('clients workspace', () => {
 
     await row.getByRole('link', { name: 'Details' }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/clients/${created.client_id}$`));
-    await page.getByLabel('Existing onboarding instance').fill(createdInstance!.instance_id);
-    await page.getByRole('button', { name: 'Load Pipeline' }).click();
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
   });
 });

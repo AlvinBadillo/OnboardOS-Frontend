@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
@@ -13,10 +14,6 @@ import { formatDate } from '../../../lib/format';
 import { OnboardingTemplate } from '../../../types';
 
 const PAGE_SIZE = 10;
-
-function templateLookupValue(template: OnboardingTemplate): string {
-  return (template.template_name || template.name || template.template_id || '').trim();
-}
 
 export default function TemplatesPage() {
   const { userId } = useDevUser();
@@ -29,6 +26,7 @@ export default function TemplatesPage() {
   const [publishingTemplateId, setPublishingTemplateId] = useState('');
 
   const hasNextPage = rows.length === PAGE_SIZE;
+  const publishedCount = rows.filter((item) => (item.status || 'draft').toLowerCase() === 'published').length;
 
   async function load() {
     setLoading(true);
@@ -77,19 +75,36 @@ export default function TemplatesPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <div className="inline-actions spread">
-          <div>
-            <h2>Onboarding Templates</h2>
-            <p className="muted">Browse, publish, and manage onboarding templates.</p>
-          </div>
-          <Link href="/admin/templates/new" className="button button-primary">Create Template</Link>
-        </div>
-      </article>
+      <AdminPageIntro
+        label="Template Workspace"
+        title="Onboarding Templates"
+        description="Browse, publish, and manage onboarding templates."
+        actions={<Link href="/admin/templates/new" className="button button-primary">Create Template</Link>}
+        pulse
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>visible templates</span>
+              <strong>{rows.length}</strong>
+              <span>{search ? `filtered by "${search}"` : 'current list page'}</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>published now</span>
+              <strong>{publishedCount}</strong>
+              <span>{rows.length - publishedCount} still in draft on the current page</span>
+            </div>
+          </>
+        )}
+      />
 
-      <article className="card">
+      <article className="card workspace-section workspace-section-dark">
         <div className="inline-actions spread">
-          <h3>Template List ({rows.length})</h3>
+          <div className="workspace-section-heading">
+            <h3>Template List ({rows.length})</h3>
+            <p className="workspace-section-copy">
+              Promote templates to published when they are ready for direct client onboarding launches.
+            </p>
+          </div>
           <input
             className="search-input"
             placeholder="Search templates by name"
@@ -104,11 +119,13 @@ export default function TemplatesPage() {
         {loading ? <LoadingState label="Loading templates..." /> : null}
         {!loading && rows.length === 0 ? <EmptyState label="No templates found." /> : null}
         {!loading && rows.map((item) => {
-          const lookup = templateLookupValue(item);
           return (
-            <div key={lookup} className="list-row">
+            <div key={item.template_id} className="list-row">
               <div>
-                <p className="row-title">{item.name}</p>
+                <div className="inline-actions">
+                  <p className="row-title">{item.name}</p>
+                  <AdminStatusPill value={item.status || 'draft'} />
+                </div>
                 <p className="muted">
                   v{item.version} · status: {(item.status || 'draft')} · category: {(item.category || 'general')} · {formatDate(item.created_at)}
                 </p>
@@ -127,7 +144,7 @@ export default function TemplatesPage() {
                       ? 'Published'
                       : 'Publish'}
                 </button>
-                <Link href={`/admin/templates/${encodeURIComponent(lookup)}`} className="button button-ghost">Details</Link>
+                <Link href={`/admin/templates/${encodeURIComponent(item.template_id)}`} className="button button-ghost">Details</Link>
               </div>
             </div>
           );

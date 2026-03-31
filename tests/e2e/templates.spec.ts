@@ -38,7 +38,7 @@ test.describe('template, phase, and step management', () => {
 
     await page.goto('/admin/templates');
     await page.getByPlaceholder('Search templates by name').fill(templateName);
-    await expect(page.getByText(templateName)).toBeVisible();
+    await expect(page.getByText(templateName, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Publish' }).first().click();
 
     await expect(page.getByRole('status')).toContainText('Template published');
@@ -90,9 +90,19 @@ test.describe('template, phase, and step management', () => {
       expectedStatus: 201,
     });
 
-    await adminSession.goto(page, `/admin/templates/${targetTemplate.template_id}`);
+    await adminSession.goto(page, '/admin/templates');
+    await page.getByPlaceholder('Search templates by name').fill(targetTemplate.name);
+    const targetRow = page.locator('.list-row').filter({ has: page.getByText(targetTemplate.name) }).first();
+    await expect(targetRow).toBeVisible();
+    await targetRow.getByRole('link', { name: 'Details' }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/templates/${targetTemplate.template_id}$`));
 
     await page.getByRole('heading', { name: targetTemplate.name }).waitFor();
+
+    const phasesCard = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Phases and Tasks' }) });
+    await phasesCard.locator('.panel').first().getByRole('button', { name: 'Preview phase Initial Phase' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Initial Step');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     const addPhaseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Add Phase' }) });
     await addPhaseSection.getByLabel('Name *', { exact: true }).fill('Added Phase');
@@ -105,7 +115,6 @@ test.describe('template, phase, and step management', () => {
     await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase reused');
 
-    const phasesCard = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Phases and Tasks' }) });
     const phasePanels = phasesCard.locator('.panel');
     await expect(phasePanels).toHaveCount(3);
     await phasePanels.nth(1).getByRole('button', { name: 'Up' }).click();

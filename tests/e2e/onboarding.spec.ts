@@ -73,8 +73,6 @@ test.describe('client onboarding workspace', () => {
     const createdInstance = instances.find((item) => item.client_id === client.client_id);
     expect(createdInstance).toBeTruthy();
 
-    await page.getByLabel('Existing onboarding instance').fill(createdInstance!.instance_id);
-    await page.getByRole('button', { name: 'Load Pipeline' }).click();
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
     await page.getByLabel('Phase name *').fill('Client Specific Phase');
@@ -230,8 +228,6 @@ test.describe('client onboarding workspace', () => {
     const createdInstance = instances.find((item) => item.client_id === client.client_id);
     expect(createdInstance).toBeTruthy();
 
-    await page.getByLabel('Existing onboarding instance').fill(createdInstance!.instance_id);
-    await page.getByRole('button', { name: 'Load Pipeline' }).click();
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
     const phaseOnePanel = page.locator('.panel.subtle').filter({

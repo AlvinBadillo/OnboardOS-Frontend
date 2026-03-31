@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
@@ -92,14 +93,27 @@ export default function StepCatalogPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <h2>Step Template Catalog</h2>
-        <p className="muted">Update reusable tasks and jump to their parent phase when needed.</p>
-      </article>
+      <AdminPageIntro
+        label="Step Catalog"
+        title="Step Template Catalog"
+        description="Update reusable tasks and jump to their parent phase when needed."
+        metrics={(
+          <div className="workspace-metric-chip">
+            <span>catalog size</span>
+            <strong>{filtered.length}</strong>
+            <span>{search ? `filtered by "${search}"` : 'all reusable steps currently loaded'}</span>
+          </div>
+        )}
+      />
 
-      <article className="card">
+      <article className="card workspace-section workspace-section-dark">
         <div className="inline-actions spread">
-          <h3>Step Templates ({filtered.length})</h3>
+          <div className="workspace-section-heading">
+            <h3>Step Templates ({filtered.length})</h3>
+            <p className="workspace-section-copy">
+              Search by step, phase, or parent template and make catalog-level edits in one place.
+            </p>
+          </div>
           <input className="search-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search step/template/phase" />
         </div>
 
@@ -108,6 +122,11 @@ export default function StepCatalogPage() {
         {!loading && filtered.map((item) => (
           <div className="list-row" key={item.step_template_id}>
             <div>
+              <div className="inline-actions">
+                {item.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
+                {item.requires_approval ? <AdminStatusPill value="approval" /> : null}
+                {item.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
+              </div>
               <p className="row-title">{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</p>
               <p className="muted">Mandatory {String(item.is_mandatory)} · Approval {String(item.requires_approval)} · Attachment {String(item.requires_attachment)}</p>
             </div>
@@ -128,8 +147,15 @@ export default function StepCatalogPage() {
       </article>
 
       {editingId ? (
-        <article className="card">
-          <h3>Edit Step Template</h3>
+        <article className="card workspace-section">
+          <div className="workspace-section-header">
+            <div className="workspace-section-heading">
+              <h3>Edit Step Template</h3>
+              <p className="workspace-section-copy">
+                Adjust the reusable step metadata here and the phase catalog will reflect it immediately.
+              </p>
+            </div>
+          </div>
           <form className="stack" onSubmit={saveEdit}>
             <label className="field"><span>Name</span><input value={editName} onChange={(e) => setEditName(e.target.value)} /></label>
             <div className="checkbox-row">

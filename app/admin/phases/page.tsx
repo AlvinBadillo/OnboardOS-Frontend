@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { AdminPageIntro } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
@@ -43,14 +44,27 @@ export default function PhaseCatalogPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <h2>Phase Template Catalog</h2>
-        <p className="muted">Review reusable phases and open details to edit structure and order.</p>
-      </article>
+      <AdminPageIntro
+        label="Phase Catalog"
+        title="Phase Template Catalog"
+        description="Review reusable phases and open details to edit structure and order."
+        metrics={(
+          <div className="workspace-metric-chip">
+            <span>catalog size</span>
+            <strong>{filtered.length}</strong>
+            <span>{search ? `filtered by "${search}"` : 'all reusable phases currently loaded'}</span>
+          </div>
+        )}
+      />
 
-      <article className="card">
+      <article className="card workspace-section workspace-section-dark">
         <div className="inline-actions spread">
-          <h3>Phase Templates ({filtered.length})</h3>
+          <div className="workspace-section-heading">
+            <h3>Phase Templates ({filtered.length})</h3>
+            <p className="workspace-section-copy">
+              Focus on the reusable phases with the richest step structure first.
+            </p>
+          </div>
           <input className="search-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search phase/template" />
         </div>
 

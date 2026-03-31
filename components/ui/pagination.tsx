@@ -9,7 +9,7 @@ export default function Pagination({ offset, limit, hasNextPage, onChangeOffset 
   const page = Math.floor(offset / limit) + 1;
 
   return (
-    <div className="inline-actions">
+    <div className="pagination-shell">
       <button
         type="button"
         className="button button-secondary"
@@ -18,7 +18,7 @@ export default function Pagination({ offset, limit, hasNextPage, onChangeOffset 
       >
         Prev
       </button>
-      <p className="muted">Page {page}</p>
+      <p className="pagination-label">Page {page}</p>
       <button
         type="button"
         className="button button-secondary"

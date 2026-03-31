@@ -21,16 +21,18 @@ export default function AdminShell({ children }: AdminShellProps) {
           <AdminNav />
           <section className="admin-main">
             <header className="topbar">
-              <div>
-                <p className="eyebrow">Medido Health</p>
-                <h1>Onboarding Workspace</h1>
-                <p className="muted">Manage clients, templates, phases, and onboarding progress in one place.</p>
+              <div className="topbar-brand">
+                <p className="topbar-kicker">Medido Health</p>
+                <div className="topbar-title-row">
+                  <h1>Onboarding Admin</h1>
+                  <span className="topbar-caption">Operations workspace</span>
+                </div>
               </div>
+              <AdminContextNav />
               <DevUserHeader />
             </header>
             <section className="workspace-main">
               <ProtectedGate>
-                <AdminContextNav />
                 {children}
               </ProtectedGate>
             </section>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 
+import { AdminPageIntro } from '../../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../../components/admin/template-task-editor';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
@@ -57,14 +58,14 @@ export default function CreateTemplatePage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <div className="inline-actions spread">
-          <h2>Create Onboarding Template</h2>
-          <Link href="/admin/templates" className="button button-secondary">Back</Link>
-        </div>
-      </article>
+      <AdminPageIntro
+        label="Template Builder"
+        title="Create Onboarding Template"
+        description="Compose the draft or published template structure here, then expand it later from the template workspace."
+        actions={<Link href="/admin/templates" className="button button-secondary">Back</Link>}
+      />
 
-      <article className="card">
+      <article className="card workspace-section">
         <form className="stack" onSubmit={submit}>
           <div className="grid-2">
             <label className="field"><span>Name *</span><input required value={name} onChange={(e) => setName(e.target.value)} /></label>

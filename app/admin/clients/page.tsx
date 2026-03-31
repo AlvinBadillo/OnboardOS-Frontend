@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
+import Modal from '../../../components/ui/modal';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
@@ -54,6 +56,7 @@ export default function ClientsPage() {
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [adminOverride, setAdminOverride] = useState(false);
   const [launchingClientId, setLaunchingClientId] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
 
   const hasNextPage = rows.length === PAGE_SIZE;
   const publishedTemplates = useMemo(
@@ -120,6 +123,7 @@ export default function ClientsPage() {
       notify({ kind: 'success', title: 'Client created', description: `${created.name} (${created.client_id})` });
       setPendingDuplicatePayload(null);
       setForm(defaultForm);
+      setCreateOpen(false);
       load();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.payload?.requires_confirmation) {
@@ -207,43 +211,40 @@ export default function ClientsPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <h2>Clients</h2>
-        <p className="muted">Create clients, search records, and launch onboarding from a published template.</p>
-      </article>
+      <AdminPageIntro
+        label="Client Workspace"
+        title="Clients"
+        description="Create clients, search records, and launch onboarding from a published template."
+        actions={(
+          <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
+            New Client
+          </button>
+        )}
+        pulse
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>visible clients</span>
+              <strong>{rows.length}</strong>
+              <span>{search ? `filtered by "${search}"` : 'current directory page'}</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>published templates</span>
+              <strong>{publishedTemplates.length}</strong>
+              <span>available for direct onboarding launch</span>
+            </div>
+          </>
+        )}
+      />
 
-      <article className="card">
-        <h3>Create Client</h3>
-        <form className="stack" onSubmit={submit}>
-          <div className="grid-2">
-            <label className="field"><span>Name *</span><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label className="field"><span>Business Email *</span><input required type="email" value={form.business_email} onChange={(e) => setForm({ ...form, business_email: e.target.value })} /></label>
-            <label className="field"><span>Primary Contact Name *</span><input required value={form.primary_contact_name} onChange={(e) => setForm({ ...form, primary_contact_name: e.target.value })} /></label>
-            <label className="field"><span>Primary Contact Email *</span><input required type="email" value={form.primary_contact_email} onChange={(e) => setForm({ ...form, primary_contact_email: e.target.value })} /></label>
-            <label className="field"><span>Phone Number *</span><input required value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} /></label>
-            <label className="field"><span>Country / Region *</span><input required value={form.country_region} onChange={(e) => setForm({ ...form, country_region: e.target.value })} /></label>
-            <label className="field"><span>Status</span><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'active' })}><option value="draft">draft</option><option value="active">active</option></select></label>
-            <label className="field"><span>Time Zone</span><input value={form.time_zone || ''} onChange={(e) => setForm({ ...form, time_zone: e.target.value })} /></label>
-            <label className="field span-2"><span>Billing Address</span><input value={form.billing_address || ''} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} /></label>
-            <label className="field span-2"><span>Notes</span><textarea rows={3} value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
-          </div>
-          <div className="inline-actions">
-            <button className="button button-primary" type="submit">Create Client</button>
-            {pendingDuplicatePayload ? <button type="button" className="button button-secondary" onClick={createAnyway}>Create anyway</button> : null}
-          </div>
-        </form>
-      </article>
-
-      <article className="card">
+      <article className="card workspace-section">
         <div className="inline-actions spread">
           <div>
-            <h3>Client List</h3>
-            <p className="muted">{subtitle}</p>
+            <h3>Launch Queue</h3>
+            <p className="workspace-section-copy">
+              Choose the published template that should power the quick-start action from the list below.
+            </p>
           </div>
-          <input className="search-input" placeholder="Search clients by name" value={search} onChange={(e) => {
-            setOffset(0);
-            setSearch(e.target.value);
-          }} />
         </div>
 
         <div className="panel subtle stack-sm">
@@ -278,13 +279,29 @@ export default function ClientsPage() {
             </label>
           </div>
         </div>
+      </article>
+
+      <article className="card workspace-section workspace-section-dark">
+        <div className="inline-actions spread">
+          <div>
+            <h3>Client List</h3>
+            <p className="workspace-section-copy">{subtitle}</p>
+          </div>
+          <input className="search-input" placeholder="Search clients by name" value={search} onChange={(e) => {
+            setOffset(0);
+            setSearch(e.target.value);
+          }} />
+        </div>
 
         {loading ? <LoadingState label="Loading clients..." /> : null}
         {!loading && rows.length === 0 ? <EmptyState label="No clients found for current filter." /> : null}
         {!loading && rows.map((item) => (
           <div className="list-row" key={item.client_id}>
             <div>
-              <p className="row-title">{item.name}</p>
+              <div className="inline-actions">
+                <p className="row-title">{item.name}</p>
+                <AdminStatusPill value={item.status} />
+              </div>
               <p className="muted">{item.status} · {formatDate(item.created_at)}</p>
             </div>
             <div className="inline-actions">
@@ -305,6 +322,42 @@ export default function ClientsPage() {
 
         <Pagination offset={offset} limit={PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
       </article>
+
+      <Modal
+        open={createOpen}
+        title="Create Client"
+        description="Capture the client record first, then move into template selection and pipeline launch."
+        onClose={() => {
+          setCreateOpen(false);
+          setPendingDuplicatePayload(null);
+          setForm(defaultForm);
+        }}
+      >
+        <form className="stack" onSubmit={submit}>
+          <div className="grid-2">
+            <label className="field"><span>Name *</span><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label className="field"><span>Business Email *</span><input required type="email" value={form.business_email} onChange={(e) => setForm({ ...form, business_email: e.target.value })} /></label>
+            <label className="field"><span>Primary Contact Name *</span><input required value={form.primary_contact_name} onChange={(e) => setForm({ ...form, primary_contact_name: e.target.value })} /></label>
+            <label className="field"><span>Primary Contact Email *</span><input required type="email" value={form.primary_contact_email} onChange={(e) => setForm({ ...form, primary_contact_email: e.target.value })} /></label>
+            <label className="field"><span>Phone Number *</span><input required value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} /></label>
+            <label className="field"><span>Country / Region *</span><input required value={form.country_region} onChange={(e) => setForm({ ...form, country_region: e.target.value })} /></label>
+            <label className="field">
+              <span>Status</span>
+              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'active' })}>
+                <option value="draft">draft</option>
+                <option value="active">active</option>
+              </select>
+            </label>
+            <label className="field"><span>Time Zone</span><input value={form.time_zone || ''} onChange={(e) => setForm({ ...form, time_zone: e.target.value })} /></label>
+            <label className="field span-2"><span>Billing Address</span><input value={form.billing_address || ''} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} /></label>
+            <label className="field span-2"><span>Notes</span><textarea rows={3} value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+          </div>
+          <div className="inline-actions modal-actions">
+            <button className="button button-primary" type="submit">Create Client</button>
+            {pendingDuplicatePayload ? <button type="button" className="button button-secondary" onClick={createAnyway}>Create anyway</button> : null}
+          </div>
+        </form>
+      </Modal>
     </section>
   );
 }

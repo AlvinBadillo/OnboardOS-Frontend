@@ -2,9 +2,11 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
+import Modal from '../../../components/ui/modal';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
@@ -42,8 +44,10 @@ export default function UsersPage() {
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState(defaultForm);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const hasNextPage = rows.length === PAGE_SIZE;
+  const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
 
   async function load() {
     setLoading(true);
@@ -95,6 +99,7 @@ export default function UsersPage() {
         description: `${created.name} (${created.email})`,
       });
       setForm(defaultForm);
+      setCreateOpen(false);
       await load();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -113,13 +118,78 @@ export default function UsersPage() {
 
   return (
     <section className="stack">
-      <article className="card">
-        <h2>Users</h2>
-        <p className="muted">Create and manage application users without creating a client record.</p>
+      <AdminPageIntro
+        label="User Workspace"
+        title="Users"
+        description="Create and manage application users without creating a client record."
+        actions={(
+          <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
+            New User
+          </button>
+        )}
+        pulse
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>visible users</span>
+              <strong>{rows.length}</strong>
+              <span>{search ? `filtered by "${search}"` : 'current directory page'}</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>active users</span>
+              <strong>{activeUserCount}</strong>
+              <span>{rows.length - activeUserCount} inactive on the current page</span>
+            </div>
+          </>
+        )}
+      />
+
+      <article className="card workspace-section workspace-section-dark">
+        <div className="inline-actions spread">
+          <div>
+            <h3>User Directory</h3>
+            <p className="workspace-section-copy">{subtitle}</p>
+          </div>
+          <input
+            className="search-input"
+            placeholder="Search users by name or email"
+            value={search}
+            onChange={(event) => {
+              setOffset(0);
+              setSearch(event.target.value);
+            }}
+          />
+        </div>
+
+        {loading ? <LoadingState label="Loading users..." /> : null}
+        {!loading && rows.length === 0 ? <EmptyState label="No users found for current filter." /> : null}
+        {!loading && rows.map((item) => (
+          <div key={item.user_id} className="list-row">
+            <div>
+              <div className="inline-actions">
+                <p className="row-title">{item.name}</p>
+                <AdminStatusPill value={item.is_active ? 'active' : 'inactive'} />
+              </div>
+              <p className="muted">{item.email} · roles: {(item.roles || []).join(', ') || '-'}</p>
+            </div>
+            <div className="inline-actions">
+              <CopyIdButton value={item.user_id} />
+            </div>
+          </div>
+        ))}
+
+        <Pagination offset={offset} limit={PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
       </article>
 
-      <article className="card">
-        <h3>Create User</h3>
+      <Modal
+        open={createOpen}
+        title="Create User"
+        description="Keep the operator directory clean and role-aware without sacrificing the page layout."
+        onClose={() => {
+          setCreateOpen(false);
+          setForm(defaultForm);
+        }}
+      >
         <form className="stack" onSubmit={createUser}>
           <div className="grid-2">
             <label className="field">
@@ -138,7 +208,7 @@ export default function UsersPage() {
                 placeholder="viewer, onboarding_manager"
               />
             </label>
-            <label className="checkbox-inline">
+            <label className="checkbox-inline modal-checkbox">
               <input
                 type="checkbox"
                 checked={form.is_active}
@@ -147,47 +217,11 @@ export default function UsersPage() {
               Active user
             </label>
           </div>
-          <div className="inline-actions">
+          <div className="inline-actions modal-actions">
             <button className="button button-primary" type="submit">Create User</button>
           </div>
         </form>
-      </article>
-
-      <article className="card">
-        <div className="inline-actions spread">
-          <div>
-            <h3>User Directory</h3>
-            <p className="muted">{subtitle}</p>
-          </div>
-          <input
-            className="search-input"
-            placeholder="Search users by name or email"
-            value={search}
-            onChange={(event) => {
-              setOffset(0);
-              setSearch(event.target.value);
-            }}
-          />
-        </div>
-
-        {loading ? <LoadingState label="Loading users..." /> : null}
-        {!loading && rows.length === 0 ? <EmptyState label="No users found for current filter." /> : null}
-        {!loading && rows.map((item) => (
-          <div key={item.user_id} className="list-row">
-            <div>
-              <p className="row-title">{item.name}</p>
-              <p className="muted">
-                {item.email} · active: {String(item.is_active)} · roles: {(item.roles || []).join(', ') || '-'}
-              </p>
-            </div>
-            <div className="inline-actions">
-              <CopyIdButton value={item.user_id} />
-            </div>
-          </div>
-        ))}
-
-        <Pagination offset={offset} limit={PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
-      </article>
+      </Modal>
     </section>
   );
 }
