@@ -1,0 +1,215 @@
+import { expect, test } from '../fixtures/test';
+
+type OnboardingTemplate = {
+  template_id: string;
+  name: string;
+  status?: string;
+  version: number;
+  phases: Array<{
+    phase_template_id: string;
+    name: string;
+    tasks: Array<{
+      step_template_id: string;
+      name: string;
+    }>;
+  }>;
+};
+
+test.describe('template, phase, and step management', () => {
+  test('creates and publishes a template from the templates workspace', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const templateName = api.uniqueName('template');
+    const createTemplateCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('button', { name: 'Create Template' }) });
+
+    await adminSession.goto(page, '/admin/templates/new');
+
+    await createTemplateCard.getByLabel('Name *', { exact: true }).fill(templateName);
+    await createTemplateCard.getByLabel('Status').selectOption('draft');
+    await createTemplateCard.getByLabel('Phase Name *').fill('Kickoff');
+    await createTemplateCard.getByLabel('Task Name').fill('Schedule kickoff');
+    await createTemplateCard.getByRole('button', { name: 'Create Template' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Template created');
+
+    await page.goto('/admin/templates');
+    await page.getByPlaceholder('Search templates by name').fill(templateName);
+    await expect(page.getByText(templateName)).toBeVisible();
+    await page.getByRole('button', { name: 'Publish' }).first().click();
+
+    await expect(page.getByRole('status')).toContainText('Template published');
+    await expect(page.getByText(/status: published/i)).toBeVisible();
+  });
+
+  test('adds a phase, reuses a phase, and reorders phases from template detail', async ({
+    page,
+    adminSession,
+    onboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const sourceTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('source-template'),
+        status: 'draft',
+        phases: [
+          {
+            name: 'Source Phase',
+            tasks: [
+              {
+                name: 'Source Step',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const targetTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('target-template'),
+        status: 'draft',
+        phases: [
+          {
+            name: 'Initial Phase',
+            tasks: [
+              {
+                name: 'Initial Step',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/templates/${targetTemplate.template_id}`);
+
+    await page.getByRole('heading', { name: targetTemplate.name }).waitFor();
+
+    const addPhaseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Add Phase' }) });
+    await addPhaseSection.getByLabel('Name *', { exact: true }).fill('Added Phase');
+    await addPhaseSection.getByLabel('Task Name').fill('Added Step');
+    await addPhaseSection.getByRole('button', { name: 'Add Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase added');
+
+    const reuseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Phase' }) });
+    await reuseSection.getByLabel('source_phase_template_id *').selectOption(sourceTemplate.phases[0].phase_template_id);
+    await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase reused');
+
+    const phasesCard = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Phases and Tasks' }) });
+    const phasePanels = phasesCard.locator('.panel');
+    await expect(phasePanels).toHaveCount(3);
+    await phasePanels.nth(1).getByRole('button', { name: 'Up' }).click();
+    await page.getByRole('button', { name: 'Save Phase Order' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Phase order updated');
+  });
+
+  test('updates, reuses, reorders, and navigates steps from phase and step catalog pages', async ({
+    page,
+    onboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const catalogTemplateName = api.uniqueName('catalog-template');
+    const catalogSourceName = api.uniqueName('catalog-source');
+    const catalogPhaseName = api.uniqueName('catalog-phase');
+    const updatedCatalogPhaseName = api.uniqueName('catalog-phase-updated');
+    const stepOneName = api.uniqueName('step-one');
+    const editedStepName = api.uniqueName('step-one-edited');
+    const stepTwoName = api.uniqueName('step-two');
+    const addedStepName = api.uniqueName('added-catalog-step');
+    const reusableStepName = api.uniqueName('reusable-step');
+    const template = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: catalogTemplateName,
+        status: 'draft',
+        phases: [
+          {
+            name: catalogPhaseName,
+            tasks: [
+              {
+                name: stepOneName,
+                is_mandatory: true,
+              },
+              {
+                name: stepTwoName,
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const source = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: catalogSourceName,
+        status: 'draft',
+        phases: [
+          {
+            name: 'Source Phase',
+            tasks: [
+              {
+                name: reusableStepName,
+                is_mandatory: true,
+                requires_attachment: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const phaseId = template.phases[0].phase_template_id;
+    const reusableStepId = source.phases[0].tasks[0].step_template_id;
+    await onboardingManagerSession.goto(page, `/admin/phases/${phaseId}`);
+    await expect(page.getByRole('heading', { name: catalogPhaseName })).toBeVisible();
+
+    const editPhaseCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Edit Phase Template' }) });
+    await editPhaseCard.getByLabel('Name', { exact: true }).fill(updatedCatalogPhaseName);
+    await editPhaseCard.getByRole('button', { name: 'Save Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase template updated');
+
+    const addStepSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Add Step' }) });
+    await addStepSection.getByLabel('Name *').fill(addedStepName);
+    await addStepSection.getByRole('button', { name: 'Add Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step added');
+
+    const reuseStepSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Step' }) });
+    await reuseStepSection.getByLabel('source_step_template_id').selectOption(reusableStepId);
+    await reuseStepSection.getByRole('button', { name: 'Reuse Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step reused');
+
+    await page.getByRole('button', { name: 'Up' }).nth(1).click();
+    await page.getByRole('button', { name: 'Save Step Order' }).click();
+    await expect(page.getByRole('status')).toContainText('Step order updated');
+
+    await page.goto('/admin/steps');
+    await page.getByPlaceholder('Search step/template/phase').fill(stepOneName);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    const editStepCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Edit Step Template' }) });
+    await editStepCard.getByLabel('Name', { exact: true }).fill(editedStepName);
+    await editStepCard.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toContainText('Step template updated');
+
+    await page.getByPlaceholder('Search step/template/phase').fill(editedStepName);
+    await page.getByRole('link', { name: 'Jump to Phase' }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/admin/phases/${phaseId}$`));
+  });
+});
