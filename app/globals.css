@@ -1243,11 +1243,17 @@ input[type='checkbox'] {
 .workspace-main > .dashboard-stack {
   display: grid;
   gap: 1.1rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
+  padding: 1rem 1.25rem 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 20px 34px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+:root[data-theme='dark'] .workspace-main > .dashboard-stack {
+  background: rgba(15, 23, 42, 0.88);
 }
 
 .workspace-main > .dashboard-stack > .card,
@@ -1270,8 +1276,8 @@ input[type='checkbox'] {
 .dashboard-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
-  gap: 1.2rem;
-  padding: clamp(1.25rem, 1.7vw, 1.8rem);
+  gap: 1.45rem;
+  padding: clamp(1.6rem, 2vw, 2.15rem);
   background:
     radial-gradient(circle at 0% 0%, rgba(77, 124, 255, 0.13), transparent 34%),
     radial-gradient(circle at 100% 0%, rgba(0, 82, 255, 0.1), transparent 38%),
@@ -1288,7 +1294,7 @@ input[type='checkbox'] {
 .dashboard-hero-copy,
 .dashboard-hero-heading-block {
   display: grid;
-  gap: 0.82rem;
+  gap: 0.95rem;
 }
 
 .dashboard-section-badge {
@@ -1521,7 +1527,7 @@ input[type='checkbox'] {
 .dashboard-hero-visual-shell {
   position: relative;
   height: 100%;
-  padding: 1.15rem;
+  padding: 1.45rem;
   align-content: space-between;
 }
 
@@ -3617,6 +3623,10 @@ input[type='checkbox'] {
     padding: 0.85rem 0.85rem 0;
   }
 
+  .workspace-main > .dashboard-stack {
+    padding: 0.85rem 0.85rem 1rem;
+  }
+
   .dev-user-shell {
     justify-self: stretch;
     width: 100%;
@@ -3791,6 +3801,10 @@ input[type='checkbox'] {
 
   .dashboard-hero {
     padding: 1.2rem;
+  }
+
+  .workspace-main > .dashboard-stack {
+    padding: 0.7rem 0.7rem 0.9rem;
   }
 
   .dashboard-hero-title {
