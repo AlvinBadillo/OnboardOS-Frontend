@@ -963,6 +963,7 @@ export default function ClientDetailPage() {
         actions={(
           <>
             <CopyIdButton value={client.client_id} />
+            <Link href={`/client/${client.client_id}`} className="button button-ghost">Client View</Link>
             <Link href="/admin/clients" className="button button-secondary">Back</Link>
           </>
         )}

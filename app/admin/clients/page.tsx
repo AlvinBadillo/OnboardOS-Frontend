@@ -316,6 +316,7 @@ export default function ClientsPage() {
               >
                 {launchingClientId === item.client_id ? 'Starting...' : 'Start Onboarding'}
               </button>
+              <Link href={`/client/${item.client_id}`} className="button button-ghost">Client View</Link>
               <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>
