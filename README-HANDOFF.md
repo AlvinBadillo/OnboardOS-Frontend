@@ -62,6 +62,13 @@ Clients:
 - `GET /clients` wired (search + pagination)
 - `GET /clients/:client_id` wired
 - `POST /clients` wired (includes duplicate-confirmation 409 flow)
+- `PATCH /clients/:client_id` wired
+
+Onboarding instances:
+- `POST /onboarding-instances` wired
+- `GET /onboarding-instances` wired
+- `GET /onboarding-instances/:instance_id` wired
+- `DELETE /onboarding-instances/:instance_id` wired
 
 Onboarding templates:
 - `GET /onboarding-templates` wired (search + pagination)

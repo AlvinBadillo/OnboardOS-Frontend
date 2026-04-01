@@ -4,6 +4,12 @@
 
 This frontend provides a practical admin workspace for managing clients, onboarding templates, phase templates, and step templates.
 
+Current onboarding lifecycle behavior:
+- Templates are reusable blueprints.
+- Onboarding instances are client-specific live copies created from a published template.
+- A client can start onboarding when it does not currently have a live instance (`active` or `not_started`).
+- Replacing a current onboarding flow is done by deleting the current instance first, then assigning a new published template.
+
 Routes:
 - `/admin` Dashboard
 - `/admin/clients`

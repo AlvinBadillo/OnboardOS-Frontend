@@ -96,6 +96,34 @@ test.describe('clients workspace', () => {
     await expect(page.getByRole('heading', { name })).toBeVisible();
   });
 
+  test('edits a client from detail and updates the status badge', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const adminApi = api.forUser(adminSession.userId);
+    const name = api.uniqueName('editable-client');
+    const email = `${api.uniqueName('editable-client')}@local.dev`;
+    const created = await adminApi.post<ClientResponse>('/clients', {
+      body: clientPayload(name, email),
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/clients/${created.client_id}`);
+    await page.getByRole('button', { name: 'Edit Client' }).click();
+
+    const modal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Edit Client' }) });
+    await modal.getByLabel('Status').selectOption('active');
+    await modal.getByLabel('Country / Region *').fill('US');
+    await modal.getByLabel('Notes').fill('Updated by Playwright');
+    await modal.getByRole('button', { name: 'Save Client' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Client updated');
+    await expect(page.getByText('Status: active')).toBeVisible();
+    await expect(page.locator('.workspace-metric-chip').filter({ hasText: 'client status' })).toContainText('active');
+    await expect(page.getByText('Updated by Playwright')).toBeVisible();
+  });
+
   test('starts onboarding from the client list quick action and auto-loads the pipeline in client detail', async ({
     page,
     adminSession,

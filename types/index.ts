@@ -60,6 +60,21 @@ export type CreateClientPayload = {
   confirm_duplicate?: boolean;
 };
 
+export type UpdateClientPayload = {
+  name?: string;
+  business_email?: string;
+  primary_contact_name?: string;
+  primary_contact_email?: string;
+  phone_number?: string;
+  country_region?: string;
+  secondary_contact_name?: string;
+  secondary_contact_email?: string;
+  time_zone?: string;
+  billing_address?: string;
+  notes?: string;
+  status?: 'draft' | 'active';
+};
+
 export type User = {
   user_id: string;
   name: string;
