@@ -66,6 +66,7 @@ export type User = {
   email: string;
   is_active: boolean;
   roles: string[];
+  client_id?: string | null;
 };
 
 export type CreateUserPayload = {

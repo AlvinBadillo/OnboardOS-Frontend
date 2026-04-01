@@ -217,25 +217,38 @@ export default function ClientDashboardPage() {
     async function load() {
       setLoading(true);
       try {
-        const row = await apiRequest<Client>({ path: `/clients/${client_id}`, userId });
+        let row: Client | null = null;
+        try {
+          row = await apiRequest<Client>({ path: `/clients/${client_id}`, userId });
+        } catch {
+          row = null;
+        }
+
         let instances: OnboardingInstance[] = [];
         try {
           instances = await apiRequest<OnboardingInstance[]>({
             path: '/onboarding-instances',
             userId,
-            query: { search: row.name, limit: 200, offset: 0 },
+            query: { search: row?.name || undefined, limit: 200, offset: 0 },
           });
         } catch {
           instances = [];
         }
 
-        setClient(row);
+        const fallbackClientFromInstance = instances.find((item) => item.client_id === client_id);
+        const resolvedClient: Client | null = row || (fallbackClientFromInstance ? {
+          client_id,
+          name: fallbackClientFromInstance.client_name || `Client ${client_id.slice(0, 8)}`,
+          status: 'active',
+        } : null);
+
+        setClient(resolvedClient);
         setSelectedPhaseInstanceId(null);
 
         const assignedInstances = instances.filter(
           (item) =>
             item.client_id === client_id ||
-            (item.client_name || '').toLowerCase() === row.name.toLowerCase(),
+            Boolean(resolvedClient?.name) && (item.client_name || '').toLowerCase() === (resolvedClient?.name || '').toLowerCase(),
         );
 
         setClientInstances(assignedInstances);
@@ -246,6 +259,10 @@ export default function ClientDashboardPage() {
         } else {
           setSelectedInstanceId('');
           setOnboardingDetail(null);
+        }
+
+        if (!resolvedClient && assignedInstances.length === 0) {
+          notify({ kind: 'error', title: 'Client workspace unavailable', description: 'Could not load client record or onboarding instances for this user.' });
         }
       } catch (error) {
         const msg = normalizeErrorMessage(error);
