@@ -142,9 +142,10 @@ Current pagination strategy:
 ## 10) Ordering UX
 
 Phases:
-- Template detail page supports up/down reordering
+- Template detail page supports drag-and-drop reordering plus up/down fallback controls
 - Save calls `POST /onboarding-templates/:template_id/phases/reorder`
 - Sends full `phase_template_ids` array
+- Template detail also supports creating a new reusable step directly into any phase from the page-level modal or phase preview modal
 
 Steps:
 - Phase detail page supports up/down reordering

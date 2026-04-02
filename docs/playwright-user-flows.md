@@ -62,6 +62,9 @@
 ### Template Detail
 
 - Load `/admin/templates/[template_id]`.
+- Open the template metadata edit modal from the compact `Edit` action.
+- Update draft template metadata and surface validation errors in the modal flow.
+- Update published template metadata and verify clone-to-draft behavior.
 - Add a phase with initial tasks.
 - Reuse a phase from the phase catalog.
 - Reorder phases and persist the updated order.
@@ -132,9 +135,9 @@
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 3 tests
-- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
-- Current total: `14` Playwright tests
+- Current total: `16` Playwright tests
 
 ## Current Automated Coverage
 
@@ -150,7 +153,7 @@
 - Users: create, search, duplicate conflict, invalid role validation
 - Clients: create, duplicate warning flow, confirmed conflict behavior, search, detail open, dashboard navigation to detail, list-based onboarding quick action
 - Templates: create draft, create published, publish from list/detail
-- Template detail: add phase, reuse phase, reorder phases
+- Template detail: open metadata modal, save metadata, validate invalid metadata, verify published-template clone behavior, add phase, reuse phase, reorder phases
 - Phase/step management: update phase, add/reuse/reorder step, edit step from catalog, jump to phase
 - Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner, update step status, auto-complete/reopen phases, override phase completion
 
@@ -173,7 +176,6 @@
 - Invalid phase reorder and step reorder payload handling
 - Completed client-specific phase immutability
 - Invalid owner assignment
-- Published-template mutation cloning behavior
 - Backend `401` verification on forced requests without `X-User-Id`
 
 ## Current Test Breakdown
@@ -223,6 +225,7 @@ This section maps the current Playwright files to the exact behaviors each test 
 #### `creates a client, shows duplicate warning, and opens details`
 
 - Opens `/admin/clients` as an admin
+- Verifies the create-client modal body can scroll and reaches lower fields like notes
 - Creates a unique client and verifies success feedback
 - Searches for that client and opens the detail page
 - Confirms the detail page shows the created client data
@@ -261,7 +264,25 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Publishes it from the list page
 - Verifies the template is now shown as published
 
-#### `adds a phase, reuses a phase, and reorders phases from template detail`
+#### `edits published template metadata by cloning into a new draft version`
+
+- Uses backend API setup to create a published template
+- Opens the template detail page
+- Launches the compact metadata edit modal from the `Edit` action
+- Saves updated name and category values
+- Verifies the success toast, updated heading text, updated category text, and version bump
+- Verifies the page route changes away from the original published template ID
+
+#### `shows a clear validation error when template metadata is invalid`
+
+- Uses backend API setup to create a draft template
+- Opens the template detail page
+- Launches the metadata edit modal
+- Clears the template name and submits the modal form
+- Verifies the validation toast includes the backend error text
+- Confirms the original template heading remains visible after the failed update
+
+#### `adds a phase, reuses a phase, creates a step, and reorders phases from template detail`
 
 - Uses backend API setup to create:
   - a source template with a reusable phase
@@ -269,7 +290,8 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Opens the target template detail page
 - Adds a new phase through the `Add Phase` form
 - Reuses the source phase through the `Reuse Phase` form
-- Reorders phases using the up button and saves the order
+- Opens the added phase preview and creates a new reusable step from template detail
+- Reorders phases using drag and drop, then saves the order
 - Verifies the reorder success feedback
 
 #### `updates, reuses, reorders, and navigates steps from phase and step catalog pages`

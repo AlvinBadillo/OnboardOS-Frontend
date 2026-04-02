@@ -137,6 +137,11 @@ export type CreateOnboardingTemplatePayload = {
   phases: CreateTemplatePhasePayload[];
 };
 
+export type UpdateOnboardingTemplatePayload = {
+  name?: string;
+  category?: string;
+};
+
 export type StepInstance = {
   step_instance_id: string;
   step_template_id: string;

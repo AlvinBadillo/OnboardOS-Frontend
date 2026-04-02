@@ -10,6 +10,17 @@ Current onboarding lifecycle behavior:
 - A client can start onboarding when it does not currently have a live instance (`active` or `not_started`).
 - Replacing a current onboarding flow is done by deleting the current instance first, then assigning a new published template.
 
+Template detail workflow:
+- Template detail supports top-level metadata edits through a dedicated `Edit` modal instead of inline form editing.
+- Editing metadata on a published template preserves the existing backend versioning rule by cloning the published template into a new draft first.
+- Template detail supports drag-and-drop phase reordering and still persists through the existing phase reorder endpoint.
+- Template detail can add a reusable step directly into any phase through the `Create Step` modal or the phase preview modal.
+- The `Add Phase` form still creates a brand-new reusable phase plus its initial task set.
+
+Modal behavior:
+- Shared modals now keep the header visible and scroll the body content when forms exceed the viewport height.
+- This is especially important for client create/edit dialogs, which include lower fields like billing address and notes.
+
 Routes:
 - `/admin` Dashboard
 - `/admin/clients`

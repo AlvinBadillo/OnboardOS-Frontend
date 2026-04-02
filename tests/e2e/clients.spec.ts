@@ -29,15 +29,31 @@ test.describe('clients workspace', () => {
     adminSession,
     api,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+
     const name = api.uniqueName('client');
     const email = `${api.uniqueName('pw-client')}@local.dev`;
     const ownerEmail = `${api.uniqueName('pw-client-owner')}@local.dev`;
     const createClientCard = page
       .locator('article.card')
       .filter({ has: page.getByRole('heading', { name: 'Create Client' }) });
+    const createClientModal = page
+      .locator('.modal-root')
+      .filter({ has: page.getByRole('heading', { name: 'Create Client' }) });
 
     await adminSession.goto(page, '/admin/clients');
     await page.getByRole('button', { name: 'New Client' }).click();
+
+    await expect(createClientModal).toBeVisible();
+    await expect(createClientCard.getByLabel('Notes')).not.toBeInViewport();
+    const clientModalBox = await createClientCard.boundingBox();
+    expect(clientModalBox).toBeTruthy();
+    await page.mouse.move(
+      (clientModalBox?.x || 0) + 120,
+      Math.max((clientModalBox?.y || 0) + 80, 220),
+    );
+    await page.mouse.wheel(0, 1200);
+    await expect(createClientCard.getByLabel('Notes')).toBeInViewport();
 
     await createClientCard.getByLabel('Name *', { exact: true }).fill(name);
     await createClientCard.getByLabel('Business Email *').fill(email);
@@ -45,6 +61,7 @@ test.describe('clients workspace', () => {
     await createClientCard.getByLabel('Primary Contact Email *').fill(ownerEmail);
     await createClientCard.getByLabel('Phone Number *').fill('+1 787 555 0123');
     await createClientCard.getByLabel('Country / Region *').fill('PR');
+    await createClientCard.getByLabel('Notes').fill('Created through scrollable modal');
     await createClientCard.getByRole('button', { name: 'Create Client' }).click();
 
     await expect(page.getByRole('status')).toContainText('Client created');
