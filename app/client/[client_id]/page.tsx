@@ -42,10 +42,8 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
 
 function instanceDisplayName(instance?: Partial<OnboardingInstance> | null): string {
   if (!instance) return 'Onboarding Instance';
-  return (
-    (instance.name || instance.instance_name || '').trim()
-    || `Instance ${instance.instance_id?.slice(0, 8) || ''}`.trim()
-  );
+  const namedValue = (instance.name || instance.instance_name || '').trim();
+  return namedValue || 'Onboarding Instance';
 }
 
 function summarizeInstancePhase(phase: PhaseInstance) {
@@ -601,7 +599,6 @@ export default function ClientDashboardPage() {
                             </button>
 
                             <div className="template-flow-node-footer">
-                              <CopyIdButton value={phase.phase_instance_id} />
                               <Link href="#client-workspace" className="button button-ghost">
                                 More Info
                               </Link>
@@ -642,7 +639,6 @@ export default function ClientDashboardPage() {
                         {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
                       </p>
                     </div>
-                    <CopyIdButton value={phase.phase_instance_id} />
                   </div>
 
                   {phase.description ? <p className="muted">{phase.description}</p> : null}
@@ -671,8 +667,8 @@ export default function ClientDashboardPage() {
                         </div>
 
                         <div className="inline-actions">
-                          <CopyIdButton value={step.step_instance_id} />
                           <select
+                            className="client-step-status-select"
                             value={selectedStatus}
                             onChange={(event) =>
                               setStatusInputs((prev) => ({
@@ -759,14 +755,12 @@ export default function ClientDashboardPage() {
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
                           </div>
-                          <CopyIdButton value={step.step_instance_id} />
                         </div>
                       ))}
                     </div>
                   )}
 
                   <div className="inline-actions modal-actions">
-                    <CopyIdButton value={selectedPreviewPhase.phase_instance_id} />
                     <Link href="#client-workspace" className="button button-primary" onClick={() => setSelectedPhaseInstanceId(null)}>
                       More Info
                     </Link>
@@ -883,7 +877,6 @@ export default function ClientDashboardPage() {
                             </div>
                             <div className="inline-actions">
                               <AdminStatusPill value={blocker.status} />
-                              <CopyIdButton value={blocker.blocker_id} />
                             </div>
                           </div>
                         </div>

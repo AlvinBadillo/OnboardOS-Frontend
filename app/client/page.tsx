@@ -33,8 +33,16 @@ export default function ClientLandingPage() {
   const [resolvedClientId, setResolvedClientId] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [manualClientId, setManualClientId] = useState('');
+  const [autoNavigatedClientId, setAutoNavigatedClientId] = useState('');
 
   const isReadyForOpen = useMemo(() => resolvedClientId.length > 0, [resolvedClientId]);
+
+  useEffect(() => {
+    if (!userId || loading || !resolvedClientId) return;
+    if (autoNavigatedClientId === resolvedClientId) return;
+    setAutoNavigatedClientId(resolvedClientId);
+    router.push(`/client/${resolvedClientId}`);
+  }, [userId, loading, resolvedClientId, autoNavigatedClientId, router]);
 
   useEffect(() => {
     async function resolveClientFromUser() {
@@ -154,7 +162,7 @@ export default function ClientLandingPage() {
         {!loading && userId && resolvedClientId ? (
           <div className="panel subtle stack-sm">
             <p className="row-title">Client relation found</p>
-            <p className="muted">You can open your dashboard now.</p>
+            <p className="muted">Redirecting to your dashboard automatically.</p>
             <div className="inline-actions">
               <button className="button button-primary" type="button" onClick={() => router.push(`/client/${resolvedClientId}`)}>
                 Continue To Dashboard
