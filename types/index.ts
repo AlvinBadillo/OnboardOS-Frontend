@@ -144,7 +144,9 @@ export type StepInstance = {
   responsibility: string;
   owner_user_id?: string | null;
   opened_at?: string;
+  started_at?: string | null;
   closed_at?: string | null;
+  duration_seconds?: number | null;
   blockers?: StepBlocker[];
 };
 

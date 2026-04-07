@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
-import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
+import { AdminPageIntro, AdminStatusPill, TaskDuration } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
@@ -1232,6 +1232,7 @@ export default function ClientDetailPage() {
                                       </span>
                                     </div>
                                     <AdminStatusPill value={step.status} />
+                                    <TaskDuration status={step.status} startedAt={step.started_at} durationSeconds={step.duration_seconds} />
                                   </div>
                                 ))}
                                 {phase.steps.length > previewSteps.length ? (
@@ -1583,6 +1584,7 @@ export default function ClientDetailPage() {
                                 {step.step_order}. {step.name}
                               </p>
                               <AdminStatusPill value={step.status} />
+                              <TaskDuration status={step.status} startedAt={step.started_at} durationSeconds={step.duration_seconds} />
                             </div>
                             <p className="muted">
                               status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
@@ -1709,6 +1711,7 @@ export default function ClientDetailPage() {
                           <p className="template-phase-step-title">{step.step_order}. {step.name}</p>
                           <div className="inline-actions template-phase-step-meta">
                             <AdminStatusPill value={step.status} />
+                            <TaskDuration status={step.status} startedAt={step.started_at} durationSeconds={step.duration_seconds} />
                             <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
                             {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
                           </div>

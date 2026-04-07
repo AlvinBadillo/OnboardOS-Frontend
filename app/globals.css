@@ -3469,6 +3469,46 @@ input[type='checkbox'] {
   line-height: 1.45;
 }
 
+.task-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 1.75rem;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.task-duration-done {
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+.task-duration-running {
+  border: 1px solid rgba(59, 130, 246, 0.26);
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--primary);
+}
+
+.task-duration-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: dashboard-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-duration-dot {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .workspace-main > .stack,
   .workspace-main > .dashboard-stack,
