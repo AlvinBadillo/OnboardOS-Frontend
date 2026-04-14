@@ -2471,6 +2471,26 @@ input[type='checkbox'] {
   margin-top: 0;
 }
 
+.template-metadata-editor {
+  gap: 1.1rem;
+}
+
+.template-metadata-modal-intro {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.template-metadata-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.template-metadata-modal-intro .workspace-note {
+  margin-top: 0;
+}
+
 .card,
 .panel {
   border-color: var(--refresh-border);
@@ -3012,6 +3032,7 @@ input[type='checkbox'] {
 
 .modal-actions {
   padding-top: 0.35rem;
+  justify-content: flex-end;
 }
 
 .modal-checkbox {
@@ -3819,6 +3840,10 @@ input[type='checkbox'] {
 
   .modal-card {
     padding: 1.25rem;
+  }
+
+  .template-metadata-modal-grid {
+    grid-template-columns: 1fr;
   }
 
   .dev-user-note {

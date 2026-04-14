@@ -880,14 +880,36 @@ export default function TemplateDetailPage() {
       <Modal
         open={metadataEditorOpen}
         title="Edit Template Metadata"
-        description="Update the reusable template name and category here. Published templates are cloned into a new draft version before changes are saved."
+        description="Adjust the top-level identity fields for this reusable onboarding flow without changing the phase or step structure."
         onClose={closeMetadataEditor}
       >
-        <form className="stack" onSubmit={saveTemplateMetadata}>
+        <form className="stack-sm template-metadata-editor" onSubmit={saveTemplateMetadata}>
+          <div className="panel subtle template-metadata-modal-intro">
+            <div className="template-metadata-modal-grid">
+              <div className="workspace-metric-chip">
+                <span>current version</span>
+                <strong>{template?.version ?? '--'}</strong>
+                <span>the revision currently loaded in this workspace</span>
+              </div>
+              <div className="workspace-metric-chip">
+                <span>status</span>
+                <strong>{(template?.status || 'draft').toLowerCase() === 'published' ? 'Published' : 'Draft'}</strong>
+                <span>published changes create a new draft before saving</span>
+              </div>
+            </div>
+            <p className="workspace-note">
+              Keep names specific and reusable. Category stays available for grouping templates in admin lists and selection flows.
+            </p>
+          </div>
+
           <div className="grid-2">
             <label className="field">
-              <span>Name</span>
-              <input value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
+              <span>Template Name</span>
+              <input
+                value={templateName}
+                placeholder="Customer onboarding foundation"
+                onChange={(event) => setTemplateName(event.target.value)}
+              />
             </label>
             <label className="field">
               <span>Category</span>
@@ -900,6 +922,9 @@ export default function TemplateDetailPage() {
           </div>
 
           <div className="inline-actions modal-actions">
+            <button type="button" className="button button-secondary" onClick={closeMetadataEditor}>
+              Cancel
+            </button>
             <button className="button button-primary" type="submit" disabled={savingTemplateMetadata}>
               {savingTemplateMetadata ? 'Saving...' : 'Save Template'}
             </button>
