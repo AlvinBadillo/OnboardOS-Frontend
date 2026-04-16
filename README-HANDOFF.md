@@ -206,12 +206,12 @@ The repo now includes a Playwright suite for the current admin UI under:
 Current automated inventory:
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
-- `tests/e2e/clients.spec.ts`: 3 tests
-- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/clients.spec.ts`: 4 tests
+- `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
 
 Current total:
-- `14` Playwright tests
+- `17` Playwright tests
 
 Required Playwright env:
 ```bash
@@ -229,9 +229,10 @@ Notes:
 - API-backed setup helpers create disposable records before certain tests.
 - Cleanup is automatic after each test through `tests/fixtures/cleanup.ts`.
 - If the frontend server is already running, use `PLAYWRIGHT_SKIP_WEBSERVER=1` to stop Playwright from starting a second dev server.
+- Every suite run refreshes `docs/performance-report.html` through the custom Playwright reporter at `tests/reporters/performance-html-reporter.cjs`.
 
 Primary docs:
-- [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md): full flow inventory, exact 12-test breakdown, debug mode, cleanup rules, and backlog gaps
+- [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md): full flow inventory, exact 17-test breakdown, debug mode, cleanup rules, performance report details, and backlog gaps
 - [README.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README.md): quick-start E2E commands and env setup
 
 ## 15) How To Extend Safely

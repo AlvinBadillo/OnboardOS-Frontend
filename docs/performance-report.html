@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frontend Performance Report</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101122;
+      --panel: #151629;
+      --panel-2: #181a31;
+      --ink: #f3f4f8;
+      --muted: #a4adc4;
+      --line: #383b56;
+      --grid: #2b2e46;
+      --accent: #4bd79d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.35;
+    }
+
+    main {
+      width: min(1280px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 18px 0 42px;
+    }
+
+    header {
+      padding: 6px 0 12px;
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      font-size: 22px;
+      line-height: 1.1;
+    }
+
+    h2 {
+      font-size: 22px;
+      line-height: 1.1;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--accent);
+      margin-right: 8px;
+      vertical-align: 2px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 4px;
+      margin: 8px 0 12px;
+    }
+
+    .summary-cell {
+      min-height: 55px;
+      background: var(--panel);
+      border: 1px solid #20233b;
+      padding: 8px 10px;
+    }
+
+    .summary-cell span,
+    .summary-cell small,
+    .plot-head span,
+    .plot-head p,
+    .description {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .summary-cell strong {
+      display: block;
+      margin-top: 5px;
+      font-size: 14px;
+    }
+
+    .summary-cell small {
+      display: block;
+      margin-top: 2px;
+    }
+
+    .plot-card {
+      background: var(--panel);
+      border: 1px solid #20233b;
+      margin-top: 14px;
+      padding: 14px 16px 16px;
+    }
+
+    .plot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 4px;
+    }
+
+    .plot-head span {
+      color: var(--accent);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .plot-bg {
+      fill: transparent;
+    }
+
+    .grid {
+      stroke: var(--grid);
+      stroke-width: 1;
+    }
+
+    .axis {
+      stroke: var(--line);
+      stroke-width: 1.4;
+    }
+
+    .axis-label {
+      fill: var(--muted);
+      font-size: 13px;
+    }
+
+    .axis-title {
+      fill: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .point-label {
+      fill: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .description {
+      border-top: 1px solid #252840;
+      margin-top: 8px;
+      padding-top: 10px;
+      font-size: 13px;
+    }
+
+    .test-analysis {
+      border-top: 1px solid #252840;
+      margin-top: 12px;
+      padding-top: 12px;
+    }
+
+    .test-analysis h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .test-analysis > p {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 0 0 10px;
+      max-width: 1080px;
+    }
+
+    .test-analysis ol {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 16px;
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .test-analysis li {
+      padding: 0 0 9px;
+      border-bottom: 1px solid #252840;
+    }
+
+    .test-analysis li strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .test-analysis li span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 3px;
+    }
+
+    .test-analysis li p {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    @media (max-width: 840px) {
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .test-analysis ol {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span class="status-dot"></span>Frontend Performance Report</h1>
+      <p class="subtitle">Playwright E2E benchmark report generated from the current 17-test frontend suite.</p>
+    </header>
+
+    <section class="summary-grid" aria-label="Run summary">
+      
+    <div class="summary-cell">
+      <span>Status</span>
+      <strong>passed</strong>
+      <small>suite result</small>
+    </div>
+  
+      
+    <div class="summary-cell">
+      <span>Tests</span>
+      <strong>17/17</strong>
+      <small>passed / total</small>
+    </div>
+  
+      
+    <div class="summary-cell">
+      <span>Median</span>
+      <strong>3.44 s</strong>
+      <small>typical test</small>
+    </div>
+  
+      
+    <div class="summary-cell">
+      <span>P95</span>
+      <strong>7.39 s</strong>
+      <small>long-tail test</small>
+    </div>
+  
+      
+    <div class="summary-cell">
+      <span>Endpoint p95</span>
+      <strong>37 ms</strong>
+      <small>API sample</small>
+    </div>
+  
+      
+    <div class="summary-cell">
+      <span>2s KPI</span>
+      <strong>6/6</strong>
+      <small>endpoints under target</small>
+    </div>
+  
+    </section>
+
+    
+    <section class="plot-card">
+      <div class="plot-head">
+        <div>
+          <span>graph 1</span>
+          <h2>Timing Chart</h2>
+        </div>
+        <p>test case order / execution time</p>
+      </div>
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Timing Chart">
+        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
+        
+        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
+        <text x="96" y="484" class="axis-label" text-anchor="middle">#1</text>
+      
+        <line x1="161.375" y1="38" x2="161.375" y2="444" class="grid" />
+        <text x="161.375" y="484" class="axis-label" text-anchor="middle">#2</text>
+      
+        <line x1="226.75" y1="38" x2="226.75" y2="444" class="grid" />
+        <text x="226.75" y="484" class="axis-label" text-anchor="middle">#3</text>
+      
+        <line x1="292.125" y1="38" x2="292.125" y2="444" class="grid" />
+        <text x="292.125" y="484" class="axis-label" text-anchor="middle">#4</text>
+      
+        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">#5</text>
+      
+        <line x1="422.875" y1="38" x2="422.875" y2="444" class="grid" />
+        <text x="422.875" y="484" class="axis-label" text-anchor="middle">#6</text>
+      
+        <line x1="488.25" y1="38" x2="488.25" y2="444" class="grid" />
+        <text x="488.25" y="484" class="axis-label" text-anchor="middle">#7</text>
+      
+        <line x1="553.625" y1="38" x2="553.625" y2="444" class="grid" />
+        <text x="553.625" y="484" class="axis-label" text-anchor="middle">#8</text>
+      
+        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
+        <text x="619" y="484" class="axis-label" text-anchor="middle">#9</text>
+      
+        <line x1="684.375" y1="38" x2="684.375" y2="444" class="grid" />
+        <text x="684.375" y="484" class="axis-label" text-anchor="middle">#10</text>
+      
+        <line x1="749.75" y1="38" x2="749.75" y2="444" class="grid" />
+        <text x="749.75" y="484" class="axis-label" text-anchor="middle">#11</text>
+      
+        <line x1="815.125" y1="38" x2="815.125" y2="444" class="grid" />
+        <text x="815.125" y="484" class="axis-label" text-anchor="middle">#12</text>
+      
+        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">#13</text>
+      
+        <line x1="945.875" y1="38" x2="945.875" y2="444" class="grid" />
+        <text x="945.875" y="484" class="axis-label" text-anchor="middle">#14</text>
+      
+        <line x1="1011.25" y1="38" x2="1011.25" y2="444" class="grid" />
+        <text x="1011.25" y="484" class="axis-label" text-anchor="middle">#15</text>
+      
+        <line x1="1076.625" y1="38" x2="1076.625" y2="444" class="grid" />
+        <text x="1076.625" y="484" class="axis-label" text-anchor="middle">#16</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">#17</text>
+      
+        
+        <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
+        <text x="80" y="448" class="axis-label" text-anchor="end">0.0s</text>
+      
+        <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">2.3s</text>
+      
+        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
+        <text x="80" y="245" class="axis-label" text-anchor="end">4.5s</text>
+      
+        <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">6.8s</text>
+      
+        <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
+        <text x="80" y="42" class="axis-label" text-anchor="end">9.0s</text>
+      
+        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
+        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
+        <text x="619" y="468" class="axis-title" text-anchor="middle">test case order</text>
+        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">execution time</text>
+        
+        <g>
+          <title>#1 updates, reuses, reorders, and navigates steps from phase and step catalog pages: 7.39s</title>
+          <text x="96" y="86.85351111111109" class="point-label" text-anchor="middle">updates, reuses, ...</text>
+          <circle cx="96" cy="110.71911111111109" r="15.865599999999999" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#2 creates a client, shows duplicate warning, and opens details: 6.41s</title>
+          <text x="161.375" y="132.33102222222223" class="point-label" text-anchor="middle">creates a client,...</text>
+          <circle cx="161.375" cy="155.01822222222222" r="14.687199999999999" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#3 adds a phase, reuses a phase, creates a step, and reorders phases from template detail: 6.25s</title>
+          <text x="226.75" y="139.46293333333332" class="point-label" text-anchor="middle">adds a phase, reu...</text>
+          <circle cx="226.75" cy="161.96533333333332" r="14.5024" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#4 loads a seeded client detail from dashboard navigation: 4.49s</title>
+          <text x="292.125" y="221.01680000000005" class="point-label" text-anchor="middle">loads a seeded cl...</text>
+          <circle cx="292.125" cy="241.40600000000003" r="12.389199999999999" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#5 updates task statuses, reopens phases on revert, and supports override phase completion: 4.27s</title>
+          <text x="357.5" y="231.25155555555557" class="point-label" text-anchor="middle">updates task stat...</text>
+          <circle cx="357.5" cy="251.37555555555556" r="12.123999999999999" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#6 starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase: 4.22s</title>
+          
+          <circle cx="422.875" cy="253.76644444444446" r="12.0604" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#7 creates and publishes a template from the templates workspace: 3.67s</title>
+          
+          <circle cx="488.25" cy="278.2166666666667" r="11.41" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#8 shows validation feedback for invalid role input: 3.57s</title>
+          
+          <circle cx="553.625" cy="282.9082222222222" r="11.2852" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#9 edits a client from detail and updates the status badge: 3.44s</title>
+          
+          <circle cx="619" cy="289.04333333333335" r="11.122" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#10 creates a user, supports search, and shows duplicate conflict feedback: 3.40s</title>
+          
+          <circle cx="684.375" cy="290.8026666666667" r="11.075199999999999" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#11 edits published template metadata by cloning into a new draft version: 3.11s</title>
+          
+          <circle cx="749.75" cy="303.8397777777777" r="10.7284" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#12 shows a clear validation error when template metadata is invalid: 2.97s</title>
+          
+          <circle cx="815.125" cy="309.92977777777776" r="10.5664" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#13 allows an active client without a current instance to start onboarding, delete it, and assign a replacement template: 2.86s</title>
+          
+          <circle cx="880.5" cy="315.07244444444444" r="10.4296" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#14 starts onboarding from the client list quick action and auto-loads the pipeline in client detail: 2.62s</title>
+          
+          <circle cx="945.875" cy="325.71866666666665" r="10.1464" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#15 redirects root to /admin and loads admin navigation for an admin user: 1.53s</title>
+          
+          <circle cx="1011.25" cy="374.75444444444446" r="8.842" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#16 surfaces forbidden backend responses for a viewer session: 1.34s</title>
+          
+          <circle cx="1076.625" cy="383.3255555555556" r="8.614" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#17 blocks protected routes when no dev user header is stored: 1.07s</title>
+          
+          <circle cx="1142" cy="395.5957777777778" r="8.2876" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        
+            <g transform="translate(96, 502)">
+              <circle r="5" fill="#55a7ff" />
+              <text x="12" y="4" class="axis-label">templates</text>
+            </g>
+          
+            <g transform="translate(234, 502)">
+              <circle r="5" fill="#2dd4e6" />
+              <text x="12" y="4" class="axis-label">clients</text>
+            </g>
+          
+            <g transform="translate(372, 502)">
+              <circle r="5" fill="#48d597" />
+              <text x="12" y="4" class="axis-label">onboarding</text>
+            </g>
+          
+            <g transform="translate(510, 502)">
+              <circle r="5" fill="#f7b32b" />
+              <text x="12" y="4" class="axis-label">users</text>
+            </g>
+          
+            <g transform="translate(648, 502)">
+              <circle r="5" fill="#8da2bd" />
+              <text x="12" y="4" class="axis-label">smoke</text>
+            </g>
+          
+      </svg>
+      <p class="description">This chart compares the execution time of all 17 Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.</p>
+      
+    <div class="test-analysis">
+      <h3>Graph 1 Detailed Interpretation</h3>
+      <p>
+        The chart is ordered from the slowest workflow on the left to the fastest workflow on the right. This means the x-axis is a ranked test index rather than chronological execution order. The y-axis measures browser execution time in seconds. Large circles near the top indicate workflows that perform more UI navigation, form interaction, backend-backed mutations, validation checks, or state transitions. Smaller/lower circles represent smoke checks or narrower validation flows.
+      </p>
+      <ol>
+        <li>
+          <strong>#1 - updates, reuses, reorders, and navigates steps from phase and step catalog pages</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:241 · 7.39 s</span>
+          <p>This is the broadest phase/step catalog workflow. It exercises editing reusable phase metadata, adding or reusing step templates, persisting step order, and navigating between the step catalog and phase detail pages. A longer runtime is expected because the test crosses multiple screens and performs several backend-backed mutations.</p>
+        </li>
+      
+        <li>
+          <strong>#2 - creates a client, shows duplicate warning, and opens details</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:27 · 6.41 s</span>
+          <p>This validates the client creation workflow, including form submission, duplicate-detection feedback, confirmed duplicate handling, search, and opening the newly created client detail page. Its runtime reflects both UI form work and conflict-handling logic.</p>
+        </li>
+      
+        <li>
+          <strong>#3 - adds a phase, reuses a phase, creates a step, and reorders phases from template detail</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:144 · 6.25 s</span>
+          <p>This covers the template detail workflow where an onboarding template is expanded with phases and steps. It verifies phase creation, phase reuse, direct step creation, and persisted phase reordering, which are central to the reusable onboarding-template objective.</p>
+        </li>
+      
+        <li>
+          <strong>#4 - loads a seeded client detail from dashboard navigation</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:94 · 4.49 s</span>
+          <p>This checks dashboard-to-client-detail navigation using a pre-seeded client. It verifies that dashboard/list navigation reaches the correct client workspace and that client data renders successfully after route transition.</p>
+        </li>
+      
+        <li>
+          <strong>#5 - updates task statuses, reopens phases on revert, and supports override phase completion</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:196 · 4.27 s</span>
+          <p>This validates lifecycle behavior inside an active onboarding pipeline. It updates task statuses, verifies phase reopen behavior when work is reverted, and confirms admin override completion. This directly supports the project objective around lifecycle governance and state transition correctness.</p>
+        </li>
+      
+        <li>
+          <strong>#6 - starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:29 · 4.22 s</span>
+          <p>This is the main client onboarding workspace workflow. It starts onboarding from a template, loads the resulting pipeline, creates client-specific phases and steps, assigns an owner, updates phase information, and deletes a client-specific phase. It demonstrates operational use of the onboarding pipeline rather than only catalog setup.</p>
+        </li>
+      
+        <li>
+          <strong>#7 - creates and publishes a template from the templates workspace</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:19 · 3.67 s</span>
+          <p>This validates the core template creation path. It creates an onboarding template and publishes it, proving that reusable workflow definitions can be prepared for client onboarding assignment.</p>
+        </li>
+      
+        <li>
+          <strong>#8 - shows validation feedback for invalid role input</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:40 · 3.57 s</span>
+          <p>This negative user-management test confirms that invalid roles are rejected and surfaced through UI feedback. It supports RBAC correctness by preventing unknown or unsupported roles from entering the system.</p>
+        </li>
+      
+        <li>
+          <strong>#9 - edits a client from detail and updates the status badge</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:116 · 3.44 s</span>
+          <p>This checks client detail editing and confirms that the visible status badge updates after saving changes. It demonstrates that client record updates are reflected in the UI.</p>
+        </li>
+      
+        <li>
+          <strong>#10 - creates a user, supports search, and shows duplicate conflict feedback</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:4 · 3.40 s</span>
+          <p>This verifies user administration behavior, including user creation, search, and duplicate-email conflict feedback. It supports the role and accountability portion of the system by ensuring users can be managed through the admin UI.</p>
+        </li>
+      
+        <li>
+          <strong>#11 - edits published template metadata by cloning into a new draft version</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:48 · 3.11 s</span>
+          <p>This verifies the governance rule for published templates. Instead of mutating the published record directly, editing metadata clones the template into a new draft version. This protects published workflow definitions from unsafe in-place edits.</p>
+        </li>
+      
+        <li>
+          <strong>#12 - shows a clear validation error when template metadata is invalid</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:99 · 2.97 s</span>
+          <p>This is a negative validation test for the template metadata form. It confirms that invalid template data is rejected and that the user receives clear feedback instead of silently accepting bad workflow configuration.</p>
+        </li>
+      
+        <li>
+          <strong>#13 - allows an active client without a current instance to start onboarding, delete it, and assign a replacement template</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:119 · 2.86 s</span>
+          <p>This checks replacement onboarding behavior. It confirms that an active client without a current onboarding instance can start onboarding, delete the instance, and assign a replacement template, which supports real operational correction scenarios.</p>
+        </li>
+      
+        <li>
+          <strong>#14 - starts onboarding from the client list quick action and auto-loads the pipeline in client detail</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:144 · 2.62 s</span>
+          <p>This validates a faster operational path: starting onboarding directly from the client list and then automatically loading the resulting pipeline on the client detail page. It demonstrates an efficient user workflow for onboarding managers.</p>
+        </li>
+      
+        <li>
+          <strong>#15 - redirects root to /admin and loads admin navigation for an admin user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:11 · 1.53 s</span>
+          <p>This smoke test confirms the root route redirects to the admin workspace and that the main navigation and working-user header render correctly for an admin user.</p>
+        </li>
+      
+        <li>
+          <strong>#16 - surfaces forbidden backend responses for a viewer session</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:24 · 1.34 s</span>
+          <p>This validates role-based access control feedback. A viewer session reaches an admin-only area and receives a forbidden response through the existing UI error path, confirming that unauthorized access is surfaced clearly.</p>
+        </li>
+      
+        <li>
+          <strong>#17 - blocks protected routes when no dev user header is stored</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:4 · 1.07 s</span>
+          <p>This smoke test verifies the local protected gate. Without a stored dev user header, the admin workspace is blocked before protected backend data loads, preventing unauthenticated protected-page usage.</p>
+        </li>
+      </ol>
+    </div>
+  
+    </section>
+  
+    
+    <section class="plot-card">
+      <div class="plot-head">
+        <div>
+          <span>graph 2</span>
+          <h2>Endpoint Scatter</h2>
+        </div>
+        <p>response time / response size</p>
+      </div>
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Endpoint Scatter">
+        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
+        
+        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
+        <text x="96" y="484" class="axis-label" text-anchor="middle">0ms</text>
+      
+        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">12ms</text>
+      
+        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
+        <text x="619" y="484" class="axis-label" text-anchor="middle">24ms</text>
+      
+        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">35ms</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">47ms</text>
+      
+        
+        <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
+        <text x="80" y="448" class="axis-label" text-anchor="end">0 B</text>
+      
+        <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">4.0 KB</text>
+      
+        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
+        <text x="80" y="245" class="axis-label" text-anchor="end">8.1 KB</text>
+      
+        <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">12.1 KB</text>
+      
+        <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
+        <text x="80" y="42" class="axis-label" text-anchor="end">16.1 KB</text>
+      
+        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
+        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
+        <text x="619" y="468" class="axis-title" text-anchor="middle">response time</text>
+        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">response size</text>
+        
+        <g>
+          <title>Frontend health: 37 ms, 100 B</title>
+          <text x="918.3318837904867" y="425.41287195812" class="point-label" text-anchor="middle">Frontend health</text>
+          <circle cx="918.3318837904867" cy="441.5435624394966" r="8.130690481376606" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>Backend health: 5 ms, 15 B</title>
+          <text x="202.69251186575028" y="427.611930793718" class="point-label" text-anchor="middle">Backend health</text>
+          <circle cx="202.69251186575028" cy="443.6315343659245" r="8.01960357220649" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>Clients API: 37 ms, 814 B</title>
+          <text x="927.207527623809" y="406.94077773909686" class="point-label" text-anchor="middle">Clients</text>
+          <circle cx="927.207527623809" cy="424.00459825750244" r="9.063820518405576" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>Templates API: 17 ms, 930 B</title>
+          <text x="471.0647986512235" y="403.93970921051607" class="point-label" text-anchor="middle">Templates</text>
+          <circle cx="471.0647986512235" cy="421.1551306873185" r="9.21542147680244" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>Phases API: 17 ms, 3.3 KB</title>
+          <text x="477.20697740100803" y="339.934161454405" class="point-label" text-anchor="middle">Phases</text>
+          <circle cx="477.20697740100803" cy="360.3828654404647" r="12.448703986059682" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>Steps API: 20 ms, 13.5 KB</title>
+          <text x="542.5604342538468" y="71.67485479186837" class="point-label" text-anchor="middle">Steps</text>
+          <circle cx="542.5604342538468" cy="105.67485479186837" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        
+      </svg>
+      <p class="description">This compares endpoint response time against payload size. Points farther right are slower; points higher on the chart return more data. This is useful partial performance evidence for API-backed screens.</p>
+      
+    </section>
+  
+    
+    <section class="plot-card">
+      <div class="plot-head">
+        <div>
+          <span>graph 3</span>
+          <h2>Workflow Runtime</h2>
+        </div>
+        <p>total time / test count</p>
+      </div>
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Workflow Runtime">
+        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
+        
+        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
+        <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
+      
+        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">7s</text>
+      
+        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
+        <text x="619" y="484" class="axis-label" text-anchor="middle">15s</text>
+      
+        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">22s</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">29s</text>
+      
+        
+        <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
+        <text x="80" y="448" class="axis-label" text-anchor="end">0</text>
+      
+        <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">2</text>
+      
+        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
+        <text x="80" y="245" class="axis-label" text-anchor="end">4</text>
+      
+        <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">5</text>
+      
+        <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
+        <text x="80" y="42" class="axis-label" text-anchor="end">7</text>
+      
+        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
+        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
+        <text x="619" y="468" class="axis-title" text-anchor="middle">total time</text>
+        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">test count</text>
+        
+        <g>
+          <title>templates: 23.39 s, 5 tests</title>
+          <text x="939.7973793103448" y="124.5" class="point-label" text-anchor="middle">templates</text>
+          <circle cx="939.7973793103448" cy="154" r="21.5" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>clients: 16.95 s, 4 tests</title>
+          <text x="707.5132413793103" y="185" class="point-label" text-anchor="middle">clients</text>
+          <circle cx="707.5132413793103" cy="212" r="19" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>onboarding: 11.35 s, 3 tests</title>
+          <text x="505.20241379310346" y="245.5" class="point-label" text-anchor="middle">onboarding</text>
+          <circle cx="505.20241379310346" cy="270" r="16.5" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>users: 6.97 s, 2 tests</title>
+          <text x="347.2924827586207" y="306" class="point-label" text-anchor="middle">users</text>
+          <circle cx="347.2924827586207" cy="328" r="14" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>smoke: 3.95 s, 3 tests</title>
+          <text x="238.58062068965515" y="245.5" class="point-label" text-anchor="middle">smoke</text>
+          <circle cx="238.58062068965515" cy="270" r="16.5" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        
+            <g transform="translate(96, 502)">
+              <circle r="5" fill="#55a7ff" />
+              <text x="12" y="4" class="axis-label">templates</text>
+            </g>
+          
+            <g transform="translate(234, 502)">
+              <circle r="5" fill="#2dd4e6" />
+              <text x="12" y="4" class="axis-label">clients</text>
+            </g>
+          
+            <g transform="translate(372, 502)">
+              <circle r="5" fill="#48d597" />
+              <text x="12" y="4" class="axis-label">onboarding</text>
+            </g>
+          
+            <g transform="translate(510, 502)">
+              <circle r="5" fill="#f7b32b" />
+              <text x="12" y="4" class="axis-label">users</text>
+            </g>
+          
+            <g transform="translate(648, 502)">
+              <circle r="5" fill="#8da2bd" />
+              <text x="12" y="4" class="axis-label">smoke</text>
+            </g>
+          
+      </svg>
+      <p class="description">This shows which functional areas dominate runtime. Points farther right consume more total test time, while points higher on the chart contain more test cases.</p>
+      
+    </section>
+  
+    
+    <section class="plot-card">
+      <div class="plot-head">
+        <div>
+          <span>graph 4</span>
+          <h2>Runtime Summary</h2>
+        </div>
+        <p>time / metric</p>
+      </div>
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Runtime Summary">
+        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
+        
+        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
+        <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
+      
+        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">19s</text>
+      
+        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
+        <text x="619" y="484" class="axis-label" text-anchor="middle">38s</text>
+      
+        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">56s</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">75s</text>
+      
+        
+        <line x1="96" y1="376.33333333333337" x2="1142" y2="376.33333333333337" class="grid" />
+        <text x="80" y="380.33333333333337" class="axis-label" text-anchor="end">wall-clock</text>
+      
+        <line x1="96" y1="308.6666666666667" x2="1142" y2="308.6666666666667" class="grid" />
+        <text x="80" y="312.6666666666667" class="axis-label" text-anchor="end">total</text>
+      
+        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
+        <text x="80" y="245" class="axis-label" text-anchor="end">p95</text>
+      
+        <line x1="96" y1="173.33333333333337" x2="1142" y2="173.33333333333337" class="grid" />
+        <text x="80" y="177.33333333333337" class="axis-label" text-anchor="end">average</text>
+      
+        <line x1="96" y1="105.66666666666663" x2="1142" y2="105.66666666666663" class="grid" />
+        <text x="80" y="109.66666666666663" class="axis-label" text-anchor="end">median</text>
+      
+        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
+        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
+        <text x="619" y="468" class="axis-title" text-anchor="middle">time</text>
+        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">metric</text>
+        
+        <g>
+          <title>median: 3.44s</title>
+          <text x="143.9068" y="85.66666666666663" class="point-label" text-anchor="middle">median</text>
+          <circle cx="143.9068" cy="105.66666666666663" r="12" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>average: 3.68s</title>
+          <text x="147.36721411764705" y="153.33333333333337" class="point-label" text-anchor="middle">average</text>
+          <circle cx="147.36721411764705" cy="173.33333333333337" r="12" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>p95: 7.39s</title>
+          <text x="199.03797333333333" y="221" class="point-label" text-anchor="middle">p95</text>
+          <circle cx="199.03797333333333" cy="241" r="12" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>total: 62.61s</title>
+          <text x="969.24264" y="284.6666666666667" class="point-label" text-anchor="middle">total</text>
+          <circle cx="969.24264" cy="308.6666666666667" r="16" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>wall-clock: 64.54s</title>
+          <text x="996.09362165582" y="352.33333333333337" class="point-label" text-anchor="middle">wall-clock</text>
+          <circle cx="996.09362165582" cy="376.33333333333337" r="16" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        
+      </svg>
+      <p class="description">This separates typical workflow time from the cost of running the full evidence suite. Median and average describe individual tests; total and wall-clock describe the entire run.</p>
+      
+    </section>
+  
+    
+    <section class="plot-card">
+      <div class="plot-head">
+        <div>
+          <span>graph 5</span>
+          <h2>Duration Buckets</h2>
+        </div>
+        <p>time bucket / number of tests</p>
+      </div>
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Duration Buckets">
+        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
+        
+        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
+        <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
+      
+        <line x1="270.3333333333333" y1="38" x2="270.3333333333333" y2="444" class="grid" />
+        <text x="270.3333333333333" y="484" class="axis-label" text-anchor="middle">2s</text>
+      
+        <line x1="531.8333333333334" y1="38" x2="531.8333333333334" y2="444" class="grid" />
+        <text x="531.8333333333334" y="484" class="axis-label" text-anchor="middle">5s</text>
+      
+        <line x1="967.6666666666667" y1="38" x2="967.6666666666667" y2="444" class="grid" />
+        <text x="967.6666666666667" y="484" class="axis-label" text-anchor="middle">10s</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">12s</text>
+      
+        
+        <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
+        <text x="80" y="448" class="axis-label" text-anchor="end">0</text>
+      
+        <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">4</text>
+      
+        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
+        <text x="80" y="245" class="axis-label" text-anchor="end">7</text>
+      
+        <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">11</text>
+      
+        <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
+        <text x="80" y="42" class="axis-label" text-anchor="end">14</text>
+      
+        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
+        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
+        <text x="619" y="468" class="axis-title" text-anchor="middle">time bucket</text>
+        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">number of tests</text>
+        
+        <g>
+          <title>&lt;2s: 3 tests</title>
+          <text x="183.16666666666666" y="334.4" class="point-label" text-anchor="middle">&lt;2s</text>
+          <circle cx="183.16666666666666" cy="357" r="14.600000000000001" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>2-5s: 11 tests</title>
+          <text x="401.08333333333337" y="91" class="point-label" text-anchor="middle">2-5s</text>
+          <circle cx="401.08333333333337" cy="125" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>5-10s: 3 tests</title>
+          <text x="749.75" y="334.4" class="point-label" text-anchor="middle">5-10s</text>
+          <circle cx="749.75" cy="357" r="14.600000000000001" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>&gt;10s: 0 tests</title>
+          <text x="1054.8333333333333" y="428" class="point-label" text-anchor="middle">&gt;10s</text>
+          <circle cx="1054.8333333333333" cy="444" r="8" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        
+      </svg>
+      <p class="description">This distribution shows how many tests fall into each duration range. It helps demonstrate whether the suite is mostly fast or whether there is a long runtime tail.</p>
+      
+    </section>
+  
+  </main>
+</body>
+</html>

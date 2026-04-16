@@ -233,15 +233,21 @@ npm run test:e2e:ui
 npm run test:e2e:headed
 ```
 
+Each `npm run test:e2e` run also refreshes the generated frontend performance report:
+
+```text
+docs/performance-report.html
+```
+
 Current automated inventory:
 
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
-- `tests/e2e/clients.spec.ts`: 3 tests
-- `tests/e2e/templates.spec.ts`: 3 tests
+- `tests/e2e/clients.spec.ts`: 4 tests
+- `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
 
-Current total: `14` Playwright tests.
+Current total: `17` Playwright tests.
 
 ### Debug Mode
 
