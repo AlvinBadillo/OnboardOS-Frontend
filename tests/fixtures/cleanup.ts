@@ -29,6 +29,44 @@ export class PlaywrightDataCleaner {
     try {
       await db.query(
         `
+DELETE FROM step_blocker_audit
+WHERE step_instance_id IN (
+  SELECT si.step_instance_id
+  FROM step_instance si
+  JOIN phase_instance pi ON pi.phase_instance_id = si.phase_instance_id
+  JOIN onboarding_instance oi ON oi.instance_id = pi.instance_id
+  LEFT JOIN client c ON c.client_id = oi.client_id
+  LEFT JOIN onboarding_template ot ON ot.template_id = oi.template_id
+  WHERE lower(c.name) LIKE lower($1)
+     OR c.business_email::text LIKE $1
+     OR c.primary_contact_email::text LIKE $1
+     OR lower(ot.name) LIKE lower($1)
+);
+`,
+        [likePattern],
+      );
+
+      await db.query(
+        `
+DELETE FROM step_blocker
+WHERE step_instance_id IN (
+  SELECT si.step_instance_id
+  FROM step_instance si
+  JOIN phase_instance pi ON pi.phase_instance_id = si.phase_instance_id
+  JOIN onboarding_instance oi ON oi.instance_id = pi.instance_id
+  LEFT JOIN client c ON c.client_id = oi.client_id
+  LEFT JOIN onboarding_template ot ON ot.template_id = oi.template_id
+  WHERE lower(c.name) LIKE lower($1)
+     OR c.business_email::text LIKE $1
+     OR c.primary_contact_email::text LIKE $1
+     OR lower(ot.name) LIKE lower($1)
+);
+`,
+        [likePattern],
+      );
+
+      await db.query(
+        `
 DELETE FROM onboarding_template_assignment_audit
 WHERE client_id IN (
   SELECT client_id

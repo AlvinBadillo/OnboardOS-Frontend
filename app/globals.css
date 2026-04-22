@@ -2971,9 +2971,12 @@ input[type='checkbox'] {
   position: fixed;
   inset: 0;
   z-index: 120;
-  padding: 1.5rem;
+  display: grid;
+  align-items: start;
+  justify-items: center;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 1.5rem;
 }
 
 .modal-backdrop {
@@ -2991,6 +2994,8 @@ input[type='checkbox'] {
   position: relative;
   width: min(920px, 100%);
   margin: max(1rem, 5vh) auto;
+  max-height: calc(100vh - 3rem);
+  overflow: visible;
 }
 
 .modal-card {
@@ -3033,6 +3038,12 @@ input[type='checkbox'] {
 .modal-actions {
   padding-top: 0.35rem;
   justify-content: flex-end;
+}
+
+.blocker-modal-body {
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+  padding-right: 0.2rem;
 }
 
 .modal-checkbox {
@@ -3835,7 +3846,7 @@ input[type='checkbox'] {
   }
 
   .modal-root {
-    padding: 1rem;
+    padding: max(0.75rem, env(safe-area-inset-top)) 1rem 1rem;
   }
 
   .modal-card {
@@ -3844,6 +3855,10 @@ input[type='checkbox'] {
 
   .template-metadata-modal-grid {
     grid-template-columns: 1fr;
+  }
+
+  .blocker-modal-body {
+    max-height: calc(100vh - 9rem);
   }
 
   .dev-user-note {

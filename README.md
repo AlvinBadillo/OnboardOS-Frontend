@@ -6,12 +6,28 @@ This repository provides a Docker-based Next.js setup for local frontend develop
 
 ## Overview
 
-- Next.js runs in a Docker container
-- Development mode with hot reload via volumes
-- Suitable for local development environments
-- Supports both Docker Compose and direct docker run usage
-- Communicates with backend via configurable API base URL
-- Multi-stage build supporting development and production
+- Next.js app-router frontend for the onboarding admin and client workspaces
+- Docker-based local development with hot reload via volumes
+- Same-origin backend proxy through `/api/backend/*`
+- Dev-only `X-User-Id` header workflow for local role testing
+- Admin UI for clients, users, onboarding templates, phase templates, step templates, onboarding instances, step owners, and blockers
+- Client-safe workspace at `/client` and `/client/[client_id]`
+- Playwright E2E suite with generated performance reporting
+- Multi-stage Dockerfile supporting development and production
+
+---
+
+## Recent Merge Changes
+
+The current tree includes the merged admin/client workspace work:
+
+- `/admin/clients/[client_id]` keeps admin client editing and adds a `Client View` link.
+- `/client` resolves the current working user to a client dashboard, with manual client ID fallback.
+- `/client/[client_id]` provides a client-safe onboarding workspace with progress, step status updates, and blocker reporting.
+- Step blockers are now modeled in `types/index.ts`, shown in both admin and client workflows, and covered by Playwright.
+- Shared `Modal` behavior keeps the mounted portal guard, body/header scroll handling, and an unambiguous dismiss backdrop label.
+- Playwright now runs serially by default because the suite mutates one shared backend database and cleanup is not parallel-safe.
+- The automated suite currently contains `18` tests.
 
 ---
 
@@ -132,14 +148,24 @@ NEXT_PUBLIC_API_BASE_URL=http://your-backend-url:8080
 
 ## Project Structure (Frontend)
 
-app/  
-Next.js app directory with pages and layouts
+- `app/`: Next.js app router pages, layouts, and route handlers
+- `app/admin/`: protected admin workspace
+- `app/client/`: protected client workspace
+- `app/api/backend/[...path]/route.ts`: backend proxy
+- `app/api/health/route.ts`: frontend/backend health check
+- `components/admin/`: admin shell, navigation, protected gate, dev user header, primitives
+- `components/providers/`: theme, toast, and dev-user context providers
+- `components/ui/`: shared modal, pagination, copy ID, loading/empty states
+- `lib/`: API helper, date formatting, default dev user helper
+- `types/`: shared frontend TypeScript contracts
+- `tests/e2e/`: Playwright browser workflows
+- `tests/fixtures/`: Playwright API/auth/cleanup fixtures
+- `tests/reporters/`: generated performance report reporter
+- `docs/`: admin guide, Playwright flow inventory, repo map, and generated performance report
+- `Dockerfile.dev`: multi-stage development/production container configuration
+- `docker-compose.yml`: local frontend container orchestration
 
-Dockerfile.dev  
-Multi-stage development container configuration
-
-docker-compose.yml  
-Local development infrastructure orchestration
+For a file-by-file inventory, see [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md).
 
 ---
 
@@ -185,13 +211,20 @@ http://localhost:3000
 
 Implemented admin sections:
 - Dashboard
-- Clients (list/search/pagination/create/detail + duplicate-confirm flow)
+- Clients (list/search/pagination/create/detail/edit + duplicate-confirm flow)
 - Onboarding Templates (list/search/pagination/create/detail + add phase/reuse phase/reorder phases)
 - Phase Template Catalog (list + detail with edit/delete/reorder steps/add step/reuse step)
 - Step Template Catalog (list + edit + delete + jump to phase)
+- Onboarding Instance Workspace (start/load/delete instance, create/edit/delete client phases, create client steps, assign owners, update statuses, complete phases)
+- Step Blockers (create, update, close, filter active/closed/all)
+
+Implemented client sections:
+- `/client`: resolves the working user to a client dashboard or allows manual client ID entry
+- `/client/[client_id]`: client-safe onboarding progress, phase preview, step status updates, and blocker reporting
 
 See [docs/admin-ui.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/admin-ui.md) for detailed usage.
 See [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md) for the frontend UI-testing flow inventory and Playwright coverage targets.
+See [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md) for the current repository inventory.
 For full project transfer documentation, see [README-HANDOFF.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README-HANDOFF.md).
 
 ---
@@ -223,6 +256,7 @@ Notes:
 - Tests use the frontend proxy route `/api/backend/*` for setup and assertions.
 - Tests are self-enclosed: after each test, the shared fixture deletes any users, clients, templates, onboarding instances, and audit rows created with that test's unique prefix.
 - Automatic cleanup requires `PLAYWRIGHT_DATABASE_URL` to point at the same PostgreSQL database used by the backend under test.
+- The suite runs with `workers: 1` by default in `playwright.config.ts` because tests create and mutate shared backend data.
 - If you already have the frontend dev server running, set `PLAYWRIGHT_SKIP_WEBSERVER=1` before running the suite so Playwright reuses the existing app instead of starting another one.
 
 Commands:
@@ -241,13 +275,14 @@ docs/performance-report.html
 
 Current automated inventory:
 
+- `tests/e2e/blockers.spec.ts`: 1 test
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
 - `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
 
-Current total: `17` Playwright tests.
+Current total: `18` Playwright tests.
 
 ### Debug Mode
 

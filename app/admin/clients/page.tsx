@@ -190,6 +190,7 @@ export default function ClientsPage() {
     try {
       const byNamePayload: CreateOnboardingInstancePayload = {
         client_id: clientId,
+        template_id: template.template_id,
         template_name: template.name,
         admin_override: adminOverride,
       };
@@ -344,6 +345,7 @@ export default function ClientsPage() {
               >
                 {launchingClientId === item.client_id ? 'Starting...' : 'Start Onboarding'}
               </button>
+              <Link href={`/client/${item.client_id}`} className="button button-ghost">Client View</Link>
               <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>

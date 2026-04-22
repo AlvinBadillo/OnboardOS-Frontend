@@ -3,7 +3,7 @@ const path = require('path');
 const { performance } = require('perf_hooks');
 
 const DEFAULT_OUTPUT_FILE = 'docs/performance-report.html';
-const DEFAULT_EXPECTED_TEST_COUNT = 17;
+const DEFAULT_EXPECTED_TEST_COUNT = 18;
 const ENDPOINT_TIMEOUT_MS = 10_000;
 
 const COLORS = {
@@ -406,6 +406,10 @@ function describeTest(record) {
     return 'This checks replacement onboarding behavior. It confirms that an active client without a current onboarding instance can start onboarding, delete the instance, and assign a replacement template, which supports real operational correction scenarios.';
   }
 
+  if (title.includes('creates blockers') && title.includes('allows opening new blockers')) {
+    return 'This validates the step blocker workflow inside an active onboarding pipeline. It creates a blocker, closes it with resolution details, verifies closed and active filters, and confirms a new blocker can be opened after the prior issue is resolved.';
+  }
+
   if (title.includes('forbidden backend responses')) {
     return 'This validates role-based access control feedback. A viewer session reaches an admin-only area and receives a forbidden response through the existing UI error path, confirming that unauthorized access is surfaced clearly.';
   }
@@ -478,7 +482,7 @@ function renderTestTimingPlot(records) {
     yFormatter: (value) => `${value.toFixed(1)}s`,
     detailsHtml: renderTestTimingDetails(sorted),
     description:
-      'This chart compares the execution time of all 17 Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.',
+      `This chart compares the execution time of all ${records.length} Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.`,
   });
 }
 
@@ -872,7 +876,7 @@ function renderHtml(data) {
   <main>
     <header>
       <h1><span class="status-dot"></span>Frontend Performance Report</h1>
-      <p class="subtitle">Playwright E2E benchmark report generated from the current 17-test frontend suite.</p>
+      <p class="subtitle">Playwright E2E benchmark report generated from the current ${data.total}-test frontend suite.</p>
     </header>
 
     <section class="summary-grid" aria-label="Run summary">

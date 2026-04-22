@@ -81,6 +81,7 @@ export type User = {
   email: string;
   is_active: boolean;
   roles: string[];
+  client_id?: string | null;
 };
 
 export type CreateUserPayload = {
@@ -142,6 +143,19 @@ export type UpdateOnboardingTemplatePayload = {
   category?: string;
 };
 
+export type StepBlocker = {
+  blocker_id: string;
+  step_instance_id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  resolution_notes?: string | null;
+  created_by_user_id?: string | null;
+  created_at?: string;
+  resolved_at?: string | null;
+  age_seconds?: number;
+};
+
 export type StepInstance = {
   step_instance_id: string;
   step_template_id: string;
@@ -152,6 +166,7 @@ export type StepInstance = {
   owner_user_id?: string | null;
   opened_at?: string;
   closed_at?: string | null;
+  blockers?: StepBlocker[];
 };
 
 export type PhaseInstance = {
@@ -222,6 +237,22 @@ export type UpdateClientPhasePayload = {
 
 export type AssignStepOwnerPayload = {
   owner_user_id: string;
+  reason?: string;
+};
+
+export type CreateStepBlockerPayload = {
+  title: string;
+  description?: string;
+};
+
+export type UpdateStepBlockerStatusPayload = {
+  status: 'open' | 'in_progress' | 'resolved' | string;
+  resolution_notes?: string;
+  reason?: string;
+};
+
+export type CloseStepBlockerPayload = {
+  resolution_notes: string;
   reason?: string;
 };
 

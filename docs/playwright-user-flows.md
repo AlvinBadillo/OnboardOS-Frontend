@@ -15,6 +15,7 @@
 - Test teardown also requires `PLAYWRIGHT_DATABASE_URL`, pointed at the same PostgreSQL database the backend is using for the test run.
 - The shared `api` fixture assigns a unique prefix per test and uses that prefix for disposable records created through UI forms and API helpers.
 - If the frontend dev server is already running, `PLAYWRIGHT_SKIP_WEBSERVER=1` tells Playwright to reuse it instead of starting `npm run dev`.
+- `playwright.config.ts` runs the suite with `workers: 1` by default because the tests share and mutate one backend database.
 
 ## Performance Report
 
@@ -112,6 +113,7 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 ### Client Onboarding Workspace
 
 - Load `/admin/clients/[client_id]`.
+- Link from admin client detail to `/client/[client_id]`.
 - Start onboarding from a published template.
 - Load an existing onboarding instance by ID.
 - Create a client-specific phase with its initial client-specific step.
@@ -123,6 +125,29 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 - Complete a phase through the completion controls.
 - Override-complete a phase with incomplete tasks as an admin.
 - Move a client-specific phase up/down using the current recreate-and-delete workaround and verify order persistence.
+
+### Client-Safe Workspace
+
+- Load `/client`.
+- Resolve the working user to a client ID when backend user relation data is available.
+- Fall back to manual client ID entry when relation lookup is unavailable.
+- Load `/client/[client_id]`.
+- View onboarding progress without admin-only mutation controls.
+- Select an existing onboarding instance.
+- Preview phases.
+- Update client-facing step statuses.
+- Report blockers from a step row.
+- View active, closed, and all blockers.
+
+### Step Blockers
+
+- Create blockers from admin/client task rows.
+- Require a title before creating a blocker.
+- Show active blocker counts on task rows.
+- Update blocker status.
+- Close blockers with resolution notes.
+- Preserve closed blockers in the closed/all filters.
+- Allow opening a new blocker after a previous blocker is resolved.
 
 ## Constraint And Error Matrix
 
@@ -155,12 +180,13 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 ## Current Suite Inventory
 
+- `tests/e2e/blockers.spec.ts`: 1 test
 - `tests/e2e/smoke.spec.ts`: 3 tests
 - `tests/e2e/users.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
 - `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
-- Current total: `17` Playwright tests
+- Current total: `18` Playwright tests
 
 ## Current Automated Coverage
 
@@ -173,12 +199,13 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 ### Implemented Admin Flows
 
+- Blockers: create, close, filter closed/active/all, then create a new blocker after resolution
 - Users: create, search, duplicate conflict, invalid role validation
 - Clients: create, duplicate warning flow, confirmed conflict behavior, search, detail open, dashboard navigation to detail, list-based onboarding quick action
 - Templates: create draft, create published, publish from list/detail
 - Template detail: open metadata modal, save metadata, validate invalid metadata, verify published-template clone behavior, add phase, reuse phase, reorder phases
 - Phase/step management: update phase, add/reuse/reorder step, edit step from catalog, jump to phase
-- Client onboarding workspace: start onboarding, conflict without override, admin override, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner, update step status, auto-complete/reopen phases, override phase completion
+- Client onboarding workspace: start onboarding, remove current instance before replacement, load pipeline, create/edit/delete client-specific phases, create client-specific steps, assign owner, update step status, auto-complete/reopen phases, override phase completion
 
 ### RBAC And Negative Cases
 
@@ -204,6 +231,21 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 ## Current Test Breakdown
 
 This section maps the current Playwright files to the exact behaviors each test covers today.
+
+### `tests/e2e/blockers.spec.ts`
+
+#### `creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution`
+
+- Uses backend API setup to create a published template and draft client.
+- Opens the admin client detail workspace.
+- Starts onboarding from the published template.
+- Opens the blockers modal from the live step row.
+- Creates a blocker with a title and description.
+- Adds resolution notes and reason, then closes the blocker.
+- Switches to the closed filter and verifies the resolved blocker remains visible.
+- Switches back to active blockers and verifies the active-empty state.
+- Creates a second blocker after the first one is resolved.
+- Closes the modal and verifies the task row shows one active blocker.
 
 ### `tests/e2e/smoke.spec.ts`
 
@@ -350,18 +392,18 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Deletes the client-specific phase
 - Verifies each mutation shows success feedback
 
-#### `shows active onboarding conflict and allows admin override retry`
+#### `allows an active client without a current instance to start onboarding, delete it, and assign a replacement template`
 
 - Uses backend API setup to create:
   - two published templates
-  - one draft client
-  - one already-active onboarding instance for that client
+  - one active client
 - Opens the client detail workspace
-- Attempts to start onboarding again with a different template
-- Verifies the backend active-onboarding conflict is surfaced
-- Enables admin override
-- Retries the action
-- Verifies onboarding starts successfully after override
+- Starts onboarding with the first template
+- Finds the created onboarding instance through the backend API helper
+- Removes the current onboarding instance through the guarded delete flow
+- Starts onboarding again with the replacement template
+- Verifies the replacement pipeline is loaded
+- Confirms the start action is disabled while the client has a current live instance
 
 #### `updates task statuses, reopens phases on revert, and supports override phase completion`
 
@@ -440,6 +482,8 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Helpers such as `api.uniqueName(...)` use that prefix so created users, clients, templates, and related records can be traced back to one specific test.
 - In `finally`, the fixture runs the DB cleanup helper in `tests/fixtures/cleanup.ts`, even when the test fails.
 - Cleanup currently removes, in dependency-safe order:
+  - `step_blocker_audit`
+  - `step_blocker`
   - `onboarding_template_assignment_audit`
   - `onboarding_instance`
   - `onboarding_template` and its cascaded phase/step templates
@@ -462,7 +506,7 @@ These flows belong in documentation and backlog tracking, not in the required pa
 - Control Tower dashboard with real progress and blocker metrics
 - Task status transitions and lifecycle updates
 - Readiness gates and dependency enforcement
-- Blocker CRUD and blocker visibility
+- Advanced blocker metrics and escalation reporting
 - Approval flows
 - Attachment flows
 - Notification and escalation flows

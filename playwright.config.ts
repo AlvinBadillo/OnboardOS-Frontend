@@ -9,7 +9,7 @@ const performanceReporter: ReporterDescription = [
   './tests/reporters/performance-html-reporter.cjs',
   {
     outputFile: process.env.PERFORMANCE_REPORT_PATH || 'docs/performance-report.html',
-    expectedTestCount: 17,
+    expectedTestCount: 18,
   },
 ];
 const reporter: ReporterDescription[] = process.env.CI
@@ -19,6 +19,7 @@ const reporter: ReporterDescription[] = process.env.CI
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
+  workers: 1,
   expect: {
     timeout: 10_000,
   },

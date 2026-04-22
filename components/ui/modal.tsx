@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, TouchEvent, useEffect, useId, useRef, WheelEvent } from 'react';
+import { ReactNode, TouchEvent, useEffect, useId, useRef, useState, WheelEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 type ModalProps = {
@@ -16,6 +16,11 @@ export default function Modal({ open, title, description, onClose, children }: M
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const touchYRef = useRef<number | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -85,11 +90,9 @@ export default function Modal({ open, title, description, onClose, children }: M
     touchYRef.current = null;
   }
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  if (typeof document === 'undefined') return null;
-
-  return createPortal((
+  return createPortal(
     <div
       ref={rootRef}
       className="modal-root"
@@ -99,7 +102,7 @@ export default function Modal({ open, title, description, onClose, children }: M
       onTouchMoveCapture={handleTouchMoveCapture}
       onTouchEndCapture={handleTouchEndCapture}
     >
-      <button className="modal-backdrop" type="button" aria-label={`Close ${title}`} onClick={onClose} />
+      <button className="modal-backdrop" type="button" aria-label="Dismiss modal" onClick={onClose} />
       <div className="modal-shell" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <article ref={cardRef} className="card modal-card">
           <div className="modal-header">
@@ -116,6 +119,7 @@ export default function Modal({ open, title, description, onClose, children }: M
           </div>
         </article>
       </div>
-    </div>
-  ), document.body);
+    </div>,
+    document.body,
+  );
 }
