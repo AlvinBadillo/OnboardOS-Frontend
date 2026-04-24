@@ -116,7 +116,7 @@ test.describe('client onboarding workspace', () => {
     await expect(page.getByText('Client Specific Phase Updated')).toHaveCount(0);
   });
 
-  test('shows active onboarding conflict and allows admin override retry', async ({
+  test('allows an active client without a current instance to start onboarding, delete it, and assign a replacement template', async ({
     page,
     adminSession,
     api,
@@ -124,7 +124,7 @@ test.describe('client onboarding workspace', () => {
     const adminApi = api.forUser(adminSession.userId);
     const firstTemplate = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
-        name: api.uniqueName('conflict-template-a'),
+        name: api.uniqueName('replacement-template-a'),
         status: 'published',
         phases: [
           {
@@ -137,7 +137,7 @@ test.describe('client onboarding workspace', () => {
     });
     const secondTemplate = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
-        name: api.uniqueName('conflict-template-b'),
+        name: api.uniqueName('replacement-template-b'),
         status: 'published',
         phases: [
           {
@@ -156,29 +156,41 @@ test.describe('client onboarding workspace', () => {
         primary_contact_email: `${api.uniqueName('conflict-contact')}@local.dev`,
         phone_number: '+1 787 555 0555',
         country_region: 'PR',
-        status: 'draft',
-      },
-      expectedStatus: 201,
-    });
-
-    await adminApi.post<OnboardingInstance>('/onboarding-instances', {
-      body: {
-        client_id: client.client_id,
-        template_id: firstTemplate.template_id,
+        status: 'active',
       },
       expectedStatus: 201,
     });
 
     await adminSession.goto(page, `/admin/clients/${client.client_id}`);
+    await page.getByLabel('Published template').selectOption(firstTemplate.template_id);
+    await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
+    await expect(page.getByRole('status')).toContainText('Onboarding started');
+
+    const firstInstances = await adminApi.get<OnboardingListItem[]>('/onboarding-instances', {
+      query: { limit: 200, offset: 0 },
+    });
+    const createdInstance = firstInstances.find((item) => item.client_id === client.client_id);
+    expect(createdInstance).toBeTruthy();
+
+    const promptText = `DELETE ${createdInstance!.instance_id}`;
+    const dialogHandler = async (dialog: { message: () => string; accept: (promptText?: string) => Promise<void> }) => {
+      if (dialog.message().includes('Type DELETE')) {
+        await dialog.accept(promptText);
+        page.off('dialog', dialogHandler);
+        return;
+      }
+      await dialog.accept();
+    };
+    page.on('dialog', dialogHandler);
+    await page.getByRole('button', { name: 'Remove Current Instance' }).click();
+    await expect(page.getByRole('status')).toContainText('Onboarding instance removed');
+
     await page.getByLabel('Published template').selectOption(secondTemplate.template_id);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
-
-    await expect(page.getByRole('status')).toContainText('Conflict');
-
-    await page.getByLabel('Use admin override (only if backend allows)').check();
-    await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
-
     await expect(page.getByRole('status')).toContainText('Onboarding started');
+    await expect(page.getByRole('button', { name: 'Preview phase Kickoff B' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start Onboarding From Template' })).toBeDisabled();
+    await expect(page.getByLabel('Existing onboarding instance')).toContainText('Instance');
   });
 
   test('updates task statuses, reopens phases on revert, and supports override phase completion', async ({

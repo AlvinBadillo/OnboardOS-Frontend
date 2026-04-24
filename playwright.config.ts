@@ -1,19 +1,31 @@
 import { loadEnvConfig } from '@next/env';
 import { defineConfig, devices } from '@playwright/test';
+import type { ReporterDescription } from '@playwright/test';
 
 loadEnvConfig(process.cwd());
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
+const performanceReporter: ReporterDescription = [
+  './tests/reporters/performance-html-reporter.cjs',
+  {
+    outputFile: process.env.PERFORMANCE_REPORT_PATH || 'docs/performance-report.html',
+    expectedTestCount: 18,
+  },
+];
+const reporter: ReporterDescription[] = process.env.CI
+  ? [['html'], ['list'], performanceReporter]
+  : [['list'], performanceReporter];
 
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
+  workers: 1,
   expect: {
     timeout: 10_000,
   },
   fullyParallel: false,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [['html'], ['list']] : 'list',
+  reporter,
   use: {
     baseURL,
     trace: 'retain-on-failure',

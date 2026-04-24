@@ -42,6 +42,11 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
   return (instance.instance_id || instance.instance_name || instance.name || '').trim();
 }
 
+function hasCurrentOnboardingInstance(instance?: OnboardingInstance): boolean {
+  const status = (instance?.status || '').toLowerCase();
+  return status === 'active' || status === 'not_started';
+}
+
 export default function ClientsPage() {
   const { userId } = useDevUser();
   const { notify } = useToast();
@@ -53,6 +58,7 @@ export default function ClientsPage() {
   const [form, setForm] = useState<CreateClientPayload>(defaultForm);
   const [pendingDuplicatePayload, setPendingDuplicatePayload] = useState<CreateClientPayload | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
+  const [instances, setInstances] = useState<OnboardingInstance[]>([]);
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [adminOverride, setAdminOverride] = useState(false);
   const [launchingClientId, setLaunchingClientId] = useState('');
@@ -62,6 +68,10 @@ export default function ClientsPage() {
   const publishedTemplates = useMemo(
     () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
     [templates],
+  );
+  const currentInstanceClientIds = useMemo(
+    () => new Set(instances.filter(hasCurrentOnboardingInstance).map((item) => item.client_id)),
+    [instances],
   );
 
   async function load() {
@@ -89,23 +99,32 @@ export default function ClientsPage() {
   useEffect(() => {
     async function loadTemplates() {
       try {
-        const result = await apiRequest<OnboardingTemplate[]>({
-          path: '/onboarding-templates',
-          userId,
-          query: { limit: 200, offset: 0 },
-        });
-        setTemplates(result);
+        const [templateResult, instanceResult] = await Promise.all([
+          apiRequest<OnboardingTemplate[]>({
+            path: '/onboarding-templates',
+            userId,
+            query: { limit: 200, offset: 0 },
+          }),
+          apiRequest<OnboardingInstance[]>({
+            path: '/onboarding-instances',
+            userId,
+            query: { limit: 500, offset: 0 },
+          }),
+        ]);
+        setTemplates(templateResult);
+        setInstances(instanceResult);
         setSelectedTemplateLookup(
           (current) =>
             current ||
             templateLookupValue(
-              result.find((item) => (item.status || '').toLowerCase() === 'published') || result[0],
+              templateResult.find((item) => (item.status || '').toLowerCase() === 'published') || templateResult[0],
             ),
         );
       } catch (error) {
         const msg = normalizeErrorMessage(error);
         notify({ kind: 'error', title: msg.title, description: msg.description });
         setTemplates([]);
+        setInstances([]);
       }
     }
 
@@ -147,6 +166,15 @@ export default function ClientsPage() {
   }
 
   async function startOnboardingForClient(clientId: string) {
+    if (currentInstanceClientIds.has(clientId)) {
+      notify({
+        kind: 'info',
+        title: 'Current onboarding exists',
+        description: 'Remove the client’s current onboarding instance before assigning a new template.',
+      });
+      return;
+    }
+
     if (!selectedTemplateLookup) {
       notify({ kind: 'info', title: 'Template required', description: 'Select a published template before starting onboarding.' });
       return;
@@ -197,6 +225,7 @@ export default function ClientsPage() {
         title: 'Onboarding started',
         description: `Pipeline ${onboardingLookupValue(created)} created for client ${clientId}.`,
       });
+      setInstances((prev) => [created, ...prev.filter((item) => item.instance_id !== created.instance_id)]);
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -248,8 +277,8 @@ export default function ClientsPage() {
           </div>
         </div>
 
-        <div className="panel subtle stack-sm">
-          <p className="muted">Quick action: launch onboarding directly from this list (draft clients only).</p>
+          <div className="panel subtle stack-sm">
+          <p className="muted">Quick action: launch onboarding directly from this list for clients without a current onboarding instance.</p>
           {publishedTemplates.length === 0 ? (
             <p className="muted">No published templates found. Create a template with status `published` first.</p>
           ) : null}
@@ -311,11 +340,12 @@ export default function ClientsPage() {
                 className="button button-secondary"
                 type="button"
                 onClick={() => startOnboardingForClient(item.client_id)}
-                disabled={item.status !== 'draft' || launchingClientId === item.client_id}
-                title={item.status !== 'draft' ? 'Client must be draft to start onboarding in current backend rules.' : ''}
+                disabled={currentInstanceClientIds.has(item.client_id) || launchingClientId === item.client_id}
+                title={currentInstanceClientIds.has(item.client_id) ? 'Client already has a current onboarding instance. Remove it from client detail before starting another.' : ''}
               >
                 {launchingClientId === item.client_id ? 'Starting...' : 'Start Onboarding'}
               </button>
+              <Link href={`/client/${item.client_id}`} className="button button-ghost">Client View</Link>
               <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>

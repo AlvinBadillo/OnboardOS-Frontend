@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, Fragment, useEffect, useMemo, useState } from 'react';
+import { DragEvent, FormEvent, Fragment, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
@@ -13,10 +13,12 @@ import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import {
+  CreateStepPayload,
   CreateTemplateTaskPayload,
   OnboardingTemplate,
   PhaseTemplate,
   TemplatePhase,
+  UpdateOnboardingTemplatePayload,
 } from '../../../../types';
 
 const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
@@ -28,8 +30,37 @@ const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
   },
 ];
 
+const defaultStepDraft = (): CreateStepPayload => ({
+  name: '',
+  is_mandatory: true,
+  requires_approval: false,
+  requires_attachment: false,
+});
+
+type PhaseDropTarget = {
+  phaseId: string;
+  placement: 'before' | 'after';
+};
+
 function normalizeTemplateLookup(value?: string | null) {
   return (value || '').trim().toLowerCase();
+}
+
+function reorderPhaseIds(
+  ids: string[],
+  sourceId: string,
+  targetId: string,
+  placement: 'before' | 'after',
+) {
+  if (sourceId === targetId) return ids;
+
+  const next = ids.filter((id) => id !== sourceId);
+  const targetIndex = next.indexOf(targetId);
+
+  if (targetIndex === -1) return ids;
+
+  next.splice(targetIndex + (placement === 'after' ? 1 : 0), 0, sourceId);
+  return next;
 }
 
 function summarizePhase(phase: TemplatePhase) {
@@ -55,6 +86,10 @@ export default function TemplateDetailPage() {
   const [loading, setLoading] = useState(true);
   const [template, setTemplate] = useState<OnboardingTemplate | null>(null);
   const [phaseCatalog, setPhaseCatalog] = useState<PhaseTemplate[]>([]);
+  const [templateName, setTemplateName] = useState('');
+  const [templateCategory, setTemplateCategory] = useState('');
+  const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
+  const [savingTemplateMetadata, setSavingTemplateMetadata] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
 
@@ -68,6 +103,13 @@ export default function TemplateDetailPage() {
   const [reusePhaseOrder, setReusePhaseOrder] = useState('');
 
   const [phaseOrderIds, setPhaseOrderIds] = useState<string[]>([]);
+  const [draggingPhaseId, setDraggingPhaseId] = useState<string | null>(null);
+  const [phaseDropTarget, setPhaseDropTarget] = useState<PhaseDropTarget | null>(null);
+
+  const [stepComposerOpen, setStepComposerOpen] = useState(false);
+  const [stepPhaseId, setStepPhaseId] = useState('');
+  const [stepOrder, setStepOrder] = useState('');
+  const [stepDraft, setStepDraft] = useState<CreateStepPayload>(defaultStepDraft());
 
   async function resolveTemplateDetail(lookup: string) {
     const directPath = `/onboarding-templates/${encodeURIComponent(lookup)}`;
@@ -154,6 +196,10 @@ export default function TemplateDetailPage() {
     load();
   }, [templateLookup, userId, notify, router]);
 
+  useEffect(() => {
+    resetTemplateMetadataForm();
+  }, [template]);
+
   const orderedPhases: TemplatePhase[] = useMemo(() => {
     if (!template) return [];
     const byId = new Map(template.phases.map((phase) => [phase.phase_template_id, phase]));
@@ -178,6 +224,23 @@ export default function TemplateDetailPage() {
     () => (selectedPhase ? summarizePhase(selectedPhase) : null),
     [selectedPhase],
   );
+  const stepTargetPhase = useMemo(
+    () => orderedPhases.find((phase) => phase.phase_template_id === stepPhaseId) || null,
+    [orderedPhases, stepPhaseId],
+  );
+
+  useEffect(() => {
+    if (!orderedPhases.length) {
+      setStepPhaseId('');
+      return;
+    }
+
+    setStepPhaseId((current) => (
+      current && orderedPhases.some((phase) => phase.phase_template_id === current)
+        ? current
+        : orderedPhases[0].phase_template_id
+    ));
+  }, [orderedPhases]);
 
   function movePhase(index: number, delta: number) {
     const nextIndex = index + delta;
@@ -188,6 +251,87 @@ export default function TemplateDetailPage() {
     copy[index] = copy[nextIndex];
     copy[nextIndex] = temp;
     setPhaseOrderIds(copy);
+  }
+
+  function resolvePhaseDropPlacement(event: DragEvent<HTMLElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return event.clientX - bounds.left < bounds.width / 2 ? 'before' : 'after';
+  }
+
+  function handlePhaseDragStart(event: DragEvent<HTMLElement>, phaseId: string) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', phaseId);
+    setDraggingPhaseId(phaseId);
+  }
+
+  function handlePhaseDragOver(event: DragEvent<HTMLElement>, phaseId: string) {
+    if (!draggingPhaseId || draggingPhaseId === phaseId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setPhaseDropTarget({ phaseId, placement: resolvePhaseDropPlacement(event) });
+  }
+
+  function handlePhaseDrop(event: DragEvent<HTMLElement>, phaseId: string) {
+    if (!draggingPhaseId) return;
+    event.preventDefault();
+
+    const next = reorderPhaseIds(
+      phaseOrderIds,
+      draggingPhaseId,
+      phaseId,
+      resolvePhaseDropPlacement(event),
+    );
+    setPhaseOrderIds(next);
+    setDraggingPhaseId(null);
+    setPhaseDropTarget(null);
+  }
+
+  function handlePhaseDragEnd() {
+    setDraggingPhaseId(null);
+    setPhaseDropTarget(null);
+  }
+
+  function resetStepComposer(nextPhaseId = stepPhaseId) {
+    setStepPhaseId(nextPhaseId);
+    setStepOrder('');
+    setStepDraft(defaultStepDraft());
+  }
+
+  function resetTemplateMetadataForm(nextTemplate = template) {
+    if (!nextTemplate) {
+      setTemplateName('');
+      setTemplateCategory('');
+      return;
+    }
+
+    setTemplateName(nextTemplate.name);
+    setTemplateCategory(nextTemplate.category || 'general');
+  }
+
+  function openMetadataEditor() {
+    resetTemplateMetadataForm();
+    setMetadataEditorOpen(true);
+  }
+
+  function closeMetadataEditor() {
+    resetTemplateMetadataForm();
+    setMetadataEditorOpen(false);
+  }
+
+  function openStepComposer(phaseId?: string) {
+    const nextPhaseId = phaseId || selectedPhase?.phase_template_id || orderedPhases[0]?.phase_template_id || '';
+
+    if (!nextPhaseId) {
+      notify({
+        kind: 'info',
+        title: 'Phase required',
+        description: 'Add or reuse a phase before creating a step from template detail.',
+      });
+      return;
+    }
+
+    setStepPhaseId(nextPhaseId);
+    setStepComposerOpen(true);
   }
 
   async function savePhaseOrder() {
@@ -253,6 +397,80 @@ export default function TemplateDetailPage() {
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function addStepFromTemplateDetail(event: FormEvent) {
+    event.preventDefault();
+
+    if (!stepPhaseId) {
+      notify({ kind: 'info', title: 'Phase required', description: 'Choose a phase before creating a step.' });
+      return;
+    }
+
+    try {
+      await apiRequest({
+        path: `/phase-templates/${encodeURIComponent(stepPhaseId)}/steps`,
+        method: 'POST',
+        userId,
+        body: {
+          ...stepDraft,
+          step_order: stepOrder ? Number(stepOrder) : undefined,
+        },
+      });
+      notify({
+        kind: 'success',
+        title: 'Step added',
+        description: stepTargetPhase ? `${stepDraft.name} added to ${stepTargetPhase.name}.` : undefined,
+      });
+      setStepComposerOpen(false);
+      resetStepComposer(stepPhaseId);
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function saveTemplateMetadata(event: FormEvent) {
+    event.preventDefault();
+    if (!template) return;
+
+    setSavingTemplateMetadata(true);
+    const originalTemplateID = template.template_id;
+
+    try {
+      const body: UpdateOnboardingTemplatePayload = {
+        name: templateName,
+        category: templateCategory,
+      };
+      const updated = await apiRequest<OnboardingTemplate>({
+        path: `/onboarding-templates/${encodeURIComponent(originalTemplateID)}`,
+        method: 'PATCH',
+        userId,
+        body,
+      });
+      syncTemplate(updated);
+      resetTemplateMetadataForm(updated);
+      setMetadataEditorOpen(false);
+
+      const clonedIntoDraft = updated.template_id !== originalTemplateID;
+      if (clonedIntoDraft) {
+        router.replace(`/admin/templates/${encodeURIComponent(updated.template_id)}`);
+      }
+
+      notify({
+        kind: 'success',
+        title: 'Template updated',
+        description: clonedIntoDraft
+          ? `Published changes were saved to draft version ${updated.version}.`
+          : `${updated.name} metadata saved.`,
+      });
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSavingTemplateMetadata(false);
     }
   }
 
@@ -346,6 +564,32 @@ export default function TemplateDetailPage() {
         )}
       />
 
+      <article className="card workspace-section">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Template Metadata</h3>
+            <p className="workspace-section-copy">
+              Review the current reusable template name and category here. Published templates are cloned into a new draft version before changes are saved.
+            </p>
+          </div>
+          <button type="button" className="button button-ghost button-compact" onClick={openMetadataEditor}>
+            Edit
+          </button>
+        </div>
+        <div className="workspace-detail-grid template-metadata-grid">
+          <div className="panel subtle template-metadata-item">
+            <span>Name</span>
+            <strong>{template.name}</strong>
+            <p className="muted">Visible across template lists, detail pages, and template selection flows.</p>
+          </div>
+          <div className="panel subtle template-metadata-item">
+            <span>Category</span>
+            <strong>{template.category || 'general'}</strong>
+            <p className="muted">Used to group or classify reusable onboarding flows at the template level.</p>
+          </div>
+        </div>
+      </article>
+
       <article className="card workspace-section template-flow-stage">
         <div className="inline-actions spread template-flow-stage-header">
           <div className="workspace-section-heading">
@@ -366,10 +610,20 @@ export default function TemplateDetailPage() {
               </div>
               <div className="template-flow-overview-pill">
                 <span>Interaction</span>
-                <strong>Click a phase to preview</strong>
+                <strong>Preview or drag to reorder</strong>
               </div>
             </div>
-            <button type="button" className="button button-primary" onClick={savePhaseOrder}>Save Phase Order</button>
+            <div className="inline-actions template-flow-stage-buttons">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => openStepComposer()}
+                disabled={orderedPhases.length === 0}
+              >
+                Create Step
+              </button>
+              <button type="button" className="button button-primary" onClick={savePhaseOrder}>Save Phase Order</button>
+            </div>
           </div>
         </div>
         {orderedPhases.length === 0 ? <EmptyState label="No phases in this template." /> : (
@@ -379,10 +633,22 @@ export default function TemplateDetailPage() {
                 {orderedPhases.map((phase, index) => {
                   const summary = summarizePhase(phase);
                   const previewTasks = phase.tasks.slice(0, 3);
+                  const isDragging = draggingPhaseId === phase.phase_template_id;
+                  const isDropBefore = phaseDropTarget?.phaseId === phase.phase_template_id && phaseDropTarget.placement === 'before';
+                  const isDropAfter = phaseDropTarget?.phaseId === phase.phase_template_id && phaseDropTarget.placement === 'after';
 
                   return (
                     <Fragment key={phase.phase_template_id}>
-                      <article className="panel subtle template-flow-node">
+                      <article
+                        className={`panel subtle template-flow-node${isDragging ? ' is-dragging' : ''}${isDropBefore ? ' is-drop-before' : ''}${isDropAfter ? ' is-drop-after' : ''}`}
+                        data-phase-id={phase.phase_template_id}
+                        draggable
+                        aria-grabbed={isDragging}
+                        onDragStart={(event) => handlePhaseDragStart(event, phase.phase_template_id)}
+                        onDragOver={(event) => handlePhaseDragOver(event, phase.phase_template_id)}
+                        onDrop={(event) => handlePhaseDrop(event, phase.phase_template_id)}
+                        onDragEnd={handlePhaseDragEnd}
+                      >
                         <div className="template-flow-node-shell">
                           <button
                             type="button"
@@ -394,6 +660,8 @@ export default function TemplateDetailPage() {
                               <span className="template-flow-node-order">{String(index + 1).padStart(2, '0')}</span>
                               <span className="template-flow-node-preview-link">Preview Phase</span>
                             </div>
+
+                            <p className="template-flow-node-drag-hint">Drag card to reposition</p>
 
                             <div className="template-flow-node-copy">
                               <p className="template-flow-node-kicker">Flow Segment {index + 1}</p>
@@ -480,7 +748,7 @@ export default function TemplateDetailPage() {
             </div>
 
             <p className="workspace-note template-flow-note">
-              Scroll sideways if the flow grows beyond the viewport. The preview cards stay compact while the modal holds the full step list for each phase.
+              Scroll sideways if the flow grows beyond the viewport. Drag any phase card into a new slot, save the order, and use Create Step when you need to expand a phase without leaving this page.
             </p>
           </>
         )}
@@ -530,7 +798,7 @@ export default function TemplateDetailPage() {
         title={selectedPhase ? `${selectedPhasePosition}. ${selectedPhase.name}` : 'Phase Preview'}
         description={selectedPhase ? (
           <>
-            Review the task sequence for this phase, then use <strong>More Info</strong> to open the existing reusable phase detail page.
+            Review the task sequence for this phase, add more steps here when needed, or use <strong>More Info</strong> to open the reusable phase detail page.
           </>
         ) : undefined}
         onClose={() => setSelectedPhaseId(null)}
@@ -558,7 +826,7 @@ export default function TemplateDetailPage() {
             {selectedPhase.tasks.length === 0 ? (
               <div className="empty-panel">
                 <p className="row-title">No steps in this phase yet.</p>
-                <p className="muted">Add steps from the phase detail page when you are ready to expand this part of the flow.</p>
+                <p className="muted">Use Add Step Here or the reusable phase detail page when you are ready to expand this part of the flow.</p>
               </div>
             ) : (
               <div className="template-phase-step-list">
@@ -585,6 +853,17 @@ export default function TemplateDetailPage() {
             )}
 
             <div className="inline-actions modal-actions">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => {
+                  const phaseId = selectedPhase.phase_template_id;
+                  setSelectedPhaseId(null);
+                  openStepComposer(phaseId);
+                }}
+              >
+                Add Step Here
+              </button>
               <CopyIdButton value={selectedPhase.phase_template_id} />
               <Link
                 href={`/admin/phases/${selectedPhase.phase_template_id}`}
@@ -596,6 +875,144 @@ export default function TemplateDetailPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={metadataEditorOpen}
+        title="Edit Template Metadata"
+        description="Adjust the top-level identity fields for this reusable onboarding flow without changing the phase or step structure."
+        onClose={closeMetadataEditor}
+      >
+        <form className="stack-sm template-metadata-editor" onSubmit={saveTemplateMetadata}>
+          <div className="panel subtle template-metadata-modal-intro">
+            <div className="template-metadata-modal-grid">
+              <div className="workspace-metric-chip">
+                <span>current version</span>
+                <strong>{template?.version ?? '--'}</strong>
+                <span>the revision currently loaded in this workspace</span>
+              </div>
+              <div className="workspace-metric-chip">
+                <span>status</span>
+                <strong>{(template?.status || 'draft').toLowerCase() === 'published' ? 'Published' : 'Draft'}</strong>
+                <span>published changes create a new draft before saving</span>
+              </div>
+            </div>
+            <p className="workspace-note">
+              Keep names specific and reusable. Category stays available for grouping templates in admin lists and selection flows.
+            </p>
+          </div>
+
+          <div className="grid-2">
+            <label className="field">
+              <span>Template Name</span>
+              <input
+                value={templateName}
+                placeholder="Customer onboarding foundation"
+                onChange={(event) => setTemplateName(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Category</span>
+              <input
+                value={templateCategory}
+                placeholder="general"
+                onChange={(event) => setTemplateCategory(event.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="inline-actions modal-actions">
+            <button type="button" className="button button-secondary" onClick={closeMetadataEditor}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit" disabled={savingTemplateMetadata}>
+              {savingTemplateMetadata ? 'Saving...' : 'Save Template'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={stepComposerOpen}
+        title="Create Step"
+        description="Create a new reusable step inside one of this template’s phases without leaving template detail."
+        onClose={() => {
+          setStepComposerOpen(false);
+          resetStepComposer();
+        }}
+      >
+        <form className="stack" onSubmit={addStepFromTemplateDetail}>
+          <div className="grid-2">
+            <label className="field">
+              <span>Phase *</span>
+              <select required value={stepPhaseId} onChange={(event) => setStepPhaseId(event.target.value)}>
+                {orderedPhases.map((phase, index) => (
+                  <option key={phase.phase_template_id} value={phase.phase_template_id}>
+                    {index + 1}. {phase.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>step_order (optional)</span>
+              <input type="number" min={1} value={stepOrder} onChange={(event) => setStepOrder(event.target.value)} />
+            </label>
+          </div>
+
+          <div className="panel subtle stack-sm">
+            <div className="workspace-section-heading">
+              <h3>New Reusable Step</h3>
+              <p className="workspace-section-copy">
+                {stepTargetPhase
+                  ? `This step will be added to ${stepTargetPhase.name} in the reusable template flow.`
+                  : 'Choose a phase to place the new step in the reusable flow.'}
+              </p>
+            </div>
+
+            <label className="field">
+              <span>Step Name *</span>
+              <input
+                required
+                value={stepDraft.name || ''}
+                onChange={(event) => setStepDraft({ ...stepDraft, name: event.target.value })}
+              />
+            </label>
+
+            <div className="checkbox-row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={stepDraft.is_mandatory ?? true}
+                  onChange={(event) => setStepDraft({ ...stepDraft, is_mandatory: event.target.checked })}
+                />
+                {' '}
+                Mandatory
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={stepDraft.requires_approval ?? false}
+                  onChange={(event) => setStepDraft({ ...stepDraft, requires_approval: event.target.checked })}
+                />
+                {' '}
+                Requires Approval
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={stepDraft.requires_attachment ?? false}
+                  onChange={(event) => setStepDraft({ ...stepDraft, requires_attachment: event.target.checked })}
+                />
+                {' '}
+                Requires Attachment
+              </label>
+            </div>
+          </div>
+
+          <div className="inline-actions modal-actions">
+            <button className="button button-primary" type="submit">Add Step</button>
+          </div>
+        </form>
       </Modal>
     </section>
   );

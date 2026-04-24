@@ -52,6 +52,7 @@ export async function apiRequest<T>(options: {
 
   const response = await fetch(`${API_PROXY_BASE}${path}${queryString}`, {
     method,
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       'X-User-Id': userId,

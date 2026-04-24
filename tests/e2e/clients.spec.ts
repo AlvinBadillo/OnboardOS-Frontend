@@ -29,15 +29,31 @@ test.describe('clients workspace', () => {
     adminSession,
     api,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+
     const name = api.uniqueName('client');
     const email = `${api.uniqueName('pw-client')}@local.dev`;
     const ownerEmail = `${api.uniqueName('pw-client-owner')}@local.dev`;
     const createClientCard = page
       .locator('article.card')
       .filter({ has: page.getByRole('heading', { name: 'Create Client' }) });
+    const createClientModal = page
+      .locator('.modal-root')
+      .filter({ has: page.getByRole('heading', { name: 'Create Client' }) });
 
     await adminSession.goto(page, '/admin/clients');
     await page.getByRole('button', { name: 'New Client' }).click();
+
+    await expect(createClientModal).toBeVisible();
+    await expect(createClientCard.getByLabel('Notes')).not.toBeInViewport();
+    const clientModalBox = await createClientCard.boundingBox();
+    expect(clientModalBox).toBeTruthy();
+    await page.mouse.move(
+      (clientModalBox?.x || 0) + 120,
+      Math.max((clientModalBox?.y || 0) + 80, 220),
+    );
+    await page.mouse.wheel(0, 1200);
+    await expect(createClientCard.getByLabel('Notes')).toBeInViewport();
 
     await createClientCard.getByLabel('Name *', { exact: true }).fill(name);
     await createClientCard.getByLabel('Business Email *').fill(email);
@@ -45,6 +61,7 @@ test.describe('clients workspace', () => {
     await createClientCard.getByLabel('Primary Contact Email *').fill(ownerEmail);
     await createClientCard.getByLabel('Phone Number *').fill('+1 787 555 0123');
     await createClientCard.getByLabel('Country / Region *').fill('PR');
+    await createClientCard.getByLabel('Notes').fill('Created through scrollable modal');
     await createClientCard.getByRole('button', { name: 'Create Client' }).click();
 
     await expect(page.getByRole('status')).toContainText('Client created');
@@ -94,6 +111,34 @@ test.describe('clients workspace', () => {
 
     await expect(page).toHaveURL(new RegExp(`/admin/clients/${created.client_id}$`));
     await expect(page.getByRole('heading', { name })).toBeVisible();
+  });
+
+  test('edits a client from detail and updates the status badge', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const adminApi = api.forUser(adminSession.userId);
+    const name = api.uniqueName('editable-client');
+    const email = `${api.uniqueName('editable-client')}@local.dev`;
+    const created = await adminApi.post<ClientResponse>('/clients', {
+      body: clientPayload(name, email),
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/clients/${created.client_id}`);
+    await page.getByRole('button', { name: 'Edit Client' }).click();
+
+    const modal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Edit Client' }) });
+    await modal.getByLabel('Status').selectOption('active');
+    await modal.getByLabel('Country / Region *').fill('US');
+    await modal.getByLabel('Notes').fill('Updated by Playwright');
+    await modal.getByRole('button', { name: 'Save Client' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Client updated');
+    await expect(page.getByText('Status: active')).toBeVisible();
+    await expect(page.locator('.workspace-metric-chip').filter({ hasText: 'client status' })).toContainText('active');
+    await expect(page.getByText('Updated by Playwright')).toBeVisible();
   });
 
   test('starts onboarding from the client list quick action and auto-loads the pipeline in client detail', async ({

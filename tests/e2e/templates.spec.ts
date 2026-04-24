@@ -45,7 +45,103 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByText(/status: published/i)).toBeVisible();
   });
 
-  test('adds a phase, reuses a phase, and reorders phases from template detail', async ({
+  test('edits published template metadata by cloning into a new draft version', async ({
+    page,
+    adminSession,
+    onboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const publishedTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('published-metadata-template'),
+        status: 'published',
+        category: 'general',
+        phases: [
+          {
+            name: 'Kickoff',
+            tasks: [
+              {
+                name: 'Schedule kickoff',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const updatedName = api.uniqueName('published-metadata-template-updated');
+    const updatedCategory = 'enterprise';
+
+    await adminSession.goto(page, `/admin/templates/${publishedTemplate.template_id}`);
+
+    const metadataCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Template Metadata' }) });
+    await metadataCard.getByRole('button', { name: 'Edit' }).click();
+
+    const metadataModal = page
+      .locator('.modal-card')
+      .filter({ has: page.getByRole('heading', { name: 'Edit Template Metadata' }) });
+    await metadataModal.getByLabel('Name').fill(updatedName);
+    await metadataModal.getByLabel('Category').fill(updatedCategory);
+    await metadataModal.getByRole('button', { name: 'Save Template' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Template updated');
+    await expect(page.getByRole('heading', { name: new RegExp(updatedName) })).toBeVisible();
+    await expect(page.locator('.workspace-hero-description')).toContainText('Version 2');
+    await expect(page.locator('.workspace-hero-description')).toContainText(`category: ${updatedCategory}`);
+    await expect.poll(() => page.url().endsWith(`/admin/templates/${publishedTemplate.template_id}`)).toBeFalsy();
+  });
+
+  test('shows a clear validation error when template metadata is invalid', async ({
+    page,
+    adminSession,
+    onboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const draftTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('draft-metadata-template'),
+        status: 'draft',
+        category: 'general',
+        phases: [
+          {
+            name: 'Kickoff',
+            tasks: [
+              {
+                name: 'Schedule kickoff',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/templates/${draftTemplate.template_id}`);
+
+    const metadataCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Template Metadata' }) });
+    await metadataCard.getByRole('button', { name: 'Edit' }).click();
+
+    const metadataModal = page
+      .locator('.modal-card')
+      .filter({ has: page.getByRole('heading', { name: 'Edit Template Metadata' }) });
+    await metadataModal.getByLabel('Name').fill('');
+    await metadataModal.getByRole('button', { name: 'Save Template' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Validation failed');
+    await expect(page.getByRole('status')).toContainText('template name is required');
+    await expect(page.getByRole('heading', { name: new RegExp(draftTemplate.name) })).toBeVisible();
+  });
+
+  test('adds a phase, reuses a phase, creates a step, and reorders phases from template detail', async ({
     page,
     adminSession,
     onboardingManagerSession,
@@ -115,12 +211,31 @@ test.describe('template, phase, and step management', () => {
     await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase reused');
 
-    const phasePanels = phasesCard.locator('.panel');
+    await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    await page.getByRole('button', { name: 'Add Step Here' }).click();
+
+    const createStepModal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Step' }) });
+    const addedFromDetailName = api.uniqueName('template-detail-step');
+    await createStepModal.getByLabel('Step Name *').fill(addedFromDetailName);
+    await createStepModal.getByRole('button', { name: 'Add Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step added');
+
+    await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    await expect(page.getByRole('dialog')).toContainText(addedFromDetailName);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    const phasePanels = phasesCard.locator('[data-phase-id]');
     await expect(phasePanels).toHaveCount(3);
-    await phasePanels.nth(1).getByRole('button', { name: 'Up' }).click();
+    await phasePanels
+      .filter({ has: page.getByText('Added Phase', { exact: true }) })
+      .dragTo(
+        phasePanels.filter({ has: page.getByText('Initial Phase', { exact: true }) }),
+        { targetPosition: { x: 12, y: 36 } },
+      );
     await page.getByRole('button', { name: 'Save Phase Order' }).click();
 
     await expect(page.getByRole('status')).toContainText('Phase order updated');
+    await expect(phasePanels.first().locator('.template-flow-node-title')).toHaveText('Added Phase');
   });
 
   test('updates, reuses, reorders, and navigates steps from phase and step catalog pages', async ({

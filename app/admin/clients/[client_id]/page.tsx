@@ -28,6 +28,7 @@ import {
   StepBlocker,
   PhaseInstance,
   StepInstance,
+  UpdateClientPayload,
   UpdateClientPhasePayload,
   UpdateStepStatusResponse,
   UpdateStepBlockerStatusPayload,
@@ -81,6 +82,21 @@ type PipelineLoadOptions = {
   suppressMissingLookupNotice?: boolean;
 };
 
+type EditClientFormState = {
+  name: string;
+  business_email: string;
+  primary_contact_name: string;
+  primary_contact_email: string;
+  phone_number: string;
+  country_region: string;
+  secondary_contact_name: string;
+  secondary_contact_email: string;
+  time_zone: string;
+  billing_address: string;
+  notes: string;
+  status: 'draft' | 'active';
+};
+
 function encodeLookup(value: string): string {
   return encodeURIComponent(value.trim());
 }
@@ -117,6 +133,11 @@ function summarizeInstancePhase(phase: PhaseInstance) {
   };
 }
 
+function hasCurrentOnboardingInstance(instance?: OnboardingInstance | null): boolean {
+  const status = (instance?.status || '').toLowerCase();
+  return status === 'active' || status === 'not_started';
+}
+
 export default function ClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
   const { userId } = useDevUser();
@@ -127,15 +148,30 @@ export default function ClientDetailPage() {
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
   const [clientInstances, setClientInstances] = useState<OnboardingInstance[]>([]);
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
-  const [adminOverride, setAdminOverride] = useState(false);
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
+  const [editClientOpen, setEditClientOpen] = useState(false);
+  const [editClientSaving, setEditClientSaving] = useState(false);
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
   const [clientStepForms, setClientStepForms] = useState<ClientStepFormState>({});
+  const [editClientForm, setEditClientForm] = useState<EditClientFormState>({
+    name: '',
+    business_email: '',
+    primary_contact_name: '',
+    primary_contact_email: '',
+    phone_number: '',
+    country_region: 'PR',
+    secondary_contact_name: '',
+    secondary_contact_email: '',
+    time_zone: '',
+    billing_address: '',
+    notes: '',
+    status: 'draft',
+  });
   const [blockerForms, setBlockerForms] = useState<BlockerFormState>({});
   const [blockerActionForms, setBlockerActionForms] = useState<BlockerActionFormState>({});
   const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
@@ -172,6 +208,33 @@ export default function ClientDetailPage() {
     () => (selectedPreviewPhase ? summarizeInstancePhase(selectedPreviewPhase) : null),
     [selectedPreviewPhase],
   );
+  const currentOpenInstance = useMemo(
+    () => clientInstances.find((item) => hasCurrentOnboardingInstance(item)) || null,
+    [clientInstances],
+  );
+  const selectedInstance = useMemo(
+    () => clientInstances.find((item) => item.instance_id === selectedInstanceId) || null,
+    [clientInstances, selectedInstanceId],
+  );
+  const deletableInstance = selectedInstance || currentOpenInstance;
+
+  function primeEditClientForm(nextClient: Client) {
+    setEditClientForm({
+      name: nextClient.name || '',
+      business_email: nextClient.business_email || '',
+      primary_contact_name: nextClient.primary_contact_name || '',
+      primary_contact_email: nextClient.primary_contact_email || '',
+      phone_number: nextClient.phone_number || '',
+      country_region: nextClient.country_region || 'PR',
+      secondary_contact_name: nextClient.secondary_contact_name || '',
+      secondary_contact_email: nextClient.secondary_contact_email || '',
+      time_zone: nextClient.time_zone || '',
+      billing_address: nextClient.billing_address || '',
+      notes: nextClient.notes || '',
+      status: (nextClient.status || 'draft') === 'active' ? 'active' : 'draft',
+    });
+  }
+
   const selectedStepForBlockers = useMemo(() => {
     if (!selectedStepForBlockersId) return null;
     for (const phase of orderedPipelinePhases) {
@@ -255,12 +318,12 @@ export default function ClientDetailPage() {
       client_id,
       template_id: template.template_id,
       template_name: template.name,
-      admin_override: adminOverride,
+      admin_override: false,
     };
     const requestById: CreateOnboardingInstancePayload = {
       client_id,
       template_id: template.template_id,
-      admin_override: adminOverride,
+      admin_override: false,
     };
 
     const requests = template.template_id ? [requestByName, requestById] : [requestByName];
@@ -309,6 +372,7 @@ export default function ClientDetailPage() {
         }
 
         setClient(row);
+        primeEditClientForm(row);
         setTemplates(availableTemplates);
         setSelectedPhaseInstanceId(null);
         setSelectedTemplateLookup(
@@ -398,6 +462,15 @@ export default function ClientDetailPage() {
   }
 
   async function startOnboardingFromTemplate() {
+    if (currentOpenInstance) {
+      notify({
+        kind: 'info',
+        title: 'Current onboarding exists',
+        description: 'Remove the client’s current onboarding instance before assigning a new template.',
+      });
+      return;
+    }
+
     if (!selectedTemplateLookup) {
       notify({ kind: 'info', title: 'Template required', description: 'Choose a published template first.' });
       return;
@@ -428,6 +501,99 @@ export default function ClientDetailPage() {
       notify({ kind: 'error', title: msg.title, description: msg.description });
     } finally {
       setPipelineLoading(false);
+    }
+  }
+
+  async function deleteCurrentOnboardingInstance() {
+    if (!client) return;
+
+    const instance = deletableInstance;
+    if (!instance) {
+      notify({ kind: 'info', title: 'No onboarding instance selected', description: 'Load the current onboarding instance first.' });
+      return;
+    }
+
+    const instanceLabel = instanceDisplayName(instance);
+    const firstConfirm = window.confirm(
+      `Delete onboarding instance "${instanceLabel}" for ${client.name}? This will remove the current pipeline from this client.`,
+    );
+    if (!firstConfirm) return;
+
+    const secondConfirm = window.confirm(
+      'This permanently deletes the onboarding instance and all nested phases, steps, blockers, and related audit rows. This cannot be undone. Continue?',
+    );
+    if (!secondConfirm) return;
+
+    const typedConfirmation = window.prompt(
+      `Type DELETE ${instance.instance_id} to confirm permanent removal of this onboarding instance.`,
+      '',
+    );
+    if (typedConfirmation !== `DELETE ${instance.instance_id}`) {
+      notify({ kind: 'info', title: 'Deletion cancelled', description: 'Confirmation text did not match. No changes were made.' });
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest({
+        path: `/onboarding-instances/${encodeLookup(instance.instance_id)}`,
+        method: 'DELETE',
+        userId,
+        body: { reason: `Deleted from client detail for ${client.client_id}` },
+      });
+      notify({
+        kind: 'success',
+        title: 'Onboarding instance removed',
+        description: `${instanceLabel} and its nested phases and steps were deleted.`,
+      });
+      setClientInstances((prev) => prev.filter((item) => item.instance_id !== instance.instance_id));
+      setSelectedInstanceId('');
+      setSelectedPhaseInstanceId(null);
+      setOnboardingDetail(null);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function saveClientEdits(event: FormEvent) {
+    event.preventDefault();
+    if (!client) return;
+
+    const payload: UpdateClientPayload = {
+      name: editClientForm.name,
+      business_email: editClientForm.business_email,
+      primary_contact_name: editClientForm.primary_contact_name,
+      primary_contact_email: editClientForm.primary_contact_email,
+      phone_number: editClientForm.phone_number,
+      country_region: editClientForm.country_region,
+      secondary_contact_name: editClientForm.secondary_contact_name,
+      secondary_contact_email: editClientForm.secondary_contact_email,
+      time_zone: editClientForm.time_zone,
+      billing_address: editClientForm.billing_address,
+      notes: editClientForm.notes,
+      status: editClientForm.status,
+    };
+
+    setEditClientSaving(true);
+    try {
+      const updated = await apiRequest<Client>({
+        path: `/clients/${encodeLookup(client.client_id)}`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      setClient(updated);
+      primeEditClientForm(updated);
+      setEditClientOpen(false);
+      notify({ kind: 'success', title: 'Client updated', description: `${updated.name} was updated.` });
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setEditClientSaving(false);
     }
   }
 
@@ -963,6 +1129,17 @@ export default function ClientDetailPage() {
         actions={(
           <>
             <CopyIdButton value={client.client_id} />
+            <button
+              className="button button-ghost"
+              type="button"
+              onClick={() => {
+                primeEditClientForm(client);
+                setEditClientOpen(true);
+              }}
+            >
+              Edit Client
+            </button>
+            <Link href={`/client/${client.client_id}`} className="button button-ghost">Client View</Link>
             <Link href="/admin/clients" className="button button-secondary">Back</Link>
           </>
         )}
@@ -1065,18 +1242,30 @@ export default function ClientDetailPage() {
               : 'Once onboarding starts for this client, its instance will appear here automatically.'}
         </p>
 
-        <label className="checkbox-inline">
-          <input
-            type="checkbox"
-            checked={adminOverride}
-            onChange={(event) => setAdminOverride(event.target.checked)}
-          />
-          Use admin override (only if backend allows)
-        </label>
+        {currentOpenInstance ? (
+          <p className="workspace-note instance-selection-note">
+            This client currently has a live onboarding instance. Remove that instance before assigning a new template.
+          </p>
+        ) : null}
 
         <div className="inline-actions">
-          <button className="button button-primary" type="button" onClick={startOnboardingFromTemplate}>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={startOnboardingFromTemplate}
+            disabled={Boolean(currentOpenInstance) || pipelineLoading}
+            title={currentOpenInstance ? 'Client already has a current onboarding instance. Remove it before starting another.' : ''}
+          >
             Start Onboarding From Template
+          </button>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={deleteCurrentOnboardingInstance}
+            disabled={!deletableInstance || pipelineLoading}
+            title={!deletableInstance ? 'No onboarding instance selected.' : 'Delete the currently selected onboarding instance and all of its nested data.'}
+          >
+            Remove Current Instance
           </button>
           {onboardingDetail ? (
             <Link href="#instance-workspace" className="button button-secondary">
@@ -1087,6 +1276,44 @@ export default function ClientDetailPage() {
       </article>
 
       {pipelineLoading ? <LoadingState label="Loading onboarding pipeline..." /> : null}
+
+      <Modal
+        open={editClientOpen}
+        title="Edit Client"
+        description="Update the client record, including whether it should be marked as draft or active."
+        onClose={() => {
+          setEditClientOpen(false);
+          if (client) primeEditClientForm(client);
+        }}
+      >
+        <form className="stack" onSubmit={saveClientEdits}>
+          <div className="grid-2">
+            <label className="field"><span>Name *</span><input required value={editClientForm.name} onChange={(event) => setEditClientForm((prev) => ({ ...prev, name: event.target.value }))} /></label>
+            <label className="field"><span>Business Email *</span><input required type="email" value={editClientForm.business_email} onChange={(event) => setEditClientForm((prev) => ({ ...prev, business_email: event.target.value }))} /></label>
+            <label className="field"><span>Primary Contact Name *</span><input required value={editClientForm.primary_contact_name} onChange={(event) => setEditClientForm((prev) => ({ ...prev, primary_contact_name: event.target.value }))} /></label>
+            <label className="field"><span>Primary Contact Email *</span><input required type="email" value={editClientForm.primary_contact_email} onChange={(event) => setEditClientForm((prev) => ({ ...prev, primary_contact_email: event.target.value }))} /></label>
+            <label className="field"><span>Phone Number *</span><input required value={editClientForm.phone_number} onChange={(event) => setEditClientForm((prev) => ({ ...prev, phone_number: event.target.value }))} /></label>
+            <label className="field"><span>Country / Region *</span><input required value={editClientForm.country_region} onChange={(event) => setEditClientForm((prev) => ({ ...prev, country_region: event.target.value }))} /></label>
+            <label className="field">
+              <span>Status</span>
+              <select value={editClientForm.status} onChange={(event) => setEditClientForm((prev) => ({ ...prev, status: event.target.value as 'draft' | 'active' }))}>
+                <option value="draft">draft</option>
+                <option value="active">active</option>
+              </select>
+            </label>
+            <label className="field"><span>Time Zone</span><input value={editClientForm.time_zone} onChange={(event) => setEditClientForm((prev) => ({ ...prev, time_zone: event.target.value }))} /></label>
+            <label className="field"><span>Secondary Contact Name</span><input value={editClientForm.secondary_contact_name} onChange={(event) => setEditClientForm((prev) => ({ ...prev, secondary_contact_name: event.target.value }))} /></label>
+            <label className="field"><span>Secondary Contact Email</span><input type="email" value={editClientForm.secondary_contact_email} onChange={(event) => setEditClientForm((prev) => ({ ...prev, secondary_contact_email: event.target.value }))} /></label>
+            <label className="field span-2"><span>Billing Address</span><input value={editClientForm.billing_address} onChange={(event) => setEditClientForm((prev) => ({ ...prev, billing_address: event.target.value }))} /></label>
+            <label className="field span-2"><span>Notes</span><textarea rows={3} value={editClientForm.notes} onChange={(event) => setEditClientForm((prev) => ({ ...prev, notes: event.target.value }))} /></label>
+          </div>
+          <div className="inline-actions modal-actions">
+            <button className="button button-primary" type="submit" disabled={editClientSaving}>
+              {editClientSaving ? 'Saving...' : 'Save Client'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {onboardingDetail ? (
         <>
