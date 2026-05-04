@@ -33,7 +33,7 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   };
 
   if (!['GET', 'HEAD'].includes(request.method)) {
-    init.body = await request.text();
+    init.body = await request.arrayBuffer();
   }
 
   const upstream = await fetch(upstreamUrl.toString(), init);
@@ -41,8 +41,12 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
 
   const responseHeaders = new Headers();
   const upstreamContentType = upstream.headers.get('content-type');
+  const upstreamContentDisposition = upstream.headers.get('content-disposition');
   if (upstreamContentType) {
     responseHeaders.set('content-type', upstreamContentType);
+  }
+  if (upstreamContentDisposition) {
+    responseHeaders.set('content-disposition', upstreamContentDisposition);
   }
 
   return new Response(body, {

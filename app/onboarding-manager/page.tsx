@@ -13,6 +13,7 @@ import { apiRequest, normalizeErrorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import {
   AssignStepOwnerPayload,
+  StepApproval,
   Client,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
@@ -24,6 +25,7 @@ const DIRECTORY_PAGE_SIZE = 10;
 const FETCH_LIMIT = 200;
 
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
+type ApprovalNoteInputs = Record<string, string>;
 
 type ClientOnboardingRow = {
   client: Client;
@@ -74,6 +76,10 @@ export default function OnboardingManagerPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [instances, setInstances] = useState<OnboardingInstance[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<StepApproval[]>([]);
+  const [approvalsError, setApprovalsError] = useState<string | null>(null);
+  const [approvalNotes, setApprovalNotes] = useState<ApprovalNoteInputs>({});
+  const [updatingApprovalId, setUpdatingApprovalId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
@@ -236,6 +242,58 @@ export default function OnboardingManagerPage() {
     setInstances(nextInstances);
     setUsers(nextUsers);
 
+    const detailResults = await Promise.allSettled(
+      nextInstances.map((instance) =>
+        apiRequest<OnboardingInstanceDetailResponse>({
+          path: `/onboarding-instances/${encodeLookup(onboardingLookupValue(instance))}`,
+          userId,
+        })),
+    );
+
+    const pendingRows: StepApproval[] = [];
+    const detailFailures = detailResults.filter((result) => result.status === 'rejected');
+
+    const clientNameByID = new Map(nextClients.map((client) => [client.client_id, client.name]));
+
+    for (const result of detailResults) {
+      if (result.status !== 'fulfilled') continue;
+      const detail = result.value.onboarding_instance;
+      for (const phase of detail.phases || []) {
+        for (const step of phase.steps || []) {
+          if (normalizeStatus(step.status) !== 'submitted' || !step.requires_approval) continue;
+          pendingRows.push({
+            approval_id: step.step_instance_id,
+            status: 'pending',
+            submitted_at: undefined,
+            assigned_approver_user_id: step.approver_user_id || null,
+            client_id: detail.client_id,
+            client_name: detail.client_name || clientNameByID.get(detail.client_id) || detail.client_id,
+            instance_id: detail.instance_id,
+            instance_name: instanceDisplayName(detail),
+            phase_instance_id: phase.phase_instance_id,
+            phase_name: phase.name,
+            step_instance_id: step.step_instance_id,
+            step_name: step.name,
+            step_order: step.step_order,
+            step_owner_user_id: step.owner_user_id || null,
+          });
+        }
+      }
+    }
+
+    setPendingApprovals(pendingRows);
+    if (detailFailures.length > 0) {
+      const msg = normalizeErrorMessage((detailFailures[0] as PromiseRejectedResult).reason);
+      setApprovalsError(`Some approvals could not be loaded: ${msg.description}`);
+    } else {
+      setApprovalsError(null);
+    }
+
+    if (nextInstances.length === 0) {
+      setPendingApprovals([]);
+      setApprovalsError(null);
+    }
+
     const availableInstanceIDs = new Set(nextInstances.map((item) => item.instance_id));
     const preferredInstanceID = availableInstanceIDs.has(selectedInstanceId)
       ? selectedInstanceId
@@ -308,6 +366,31 @@ export default function OnboardingManagerPage() {
     }
   }
 
+  async function updateApproval(approval: StepApproval, decision: "approve" | "reject") {
+    const notes = optionalString(approvalNotes[approval.approval_id]);
+    if (decision === 'reject' && !notes) {
+      notify({ kind: 'info', title: 'Reason required', description: 'Please provide a rejection reason.' });
+      return;
+    }
+    setUpdatingApprovalId(approval.approval_id);
+    try {
+      await apiRequest({
+        path: '/step-instances/' + approval.step_instance_id + '/' + decision,
+        method: "POST",
+        userId,
+        body: decision === 'reject' ? { reason: notes } : {},
+      });
+      notify({ kind: "success", title: decision === "approve" ? "Step approved" : "Step rejected" });
+      setApprovalNotes((prev) => ({ ...prev, [approval.approval_id]: "" }));
+      await load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: "error", title: msg.title, description: msg.description });
+    } finally {
+      setUpdatingApprovalId(null);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading onboarding manager workspace..." />;
 
   return (
@@ -335,13 +418,76 @@ export default function OnboardingManagerPage() {
               <span>{instanceLookupOptions.length === 0 ? 'no pipelines available' : 'live and historical snapshots'}</span>
             </div>
             <div className="workspace-metric-chip">
-              <span>assignable users</span>
-              <strong>{users.length}</strong>
-              <span>visible in this workspace session</span>
+              <span>pending approvals</span>
+              <strong>{pendingApprovals.length}</strong>
+              <span>submitted steps awaiting decision</span>
             </div>
           </>
         )}
       />
+
+      <article className="card workspace-section">
+        <div className="inline-actions spread">
+          <div>
+            <h3>Pending Approvals Inbox</h3>
+            <p className="workspace-section-copy">Review submitted steps and approve or reject with optional notes.</p>
+          </div>
+        </div>
+
+        {approvalsError ? (
+          <article className="card blocked">
+            <h3>Approval inbox unavailable</h3>
+            <p className="muted">{approvalsError}</p>
+          </article>
+        ) : null}
+
+        {!approvalsError && pendingApprovals.length === 0 ? <EmptyState label="No pending approvals right now." /> : null}
+
+        {!approvalsError && pendingApprovals.map((approval) => (
+          <div key={approval.approval_id} className="list-row">
+            <div>
+              <div className="inline-actions">
+                <p className="row-title">{approval.phase_name || "Phase"} · {approval.step_order || "-"}. {approval.step_name || approval.step_instance_id}</p>
+                <AdminStatusPill value={approval.status} />
+              </div>
+              <p className="muted">
+                client: {approval.client_name || approval.client_id || "-"} · onboarding: {approval.instance_name || approval.instance_id || "-"} · owner: {approval.step_owner_user_id || "-"}
+              </p>
+              <p className="muted">
+                submitted: {approval.submitted_at ? formatDate(approval.submitted_at) : "-"} · assigned approver: {approval.assigned_approver_user_id || "-"}
+              </p>
+            </div>
+            <div className="inline-actions" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {approval.client_id ? (
+                <Link
+                  className="button button-secondary"
+                  href={`/admin/clients/${approval.client_id}?instance=${approval.instance_id || ''}&step=${approval.step_instance_id}`}
+                >
+                  View Step
+                </Link>
+              ) : null}
+              <CopyIdButton value={approval.step_instance_id} />
+              <input
+                className="search-input"
+                placeholder="notes (optional)"
+                value={approvalNotes[approval.approval_id] || ""}
+                onChange={(event) =>
+                  setApprovalNotes((prev) => ({
+                    ...prev,
+                    [approval.approval_id]: event.target.value,
+                  }))
+                }
+              />
+              <button className="button button-primary" type="button" disabled={updatingApprovalId === approval.approval_id} onClick={() => updateApproval(approval, "approve")}>
+                Approve
+              </button>
+              <button className="button button-secondary" type="button" disabled={updatingApprovalId === approval.approval_id} onClick={() => updateApproval(approval, "reject")}>
+                Reject
+              </button>
+            </div>
+          </div>
+        ))}
+      </article>
 
       <article className="card workspace-section workspace-section-dark">
         <div className="inline-actions spread">

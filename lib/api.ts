@@ -65,6 +65,45 @@ export async function apiRequest<T>(options: {
   return parseResponse<T>(response);
 }
 
+export async function apiFormRequest<T>(options: {
+  path: string;
+  method?: ApiMethod;
+  userId: string;
+  body: FormData;
+}): Promise<T> {
+  const { path, method = 'POST', userId, body } = options;
+
+  const response = await fetch(`${API_PROXY_BASE}${path}`, {
+    method,
+    cache: 'no-store',
+    headers: {
+      'X-User-Id': userId,
+    },
+    body,
+  });
+
+  if (response.status === 204) return {} as T;
+
+  return parseResponse<T>(response);
+}
+
+export async function apiBlobRequest(options: {
+  path: string;
+  userId: string;
+}): Promise<Blob> {
+  const response = await fetch(`${API_PROXY_BASE}${options.path}`, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: {
+      'X-User-Id': options.userId,
+    },
+  });
+
+  if (!response.ok) await parseResponse(response);
+
+  return response.blob();
+}
+
 export function normalizeErrorMessage(error: unknown) {
   if (!(error instanceof ApiError)) {
     return { title: 'Request failed', description: error instanceof Error ? error.message : 'Unknown error' };
