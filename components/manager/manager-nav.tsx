@@ -3,16 +3,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { useAuth } from '../providers/dev-user-context';
 import { useTheme } from '../providers/theme-provider';
 
-const links = [
-  { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding' },
-  { href: '/admin', label: 'Admin Workspace', description: 'Switch to admin dashboard and catalogs' },
+const links: Array<{
+  href: string;
+  label: string;
+  description: string;
+  roles?: string[];
+}> = [
+  { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['admin', 'account_manager', 'onboarding_manager'] },
 ];
 
 export default function ManagerNav() {
   const pathname = usePathname();
   const { theme, ready, toggleTheme } = useTheme();
+  const { user } = useAuth();
+  const roleSet = new Set(user?.roles || []);
+  const visibleLinks = links.filter((item) => !item.roles || item.roles.some((role) => roleSet.has(role)));
 
   function isActive(href: string) {
     if (href === '/onboarding-manager') return pathname === href || pathname.startsWith('/onboarding-manager/');
@@ -27,7 +35,7 @@ export default function ManagerNav() {
       </div>
       <p className="sidebar-title">Navigation</p>
       <nav className="sidebar-nav">
-        {links.map((item, index) => (
+        {visibleLinks.map((item, index) => (
           <Link
             key={item.href}
             href={item.href}
@@ -54,4 +62,3 @@ export default function ManagerNav() {
     </aside>
   );
 }
-

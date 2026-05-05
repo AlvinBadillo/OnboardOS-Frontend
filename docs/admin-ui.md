@@ -31,7 +31,10 @@ Modal behavior:
 - The modal backdrop uses a generic `Dismiss modal` accessible label so action buttons such as `Close Blocker` remain unambiguous to tests and screen readers.
 
 Routes:
+- `/login`
+- `/access-denied`
 - `/admin` Dashboard
+- `/admin/profile`
 - `/admin/clients`
 - `/admin/clients/[client_id]`
 - `/admin/templates`
@@ -40,6 +43,12 @@ Routes:
 - `/admin/phases`
 - `/admin/phases/[phase_template_id]`
 - `/admin/steps`
+- `/account-manager`
+- `/account-manager/profile`
+- `/onboarding-manager`
+- `/onboarding-manager/profile`
+- `/viewers`
+- `/viewers/profile`
 - `/client`
 - `/client/[client_id]`
 
@@ -79,13 +88,24 @@ Routes:
 - Creating blockers for a step.
 - Viewing active, closed, or all blockers.
 
-## Dev User Header (`X-User-Id`)
+## Auth And Profiles
 
-- No login page is used.
-- Every protected request includes `X-User-Id`.
-- Set it from the top bar input **Dev User Header (X-User-Id)**.
-- The value is stored in `localStorage` under `dev_user_id_header`.
-- If missing, pages are blocked with an inline prompt.
+- `/login` is the main entry route.
+- Browser login posts to `/api/backend/auth/login`, then restores the active session through `/api/backend/auth/me`.
+- Every workspace header links to a profile page instead of exposing logout directly in the shell.
+- Profile pages show account details and own the logout confirmation modal.
+- `/access-denied` is used when a signed-in user reaches a route outside their role.
+
+Role routing:
+- `admin` -> `/admin`
+- `account_manager` -> `/account-manager`
+- `onboarding_manager` -> `/onboarding-manager`
+- `viewer` -> `/viewers`
+
+Dev-only auth fallback:
+- `X-User-Id` is only forwarded when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
+- The dev override is stored in `localStorage` under `dev_user_id_header`.
+- The override now lives on profile pages instead of the top bar.
 
 ## Networking
 
@@ -109,21 +129,21 @@ npm run dev
 ```
 4. Open:
 ```text
-http://localhost:3000/admin
+http://localhost:3000/login
 ```
 
 ## Error Handling
 
 UI maps backend errors as:
 - `400`: validation failed
-- `401`: missing `X-User-Id`
+- `401`: sign-in required or expired session
 - `403`: insufficient permissions
 - `404`: not found
 - `409`: conflict + backend detail/matches when provided
 
 ## Related Docs
 
-- [README.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README.md): setup, scripts, and high-level feature list
-- [README-HANDOFF.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README-HANDOFF.md): transfer notes and API coverage
-- [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md): repository inventory
-- [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md): automated browser-flow documentation
+- `README.md`: setup, scripts, and high-level feature list
+- `README-HANDOFF.md`: transfer notes and API coverage
+- `docs/repo-map.md`: repository inventory
+- `docs/playwright-user-flows.md`: automated browser-flow documentation

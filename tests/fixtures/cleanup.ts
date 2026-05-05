@@ -3,7 +3,10 @@ import { Pool } from 'pg';
 let pool: Pool | null = null;
 
 function getPool() {
-  const connectionString = process.env.PLAYWRIGHT_DATABASE_URL?.trim();
+  const connectionString =
+    process.env.PLAYWRIGHT_DATABASE_URL?.trim()
+    || process.env.DATABASE_URL?.trim()
+    || 'postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable';
   if (!connectionString) {
     throw new Error('Missing required Playwright env var: PLAYWRIGHT_DATABASE_URL');
   }

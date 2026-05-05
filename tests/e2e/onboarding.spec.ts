@@ -31,7 +31,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('published-template'),
@@ -87,7 +87,7 @@ test.describe('client onboarding workspace', () => {
     await clientSpecificPanel.getByRole('button', { name: 'Add Client Step' }).click();
     await expect(page.getByRole('status')).toContainText('Client step created');
 
-    await clientSpecificPanel.getByPlaceholder('owner_user_id').first().fill(adminSession.userId);
+    await clientSpecificPanel.getByPlaceholder('owner_user_id').first().fill(adminApi.userId);
     await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Playwright assignment');
     await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
@@ -121,7 +121,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const firstTemplate = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('replacement-template-a'),
@@ -198,7 +198,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('status-template'),

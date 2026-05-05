@@ -51,7 +51,7 @@ test.describe('template, phase, and step management', () => {
     onboardingManagerSession,
     api,
   }) => {
-    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const managerApi = await api.forRole('onboarding_manager');
     const publishedTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('published-metadata-template'),
@@ -102,7 +102,7 @@ test.describe('template, phase, and step management', () => {
     onboardingManagerSession,
     api,
   }) => {
-    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const managerApi = await api.forRole('onboarding_manager');
     const draftTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('draft-metadata-template'),
@@ -147,7 +147,7 @@ test.describe('template, phase, and step management', () => {
     onboardingManagerSession,
     api,
   }) => {
-    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const managerApi = await api.forRole('onboarding_manager');
     const sourceTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('source-template'),
@@ -240,10 +240,10 @@ test.describe('template, phase, and step management', () => {
 
   test('updates, reuses, reorders, and navigates steps from phase and step catalog pages', async ({
     page,
-    onboardingManagerSession,
+    adminSession,
     api,
   }) => {
-    const managerApi = api.forUser(onboardingManagerSession.userId);
+    const managerApi = await api.forRole('onboarding_manager');
     const catalogTemplateName = api.uniqueName('catalog-template');
     const catalogSourceName = api.uniqueName('catalog-source');
     const catalogPhaseName = api.uniqueName('catalog-phase');
@@ -298,7 +298,7 @@ test.describe('template, phase, and step management', () => {
 
     const phaseId = template.phases[0].phase_template_id;
     const reusableStepId = source.phases[0].tasks[0].step_template_id;
-    await onboardingManagerSession.goto(page, `/admin/phases/${phaseId}`);
+    await adminSession.goto(page, `/admin/phases/${phaseId}`);
     await expect(page.getByRole('heading', { name: catalogPhaseName })).toBeVisible();
 
     const editPhaseCard = page

@@ -84,9 +84,18 @@ export type User = {
   client_id?: string | null;
 };
 
+export type AuthUser = User;
+
+export type LoginResponse = {
+  user: AuthUser;
+  token: string;
+  expires_at: string;
+};
+
 export type CreateUserPayload = {
   name: string;
   email: string;
+  password?: string;
   is_active?: boolean;
   roles?: string[];
 };
@@ -156,16 +165,55 @@ export type StepBlocker = {
   age_seconds?: number;
 };
 
+export type StepAttachment = {
+  attachment_id: string;
+  step_instance_id: string;
+  uploader_user_id?: string | null;
+  file_name: string;
+  content_type: string;
+  file_size_bytes: number;
+  created_at?: string;
+};
+
+export type StepApproval = {
+  approval_id: string;
+  status: string;
+  submitted_at?: string | null;
+  decided_at?: string | null;
+  notes?: string | null;
+  assigned_approver_user_id?: string | null;
+  decided_by_user_id?: string | null;
+  client_id?: string;
+  client_name?: string;
+  instance_id?: string;
+  instance_name?: string;
+  phase_instance_id?: string;
+  phase_name?: string;
+  step_instance_id: string;
+  step_name?: string;
+  step_order?: number;
+  step_owner_user_id?: string | null;
+};
+
 export type StepInstance = {
   step_instance_id: string;
   step_template_id: string;
   name: string;
   step_order: number;
   status: string;
+  requires_approval?: boolean;
+  requires_attachment?: boolean;
   responsibility: string;
   owner_user_id?: string | null;
+  approver_user_id?: string | null;
   opened_at?: string;
   closed_at?: string | null;
+  approval_status?: string | null;
+  approval_submitted_at?: string | null;
+  approval_assigned_approver_user_id?: string | null;
+  approval_decided_at?: string | null;
+  approval_decision_notes?: string | null;
+  attachments?: StepAttachment[];
   blockers?: StepBlocker[];
 };
 

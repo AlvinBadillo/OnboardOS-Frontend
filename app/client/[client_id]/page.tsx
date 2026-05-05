@@ -384,7 +384,6 @@ export default function ClientDashboardPage() {
           actions={(
             <>
               <CopyIdButton value={client.client_id} />
-              <Link href="/admin/clients" className="button button-secondary">Admin Directory</Link>
             </>
           )}
           pulse

@@ -6,10 +6,13 @@ This repository provides a Docker-based Next.js setup for local frontend develop
 
 ## Overview
 
-- Next.js app-router frontend for the onboarding admin and client workspaces
+- Next.js app-router frontend for authenticated onboarding workspaces
 - Docker-based local development with hot reload via volumes
 - Same-origin backend proxy through `/api/backend/*`
-- Dev-only `X-User-Id` header workflow for local role testing
+- Local email/password login backed by HttpOnly session cookies
+- Role-routed workspaces for `admin`, `account_manager`, `onboarding_manager`, and `viewer`
+- Per-workspace profile pages with logout confirmation
+- Dev-only `X-User-Id` fallback, isolated behind `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`
 - Admin UI for clients, users, onboarding templates, phase templates, step templates, onboarding instances, step owners, and blockers
 - Client-safe workspace at `/client` and `/client/[client_id]`
 - Playwright E2E suite with generated performance reporting
@@ -17,17 +20,21 @@ This repository provides a Docker-based Next.js setup for local frontend develop
 
 ---
 
-## Recent Merge Changes
+## Current Auth And Access
 
-The current tree includes the merged admin/client workspace work:
-
-- `/admin/clients/[client_id]` keeps admin client editing and adds a `Client View` link.
-- `/client` resolves the current working user to a client dashboard, with manual client ID fallback.
-- `/client/[client_id]` provides a client-safe onboarding workspace with progress, step status updates, and blocker reporting.
-- Step blockers are now modeled in `types/index.ts`, shown in both admin and client workflows, and covered by Playwright.
-- Shared `Modal` behavior keeps the mounted portal guard, body/header scroll handling, and an unambiguous dismiss backdrop label.
-- Playwright now runs serially by default because the suite mutates one shared backend database and cleanup is not parallel-safe.
-- The automated suite currently contains `18` tests.
+- `/` redirects to `/login`.
+- Login posts credentials to `/api/backend/auth/login` and restores session state through `/api/backend/auth/me`.
+- Protected routes use the authenticated backend identity, not a client-provided user ID in production.
+- Workspace routing is role-aware:
+  - `admin` -> `/admin`
+  - `account_manager` -> `/account-manager`
+  - `onboarding_manager` -> `/onboarding-manager`
+  - `viewer` -> `/viewers`
+- Each workspace exposes a profile route for account details and logout:
+  - `/admin/profile`
+  - `/account-manager/profile`
+  - `/onboarding-manager/profile`
+  - `/viewers/profile`
 
 ---
 
@@ -165,7 +172,7 @@ NEXT_PUBLIC_API_BASE_URL=http://your-backend-url:8080
 - `Dockerfile.dev`: multi-stage development/production container configuration
 - `docker-compose.yml`: local frontend container orchestration
 
-For a file-by-file inventory, see [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md).
+For a file-by-file inventory, see `docs/repo-map.md`.
 
 ---
 
@@ -204,10 +211,11 @@ http://localhost:3000
 
 ## Admin UI
 
-- Main route: `http://localhost:3000/admin`
-- No login/auth pages are used.
-- Set **Dev User Header (X-User-Id)** in the top bar. This value is saved in `localStorage`.
+- Main entry route: `http://localhost:3000/login`
+- Successful login restores the role-appropriate workspace automatically.
+- The profile entry in each workspace header opens account details and the logout action.
 - All backend calls go through Next proxy route `/api/backend/*` and forward to `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8080`).
+- `X-User-Id` is only forwarded when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 
 Implemented admin sections:
 - Dashboard
@@ -222,10 +230,16 @@ Implemented client sections:
 - `/client`: resolves the working user to a client dashboard or allows manual client ID entry
 - `/client/[client_id]`: client-safe onboarding progress, phase preview, step status updates, and blocker reporting
 
-See [docs/admin-ui.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/admin-ui.md) for detailed usage.
-See [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md) for the frontend UI-testing flow inventory and Playwright coverage targets.
-See [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md) for the current repository inventory.
-For full project transfer documentation, see [README-HANDOFF.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README-HANDOFF.md).
+Auth and role routes:
+- `/login`: login screen and session restoration entry
+- `/access-denied`: forbidden-route fallback with workspace redirect
+- `/admin`, `/account-manager`, `/onboarding-manager`, `/viewers`: role workspaces
+- `/admin/profile`, `/account-manager/profile`, `/onboarding-manager/profile`, `/viewers/profile`: profile/logout surfaces
+
+See `docs/admin-ui.md` for detailed usage.
+See `docs/playwright-user-flows.md` for the frontend UI-testing flow inventory and Playwright coverage targets.
+See `docs/repo-map.md` for the current repository inventory.
+For full project transfer documentation, see `README-HANDOFF.md`.
 
 ---
 
@@ -243,15 +257,20 @@ Add these vars to `.env.local` before running browser tests:
 PLAYWRIGHT_BASE_URL=http://localhost:3000
 PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
 PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
-PW_ADMIN_USER_ID=<uuid>
-PW_ACCOUNT_MANAGER_USER_ID=<uuid>
-PW_ONBOARDING_MANAGER_USER_ID=<uuid>
-PW_VIEWER_USER_ID=<uuid>
+PW_ADMIN_EMAIL=seed.admin@local.dev
+PW_ADMIN_PASSWORD=SeedUser123!
+PW_ACCOUNT_MANAGER_EMAIL=seed.account.manager@local.dev
+PW_ACCOUNT_MANAGER_PASSWORD=SeedUser123!
+PW_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
+PW_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
+PW_VIEWER_EMAIL=seed.viewer@local.dev
+PW_VIEWER_PASSWORD=SeedUser123!
 ```
 
 Notes:
 
-- `PW_*_USER_ID` values must be real backend user UUIDs with the matching roles.
+- Email/password role credentials are preferred for browser tests.
+- `PW_*_USER_ID` values remain available only as a dev-auth fallback when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 - The browser suite assumes the backend is already reachable through `NEXT_PUBLIC_API_BASE_URL`.
 - Tests use the frontend proxy route `/api/backend/*` for setup and assertions.
 - Tests are self-enclosed: after each test, the shared fixture deletes any users, clients, templates, onboarding instances, and audit rows created with that test's unique prefix.
@@ -276,13 +295,14 @@ docs/performance-report.html
 Current automated inventory:
 
 - `tests/e2e/blockers.spec.ts`: 1 test
-- `tests/e2e/smoke.spec.ts`: 3 tests
+- `tests/e2e/auth.spec.ts`: 2 tests
+- `tests/e2e/smoke.spec.ts`: 9 tests
 - `tests/e2e/users.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
 - `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
 
-Current total: `18` Playwright tests.
+Current total: `26` Playwright tests.
 
 ### Debug Mode
 
@@ -301,7 +321,7 @@ npx playwright test tests/e2e/onboarding.spec.ts --project=chromium --workers=1 
 Run one specific test in debug mode:
 
 ```bash
-npx playwright test -g "redirects root to /admin" --project=chromium --workers=1 --debug
+npx playwright test -g "redirects root to /login" --project=chromium --workers=1 --debug
 ```
 
 Useful debug tools:
@@ -311,4 +331,4 @@ Useful debug tools:
 - `npm run test:e2e:headed`: runs Chromium visibly without the inspector
 - `npx playwright show-trace test-results/<trace.zip>`: opens a saved failure trace
 
-For a test-by-test description of what the suite covers, see [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md).
+For a test-by-test description of what the suite covers, see `docs/playwright-user-flows.md`.

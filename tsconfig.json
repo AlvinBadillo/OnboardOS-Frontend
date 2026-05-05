@@ -39,9 +39,13 @@
     "**/*.ts",
     "**/*.tsx",
     "next-env.d.ts",
-    ".next-user/types/**/*.ts"
+    ".next-role-local/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".next-user",
+    ".next-auth-work",
+    "tmp",
+    ".next-role-local"
   ]
 }

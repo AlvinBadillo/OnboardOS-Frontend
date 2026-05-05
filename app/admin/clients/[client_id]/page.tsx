@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
@@ -10,7 +10,7 @@ import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
-import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
+import { apiBlobRequest, apiFormRequest, apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { formatDate } from '../../../../lib/format';
 import {
   ApiError,
@@ -26,6 +26,7 @@ import {
   OnboardingInstanceDetailResponse,
   OnboardingTemplate,
   StepBlocker,
+  StepAttachment,
   PhaseInstance,
   StepInstance,
   UpdateClientPayload,
@@ -74,6 +75,8 @@ type ClientStepFormState = Record<
 >;
 type BlockerFormState = Record<string, { title: string; description: string }>;
 type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
+type AttachmentState = Record<string, StepAttachment[]>;
+type AttachmentLoadingState = Record<string, boolean>;
 
 type BlockerViewFilter = 'active' | 'resolved' | 'all';
 
@@ -138,8 +141,16 @@ function hasCurrentOnboardingInstance(instance?: OnboardingInstance | null): boo
   return status === 'active' || status === 'not_started';
 }
 
+function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes < 0) return '-';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function ClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
+  const searchParams = useSearchParams();
   const { userId } = useDevUser();
   const { notify } = useToast();
 
@@ -176,6 +187,9 @@ export default function ClientDetailPage() {
   const [blockerActionForms, setBlockerActionForms] = useState<BlockerActionFormState>({});
   const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
   const [blockerViewFilter, setBlockerViewFilter] = useState<BlockerViewFilter>('active');
+  const [attachmentsByStep, setAttachmentsByStep] = useState<AttachmentState>({});
+  const [attachmentLoading, setAttachmentLoading] = useState<AttachmentLoadingState>({});
+  const [focusedStepId, setFocusedStepId] = useState('');
 
   const publishedTemplates = useMemo(
     () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
@@ -273,6 +287,84 @@ export default function ClientDetailPage() {
     if (selectedStepForBlockersId) setBlockerViewFilter('active');
   }, [selectedStepForBlockersId]);
 
+  useEffect(() => {
+    if (!focusedStepId || !onboardingDetail) return;
+    let attempts = 0;
+    let handle = 0;
+
+    function scrollWhenReady() {
+      const target = document.getElementById(`step-${focusedStepId}`);
+      if (target) {
+        target.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        return;
+      }
+
+      attempts += 1;
+      if (attempts < 20) {
+        handle = window.setTimeout(scrollWhenReady, 100);
+      }
+    }
+
+    handle = window.setTimeout(scrollWhenReady, 100);
+
+    return () => window.clearTimeout(handle);
+  }, [focusedStepId, onboardingDetail, attachmentsByStep]);
+
+  useEffect(() => {
+    const target = searchParams.get('step') || '';
+    setFocusedStepId(target);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!focusedStepId) return;
+    const clearHandle = window.setTimeout(() => {
+      setFocusedStepId('');
+    }, 8000);
+
+    return () => window.clearTimeout(clearHandle);
+  }, [focusedStepId]);
+
+  async function loadAttachmentsForStep(stepInstanceID: string, options?: { silent?: boolean }) {
+    setAttachmentLoading((prev) => ({ ...prev, [stepInstanceID]: true }));
+    try {
+      const items = await apiRequest<StepAttachment[]>({
+        path: `/step-instances/${stepInstanceID}/attachments`,
+        userId,
+      });
+      setAttachmentsByStep((prev) => ({ ...prev, [stepInstanceID]: items }));
+      return items;
+    } catch (error) {
+      if (!options?.silent) {
+        const msg = normalizeErrorMessage(error);
+        notify({ kind: 'error', title: msg.title, description: msg.description });
+      }
+      setAttachmentsByStep((prev) => ({ ...prev, [stepInstanceID]: [] }));
+      return [];
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [stepInstanceID]: false }));
+    }
+  }
+
+  async function loadAttachmentsForPipeline(detail: OnboardingInstanceDetailResponse) {
+    const steps = detail.onboarding_instance.phases.flatMap((phase) => phase.steps);
+    if (steps.length === 0) {
+      setAttachmentsByStep({});
+      return;
+    }
+
+    const entries = await Promise.all(
+      steps.map(async (step) => {
+        const items = await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+        return [step.step_instance_id, items] as const;
+      }),
+    );
+
+    setAttachmentsByStep(Object.fromEntries(entries));
+  }
+
   async function loadPipeline(instanceIdOrName: string, options?: PipelineLoadOptions) {
     const lookup = instanceIdOrName.trim();
     if (!lookup) {
@@ -289,6 +381,7 @@ export default function ClientDetailPage() {
         userId,
       });
       setOnboardingDetail(detail);
+      await loadAttachmentsForPipeline(detail);
       setSelectedInstanceId(detail.onboarding_instance.instance_id);
       setSelectedPhaseInstanceId((current) => {
         if (!current) return null;
@@ -390,8 +483,13 @@ export default function ClientDetailPage() {
             (item.client_name || '').toLowerCase() === row.name.toLowerCase(),
         );
         setClientInstances(assignedInstances);
+        const targetInstanceId = searchParams.get('instance') || '';
+        const targetStepId = searchParams.get('step') || '';
+        setFocusedStepId(targetStepId);
         if (assignedInstances.length > 0) {
-          const preferred = assignedInstances[0];
+          const preferred =
+            assignedInstances.find((instance) => instance.instance_id === targetInstanceId)
+            || assignedInstances[0];
           setSelectedInstanceId(preferred.instance_id);
           await loadPipeline(preferred.instance_id, { silent: true, suppressMissingLookupNotice: true });
         } else {
@@ -413,7 +511,7 @@ export default function ClientDetailPage() {
     }
 
     load();
-  }, [client_id, userId, notify]);
+  }, [client_id, userId, notify, searchParams]);
 
   function optionalString(value: string): string | undefined {
     const out = value.trim();
@@ -919,6 +1017,15 @@ export default function ClientDetailPage() {
       notify({ kind: 'info', title: 'No change', description: 'Select a different status first.' });
       return;
     }
+    const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
+    if (step.requires_attachment && ['completed', 'submitted'].includes(newStatus) && stepAttachments.length === 0) {
+      notify({
+        kind: 'info',
+        title: 'Attachment required',
+        description: 'Upload at least one valid attachment before completing or submitting this step.',
+      });
+      return;
+    }
     if (step.status === 'blocked' && newStatus === 'completed') {
       notify({ kind: 'info', title: 'Not allowed', description: 'Blocked tasks cannot be completed directly.' });
       return;
@@ -952,6 +1059,52 @@ export default function ClientDetailPage() {
       notify({ kind: 'error', title: msg.title, description: msg.description });
     } finally {
       setPipelineLoading(false);
+    }
+  }
+
+  async function uploadStepAttachment(step: StepInstance, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const form = new FormData();
+    form.append('file', file);
+    setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: true }));
+    try {
+      await apiFormRequest<StepAttachment>({
+        path: `/step-instances/${step.step_instance_id}/attachments`,
+        method: 'POST',
+        userId,
+        body: form,
+      });
+      notify({ kind: 'success', title: 'Attachment uploaded', description: file.name });
+      await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: false }));
+    }
+  }
+
+  async function downloadStepAttachment(attachment: StepAttachment) {
+    try {
+      const blob = await apiBlobRequest({
+        path: `/step-attachments/${attachment.attachment_id}`,
+        userId,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.file_name || 'attachment';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
     }
   }
 
@@ -1459,6 +1612,7 @@ export default function ClientDetailPage() {
                                       </span>
                                     </div>
                                     <AdminStatusPill value={step.status} />
+                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
                                   </div>
                                 ))}
                                 {phase.steps.length > previewSteps.length ? (
@@ -1801,20 +1955,34 @@ export default function ClientDetailPage() {
                         .slice()
                         .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
                       const openBlockerCount = stepBlockers.filter((item) => ['open', 'in_progress'].includes((item.status || '').toLowerCase())).length;
+                      const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
+                      const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
+                      const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
 
                       return (
-                        <div key={step.step_instance_id} className="list-row">
+                        <div
+                          key={step.step_instance_id}
+                          id={`step-${step.step_instance_id}`}
+                          className="list-row"
+                          style={focusedStepId === step.step_instance_id ? { outline: '2px solid var(--primary)', outlineOffset: 4 } : undefined}
+                        >
                           <div>
                             <div className="inline-actions">
                               <p className="row-title">
                                 {step.step_order}. {step.name}
                               </p>
                               <AdminStatusPill value={step.status} />
+                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
+                              {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
+                              {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
                             </div>
                             <p className="muted">
-                              status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
+                            {isAttachmentMissing ? (
+                              <p className="muted">Required attachment missing. Upload a supported file before completing this step.</p>
+                            ) : null}
                           </div>
                           <div className="inline-actions">
                             <CopyIdButton value={step.step_instance_id} />
@@ -1829,6 +1997,7 @@ export default function ClientDetailPage() {
                             >
                               <option value="not_started">not_started</option>
                               <option value="in_progress">in_progress</option>
+                              {step.requires_approval ? <option value="submitted">submitted</option> : null}
                               <option value="completed" disabled={step.status === 'blocked'}>completed</option>
                               <option value="skipped">skipped</option>
                               <option value="blocked">blocked</option>
@@ -1885,6 +2054,45 @@ export default function ClientDetailPage() {
                             </button>
                             {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
                           </div>
+                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
+                            <div className="inline-actions spread">
+                              <div>
+                                <p className="row-title">Attachments ({stepAttachments.length})</p>
+                                <p className="muted">PDF, PNG, JPEG, text, CSV, JSON, or ZIP up to 10 MB.</p>
+                              </div>
+                              <label className="button button-secondary">
+                                {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
+                                <input
+                                  type="file"
+                                  accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
+                                  style={{ display: 'none' }}
+                                  disabled={isAttachmentBusy}
+                                  onChange={(event) => uploadStepAttachment(step, event)}
+                                />
+                              </label>
+                            </div>
+                            {stepAttachments.length === 0 ? (
+                              <p className="muted">{step.requires_attachment ? 'No attachments uploaded yet.' : 'No attachments for this step.'}</p>
+                            ) : (
+                              <div className="template-phase-step-list">
+                                {stepAttachments.map((attachment) => (
+                                  <div key={attachment.attachment_id} className="list-row template-phase-step-row">
+                                    <div>
+                                      <p className="template-phase-step-title">{attachment.file_name}</p>
+                                      <p className="muted">
+                                        {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
+                                        {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
+                                        {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
+                                      </p>
+                                    </div>
+                                    <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
+                                      Download
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -1936,11 +2144,12 @@ export default function ClientDetailPage() {
                           <p className="template-phase-step-title">{step.step_order}. {step.name}</p>
                           <div className="inline-actions template-phase-step-meta">
                             <AdminStatusPill value={step.status} />
+                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
                             <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
                             {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
                           </div>
                           <p className="muted">
-                            status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
                         </div>

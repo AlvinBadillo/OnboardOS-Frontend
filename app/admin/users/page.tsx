@@ -18,6 +18,7 @@ const defaultRoles = 'viewer';
 const defaultForm: CreateUserPayload & { roles_input: string } = {
   name: '',
   email: '',
+  password: '',
   is_active: true,
   roles_input: defaultRoles,
   roles: ['viewer'],
@@ -77,6 +78,7 @@ export default function UsersPage() {
     const payload: CreateUserPayload = {
       name: form.name.trim(),
       email: form.email.trim(),
+      password: form.password?.trim() || undefined,
       is_active: form.is_active,
       roles,
     };
@@ -199,6 +201,16 @@ export default function UsersPage() {
             <label className="field">
               <span>Email *</span>
               <input required type="email" value={form.email} onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                minLength={8}
+                value={form.password || ''}
+                onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
+                placeholder="Optional local login password"
+              />
             </label>
             <label className="field">
               <span>Roles (comma-separated)</span>

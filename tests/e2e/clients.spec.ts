@@ -96,7 +96,7 @@ test.describe('clients workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const name = api.uniqueName('dashboard-client');
     const email = `${api.uniqueName('dashboard-client')}@local.dev`;
     const created = await adminApi.post<ClientResponse>('/clients', {
@@ -118,7 +118,7 @@ test.describe('clients workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const name = api.uniqueName('editable-client');
     const email = `${api.uniqueName('editable-client')}@local.dev`;
     const created = await adminApi.post<ClientResponse>('/clients', {
@@ -146,7 +146,7 @@ test.describe('clients workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const template = await adminApi.post<{ template_id: string; name: string }>('/onboarding-templates', {
       body: {
         name: api.uniqueName('list-launch-template'),
