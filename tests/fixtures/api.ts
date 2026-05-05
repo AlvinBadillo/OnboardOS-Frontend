@@ -4,6 +4,7 @@ import { PlaywrightDataCleaner } from './cleanup';
 
 type Primitive = string | number | boolean;
 type QueryValue = Primitive | undefined;
+type RoleName = 'admin' | 'account_manager' | 'onboarding_manager' | 'viewer';
 
 type RequestOptions = {
   body?: unknown;
@@ -93,6 +94,33 @@ export class ApiHelper {
     return new BackendApiSession(this.request, this.baseURL, userId);
   }
 
+  async forRole(role: RoleName) {
+    const creds = roleCredentials(role);
+    const response = await this.request.fetch(joinUrl(this.baseURL, '/auth/login'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      data: {
+        email: creds.email,
+        password: creds.password,
+      },
+    });
+
+    if (!response.ok()) {
+      const body = await response.text();
+      throw new Error(`Role login failed for ${role}: HTTP ${response.status()} ${body}`);
+    }
+
+    const payload = await parseJson<{ user?: { user_id?: string } }>(response);
+    const userId = payload?.user?.user_id?.trim() || '';
+    if (!userId) {
+      throw new Error(`Role login for ${role} succeeded but no user_id was returned.`);
+    }
+
+    return this.forUser(userId);
+  }
+
   uniqueName(prefix: string) {
     return `${this.prefix}-${prefix}-${Math.random().toString(36).slice(2, 8)}`;
   }
@@ -100,4 +128,29 @@ export class ApiHelper {
   async cleanup() {
     await this.cleaner.cleanup();
   }
+}
+
+function roleCredentials(role: RoleName) {
+  if (role === 'admin') {
+    return {
+      email: process.env.PW_ADMIN_EMAIL?.trim() || 'seed.admin@local.dev',
+      password: process.env.PW_ADMIN_PASSWORD?.trim() || 'SeedUser123!',
+    };
+  }
+  if (role === 'account_manager') {
+    return {
+      email: process.env.PW_ACCOUNT_MANAGER_EMAIL?.trim() || 'seed.account.manager@local.dev',
+      password: process.env.PW_ACCOUNT_MANAGER_PASSWORD?.trim() || 'SeedUser123!',
+    };
+  }
+  if (role === 'onboarding_manager') {
+    return {
+      email: process.env.PW_ONBOARDING_MANAGER_EMAIL?.trim() || 'seed.onboarding.manager@local.dev',
+      password: process.env.PW_ONBOARDING_MANAGER_PASSWORD?.trim() || 'SeedUser123!',
+    };
+  }
+  return {
+    email: process.env.PW_VIEWER_EMAIL?.trim() || 'seed.viewer@local.dev',
+    password: process.env.PW_VIEWER_PASSWORD?.trim() || 'SeedUser123!',
+  };
 }

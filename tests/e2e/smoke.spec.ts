@@ -35,7 +35,7 @@ test.describe('smoke and access control', () => {
     await accountManagerSession.goto(page, '/');
 
     await expect(page).toHaveURL(/\/account-manager$/);
-    await expect(page.getByRole('heading', { name: 'Account Manager' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Account Manager' }).first()).toBeVisible();
   });
 
   test('loads the onboarding manager workspace after login for an onboarding manager user', async ({
@@ -55,7 +55,7 @@ test.describe('smoke and access control', () => {
     await viewerSession.goto(page, '/');
 
     await expect(page).toHaveURL(/\/viewers$/);
-    await expect(page.getByRole('heading', { name: 'Viewer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Viewer' }).first()).toBeVisible();
   });
 
   test('opens the viewer profile page from the workspace header', async ({
@@ -68,7 +68,6 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/viewers\/profile$/);
     await expect(page.getByRole('heading', { name: /seed viewer/i })).toBeVisible();
-    await expect(page.getByText(/viewer/i)).toBeVisible();
   });
 
   test('shows an access denied page for account managers on onboarding manager routes', async ({

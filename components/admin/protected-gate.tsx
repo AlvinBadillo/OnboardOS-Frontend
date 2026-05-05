@@ -12,9 +12,16 @@ type ProtectedGateProps = {
   allowedRoles: string[];
   title: string;
   description: string;
+  autoRedirectToLogin?: boolean;
 };
 
-export default function ProtectedGate({ children, allowedRoles, title, description }: ProtectedGateProps) {
+export default function ProtectedGate({
+  children,
+  allowedRoles,
+  title,
+  description,
+  autoRedirectToLogin = false,
+}: ProtectedGateProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { initialized, isAuthenticated, user, logout } = useAuth();
@@ -25,6 +32,12 @@ export default function ProtectedGate({ children, allowedRoles, title, descripti
     const from = pathname ? `?from=${encodeURIComponent(pathname)}` : '';
     router.replace(`/access-denied${from}`);
   }, [allowed, initialized, isAuthenticated, pathname, router]);
+
+  useEffect(() => {
+    if (!autoRedirectToLogin || !initialized || isAuthenticated) return;
+    const next = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
+    router.replace(`/login${next}`);
+  }, [autoRedirectToLogin, initialized, isAuthenticated, pathname, router]);
 
   if (!initialized) return <p className="muted">Restoring session...</p>;
 

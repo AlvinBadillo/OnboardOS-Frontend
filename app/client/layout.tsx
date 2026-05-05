@@ -15,13 +15,14 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
               <h2>Onboarding Workspace</h2>
               <p className="muted">Client-safe view using the same admin system theme.</p>
             </div>
-            <DevUserHeader profileHref="/admin/profile" />
+            <DevUserHeader profileHref="/client" />
           </div>
         </article>
         <ProtectedGate
-          allowedRoles={['admin']}
-          title="This client workspace is restricted to admin users."
+          allowedRoles={['admin', 'client']}
+          title="This client workspace is restricted to client users."
           description="Use the workspace assigned to your account to continue."
+          autoRedirectToLogin
         >
           {children}
         </ProtectedGate>

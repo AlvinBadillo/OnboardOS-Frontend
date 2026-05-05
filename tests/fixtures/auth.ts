@@ -2,6 +2,25 @@ import type { Page } from '@playwright/test';
 
 const DEV_USER_STORAGE_KEY = 'dev_user_id_header';
 
+const SEEDED_ROLE_DEFAULTS: Record<string, { email: string; password: string }> = {
+  admin: {
+    email: 'seed.admin@local.dev',
+    password: 'SeedUser123!',
+  },
+  account_manager: {
+    email: 'seed.account.manager@local.dev',
+    password: 'SeedUser123!',
+  },
+  onboarding_manager: {
+    email: 'seed.onboarding.manager@local.dev',
+    password: 'SeedUser123!',
+  },
+  viewer: {
+    email: 'seed.viewer@local.dev',
+    password: 'SeedUser123!',
+  },
+};
+
 export type RoleSession = {
   name: string;
   userId: string;
@@ -38,9 +57,10 @@ async function writeDevUser(page: Page, userId: string) {
 }
 
 function createRoleSession(name: string, envVar: string, emailEnvVar: string, passwordEnvVar: string): RoleSession {
+  const defaults = SEEDED_ROLE_DEFAULTS[name] || { email: '', password: '' };
   const userId = optionalEnv(envVar);
-  const email = optionalEnv(emailEnvVar);
-  const password = optionalEnv(passwordEnvVar);
+  const email = optionalEnv(emailEnvVar) || defaults.email;
+  const password = optionalEnv(passwordEnvVar) || defaults.password;
 
   async function loginOrPrime(page: Page) {
     if (email && password) {

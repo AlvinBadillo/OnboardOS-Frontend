@@ -16,7 +16,7 @@ test.describe('blocker workflow', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = api.forUser(adminSession.userId);
+    const adminApi = await api.forRole('admin');
     const templateStepName = 'Collect legal docs';
     const firstBlockerTitle = 'Waiting on contract signature';
     const secondBlockerTitle = 'Client IT access pending';
