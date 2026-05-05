@@ -1,17 +1,20 @@
 # Repository Map
 
-This document maps the current frontend repository after the admin/client workspace merge.
+This document maps the current frontend repository after the auth/session and role-routing work.
 
 ## Current Product Surface
 
-- Admin workspace: `/admin`
+- Login and access control: `/login`, `/access-denied`
+- Admin workspace: `/admin`, `/admin/profile`
+- Account manager workspace: `/account-manager`, `/account-manager/profile`
+- Onboarding manager workspace: `/onboarding-manager`, `/onboarding-manager/profile`
+- Viewer workspace: `/viewers`, `/viewers/profile`
 - Client directory and detail: `/admin/clients`, `/admin/clients/[client_id]`
 - Client-safe workspace: `/client`, `/client/[client_id]`
 - User management: `/admin/users`
 - Template management: `/admin/templates`, `/admin/templates/new`, `/admin/templates/[template_id]`
 - Phase template catalog: `/admin/phases`, `/admin/phases/[phase_template_id]`
 - Step template catalog: `/admin/steps`
-- Placeholder role pages: `/account-manager`, `/onboarding-manager`
 - Health and backend proxy routes: `/api/health`, `/api/backend/*`
 
 ## Recent Merge Summary
@@ -20,15 +23,16 @@ This document maps the current frontend repository after the admin/client worksp
 - Client-view routes were added under `app/client`.
 - Step blocker contracts and UI flows were added to shared types and onboarding pages.
 - The shared modal combines portal mount safety with scroll containment for long dialogs.
-- Playwright includes a blocker workflow spec and now runs `18` tests serially.
+- Role-aware login, profile, access-denied, and logout-confirmation flows are now part of the app shell.
+- Playwright includes auth/session coverage and now runs `26` tests serially.
 - The generated performance report is refreshed by every Playwright run.
 
 ## Root Files
 
 - `package.json`: npm scripts and dependency declarations.
 - `package-lock.json`: locked npm dependency graph.
-- `next.config.mjs`: Next config; `NEXT_DIST_DIR` can override the default `.next-user` dist dir.
-- `tsconfig.json`: TypeScript config, including generated Next route types under `.next-user/types`.
+- `next.config.mjs`: Next config; `NEXT_DIST_DIR` can override the default `.next-role-local` dist dir.
+- `tsconfig.json`: TypeScript config, including generated Next route types under `.next-role-local/types`.
 - `playwright.config.ts`: Playwright config, custom reporter wiring, web server config, and `workers: 1`.
 - `Dockerfile.dev`: multi-stage Dockerfile for development and production targets.
 - `docker-compose.yml`: frontend-only compose service.
@@ -40,10 +44,12 @@ This document maps the current frontend repository after the admin/client worksp
 ## App Directory
 
 - `app/layout.tsx`: root HTML/body layout and theme provider.
-- `app/page.tsx`: root redirect/entry into the admin workspace.
+- `app/page.tsx`: root redirect/entry into the login route.
 - `app/globals.css`: global design system, admin/client layout styles, modal styles, flow cards, responsive rules.
 - `app/api/health/route.ts`: checks backend health through `NEXT_PUBLIC_API_BASE_URL`.
 - `app/api/backend/[...path]/route.ts`: same-origin proxy to the backend API.
+- `app/login/page.tsx`: login screen and session restoration entry.
+- `app/access-denied/page.tsx`: forbidden-route fallback with workspace redirect.
 - `app/admin/layout.tsx`: admin shell, dev user provider, toast provider, protected gate.
 - `app/admin/loading.tsx`: admin route loading state.
 - `app/admin/page.tsx`: dashboard summary and quick navigation.
@@ -55,12 +61,17 @@ This document maps the current frontend repository after the admin/client worksp
 - `app/admin/templates/[template_id]/page.tsx`: template detail, metadata edit, add/reuse/reorder phases, create steps.
 - `app/admin/phases/page.tsx`: phase template catalog.
 - `app/admin/phases/[phase_template_id]/page.tsx`: phase detail, phase metadata edit, add/reuse/reorder steps.
+- `app/admin/profile/page.tsx`: admin profile and logout confirmation route.
 - `app/admin/steps/page.tsx`: step template catalog and edit/delete controls.
 - `app/client/layout.tsx`: client workspace shell, dev user provider, toast provider, protected gate.
 - `app/client/page.tsx`: working-user-to-client resolver with manual client ID fallback.
 - `app/client/[client_id]/page.tsx`: client-safe onboarding dashboard with progress, phase previews, step status updates, and blocker reporting.
-- `app/account-manager/page.tsx`: placeholder role page.
-- `app/onboarding-manager/page.tsx`: placeholder role page.
+- `app/account-manager/page.tsx`: placeholder account manager workspace.
+- `app/account-manager/profile/page.tsx`: account manager profile and logout confirmation route.
+- `app/onboarding-manager/page.tsx`: onboarding manager workspace.
+- `app/onboarding-manager/profile/page.tsx`: onboarding manager profile and logout confirmation route.
+- `app/viewers/page.tsx`: placeholder viewer workspace.
+- `app/viewers/profile/page.tsx`: viewer profile and logout confirmation route.
 
 ## Components
 
@@ -70,13 +81,14 @@ This document maps the current frontend repository after the admin/client worksp
 - `components/admin/admin-nav.tsx`: primary admin navigation.
 - `components/admin/admin-context-nav.tsx`: contextual admin route navigation.
 - `components/admin/admin-primitives.tsx`: shared admin UI primitives such as page intros and status pills.
-- `components/admin/dev-user-header.tsx`: working user ID input that controls `X-User-Id`.
-- `components/admin/protected-gate.tsx`: blocks protected pages when no working user is set.
+- `components/admin/dev-user-header.tsx`: header profile entry for authenticated users.
+- `components/admin/profile-view.tsx`: shared profile page with user details, dev override, and logout confirmation.
+- `components/admin/protected-gate.tsx`: blocks unauthenticated users and redirects forbidden role access.
 - `components/admin/template-task-editor.tsx`: reusable template task form/editor.
 
 ### Providers
 
-- `components/providers/dev-user-context.tsx`: localStorage-backed working user context.
+- `components/providers/dev-user-context.tsx`: auth/session context with `/auth/login`, `/auth/me`, logout redirect support, and dev override state.
 - `components/providers/toast-context.tsx`: toast notification provider.
 - `components/providers/theme-provider.tsx`: light/dark theme state.
 
@@ -89,21 +101,23 @@ This document maps the current frontend repository after the admin/client worksp
 
 ## Libraries And Types
 
-- `lib/api.ts`: `apiRequest`, `ApiError`, query serialization, same-origin proxy path, and status-aware error normalization.
+- `lib/api.ts`: `apiRequest`, auth helpers, query serialization, same-origin proxy path, and status-aware error normalization.
 - `lib/dev-user.ts`: default dev user helpers.
 - `lib/format.ts`: date formatting helper.
+- `lib/workspace-access.ts`: role-based workspace mapping and access checks.
 - `types/index.ts`: shared TypeScript contracts for API payloads and responses, including clients, users, templates, phases, steps, onboarding instances, status updates, owner assignment, and blockers.
 
 ## Tests
 
+- `tests/e2e/auth.spec.ts`: login, session restoration, profile-based logout.
 - `tests/e2e/blockers.spec.ts`: blocker create/close/filter/reopen workflow.
 - `tests/e2e/clients.spec.ts`: client creation, duplicate handling, detail navigation, edit client, list-based onboarding quick action.
 - `tests/e2e/onboarding.spec.ts`: onboarding instance creation, client-specific phases/steps, owner assignment, instance replacement, status transitions, phase completion.
-- `tests/e2e/smoke.spec.ts`: protected gate, root redirect, admin shell, viewer forbidden path.
+- `tests/e2e/smoke.spec.ts`: root redirect, role workspaces, profile navigation, protected gate, forbidden routing.
 - `tests/e2e/templates.spec.ts`: template create/publish/edit, clone-on-published-edit, phase reuse, step creation/reuse/reorder.
 - `tests/e2e/users.spec.ts`: user create/search/duplicate conflict and invalid role validation.
 - `tests/fixtures/api.ts`: backend API helper through the frontend proxy.
-- `tests/fixtures/auth.ts`: role session helpers that seed `localStorage.dev_user_id_header`.
+- `tests/fixtures/auth.ts`: role session helpers that prefer seeded email/password login and fall back to dev auth only when explicitly configured.
 - `tests/fixtures/cleanup.ts`: database cleanup in dependency-safe order, including blocker and audit tables.
 - `tests/fixtures/test.ts`: shared Playwright fixtures and per-test unique prefix generation.
 - `tests/reporters/performance-html-reporter.cjs`: custom reporter that writes `docs/performance-report.html`.
@@ -120,8 +134,8 @@ This document maps the current frontend repository after the admin/client worksp
 1. A page/component calls `apiRequest(...)`.
 2. The request goes to same-origin `/api/backend/*`.
 3. `app/api/backend/[...path]/route.ts` forwards the request to `NEXT_PUBLIC_API_BASE_URL`.
-4. The proxy forwards `X-User-Id` from the working user context.
-5. Backend role checks and data mutations happen server-side.
+4. The proxy forwards cookies, optional bearer auth, and `X-User-Id` only when dev auth is enabled.
+5. Backend identity checks, RBAC, and data mutations happen server-side.
 6. UI pages show success/error feedback through `ToastProvider`.
 
 ## Local Verification
@@ -140,4 +154,4 @@ PLAYWRIGHT_SKIP_WEBSERVER=1 NEXT_TELEMETRY_DISABLED=1 npm run test:e2e
 - The frontend expects a reachable backend through `NEXT_PUBLIC_API_BASE_URL`.
 - Playwright cleanup requires `PLAYWRIGHT_DATABASE_URL` pointed at the same backend database.
 - The sibling backend currently expects `client.onboarding_manager_user_id`; stale local Postgres volumes initialized before that column existed will make `/clients` return 500 until migrated or recreated.
-- Old `.next`, `.next-local`, or `.next-user` folders owned by another user can block builds with `EACCES`. Recreate or fix ownership of those generated folders when needed.
+- Old `.next*` or `tmp/onboardos-next*` folders owned by another user can block builds with `EACCES`. Recreate or fix ownership of those generated folders when needed.

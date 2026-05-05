@@ -16,8 +16,11 @@ Implemented frontend scope:
 - Step owner assignment and status updates
 - Step blockers
 
-Implemented without login/auth pages.
-All protected calls rely on `X-User-Id` from a Dev User Header input in the top bar.
+Current auth/session scope:
+- `/login` is the frontend entry route.
+- Protected requests use the backend-authenticated session cookie in production.
+- Dev-only `X-User-Id` fallback exists only when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
+- Each workspace has a profile page with logout confirmation.
 
 Recent merge result:
 - Admin client detail keeps `Edit Client` and adds a `Client View` route action.
@@ -32,7 +35,8 @@ Request path:
 1. UI page/component calls `apiRequest(...)` from `lib/api.ts`
 2. `apiRequest` sends request to same-origin `/api/backend/*`
 3. Next route handler `app/api/backend/[...path]/route.ts` proxies to backend base URL
-4. Backend receives `X-User-Id` header and applies role checks
+4. Proxy forwards cookies, optional bearer auth, and dev header only when explicitly enabled
+5. Backend verifies identity and applies role checks
 
 Why this design:
 - Avoids browser CORS issues
@@ -43,12 +47,15 @@ Why this design:
 
 - `app/admin/*`: Admin pages
 - `app/client/*`: Client-safe onboarding workspace pages
+- `app/login/page.tsx`: login flow and session restoration entry
+- `app/access-denied/page.tsx`: forbidden-route fallback
 - `app/admin/layout.tsx`: Admin layout shell
-- `components/admin/*`: nav, shell, dev user header, protected gate
-- `components/providers/dev-user-context.tsx`: localStorage user ID state
+- `components/admin/*`: nav, shell, profile view, protected gate
+- `components/providers/dev-user-context.tsx`: auth/session state and dev override handling
 - `components/providers/toast-context.tsx`: global toasts
 - `components/ui/*`: pagination, loading/empty state, copy ID button
 - `lib/api.ts`: centralized request helper + error mapping
+- `lib/workspace-access.ts`: role-to-workspace mapping and access helpers
 - `types/index.ts`: shared TS models/payloads
 - `docs/admin-ui.md`: compact usage guide
 - `docs/playwright-user-flows.md`: exact E2E flow inventory
@@ -56,7 +63,10 @@ Why this design:
 
 ## 4) Route Inventory
 
+- `/login` Login screen
+- `/access-denied` Forbidden route fallback
 - `/admin` Dashboard
+- `/admin/profile` Admin profile + logout
 - `/admin/clients` Client list/create
 - `/admin/clients/[client_id]` Client detail, edit modal, onboarding workspace, blockers, client-view handoff
 - `/admin/templates` Template list
@@ -65,12 +75,14 @@ Why this design:
 - `/admin/phases` Phase template catalog
 - `/admin/phases/[phase_template_id]` Phase detail/patch/delete + step add/reuse/reorder
 - `/admin/steps` Step template catalog + patch/delete
+- `/account-manager` Placeholder role workspace
+- `/account-manager/profile` Account manager profile + logout
+- `/onboarding-manager` Onboarding manager workspace
+- `/onboarding-manager/profile` Onboarding manager profile + logout
+- `/viewers` Viewer workspace
+- `/viewers/profile` Viewer profile + logout
 - `/client` Client dashboard resolver from working user to client ID
 - `/client/[client_id]` Client-safe onboarding dashboard
-
-Also present for future role separation:
-- `/account-manager`
-- `/onboarding-manager`
 
 ## 5) API Coverage Matrix
 
@@ -149,18 +161,24 @@ Error model:
 - `ApiError` + `ApiErrorPayload`
 - status-aware message normalization in `normalizeErrorMessage(...)`
 
-## 7) Dev User Header and Auth Behavior
+## 7) Auth And Session Behavior
 
-- Header required by backend for protected routes: `X-User-Id`
-- UI source of truth: localStorage key `dev_user_id_header`
-- If empty, protected UI is blocked by `ProtectedGate` and user is prompted inline
-- No auth pages are intentionally implemented
+- Browser login posts email/password to `/api/backend/auth/login`.
+- Backend sets an HttpOnly session cookie and the frontend restores identity with `/api/backend/auth/me`.
+- `ProtectedGate` blocks unauthenticated users and redirects forbidden role access to `/access-denied`.
+- Workspace selection is role-based:
+  - `admin` -> `/admin`
+  - `account_manager` -> `/account-manager`
+  - `onboarding_manager` -> `/onboarding-manager`
+  - `viewer` -> `/viewers`
+- Profile pages own the logout action and require confirmation before redirecting to `/login`.
+- In dev-only mode, the localStorage key `dev_user_id_header` can still override identity, but only when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 
 ## 8) Error UX Mapping
 
 Mapped in `lib/api.ts` and surfaced in toast notifications:
 - `400` Validation failed
-- `401` Missing X-User-Id
+- `401` Sign-in required or expired session
 - `403` Insufficient permissions
 - `404` Not found
 - `409` Conflict (includes duplicate/ordering details when provided)
@@ -194,6 +212,7 @@ Steps:
 Environment:
 ```bash
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+NEXT_PUBLIC_DEV_AUTH_ENABLED=false
 ```
 
 Run:
@@ -204,7 +223,7 @@ npm run dev
 
 Open:
 ```text
-http://localhost:3000/admin
+http://localhost:3000/login
 ```
 
 ## 12) Known Environment Issue (Important)
@@ -241,25 +260,30 @@ The repo now includes a Playwright suite for the current admin UI under:
 - `docs/playwright-user-flows.md`
 
 Current automated inventory:
+- `tests/e2e/auth.spec.ts`: 2 tests
 - `tests/e2e/blockers.spec.ts`: 1 test
-- `tests/e2e/smoke.spec.ts`: 3 tests
+- `tests/e2e/smoke.spec.ts`: 9 tests
 - `tests/e2e/users.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
 - `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
 
 Current total:
-- `18` Playwright tests
+- `26` Playwright tests
 
 Required Playwright env:
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000
 PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
 PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
-PW_ADMIN_USER_ID=<uuid>
-PW_ACCOUNT_MANAGER_USER_ID=<uuid>
-PW_ONBOARDING_MANAGER_USER_ID=<uuid>
-PW_VIEWER_USER_ID=<uuid>
+PW_ADMIN_EMAIL=seed.admin@local.dev
+PW_ADMIN_PASSWORD=SeedUser123!
+PW_ACCOUNT_MANAGER_EMAIL=seed.account.manager@local.dev
+PW_ACCOUNT_MANAGER_PASSWORD=SeedUser123!
+PW_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
+PW_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
+PW_VIEWER_EMAIL=seed.viewer@local.dev
+PW_VIEWER_PASSWORD=SeedUser123!
 ```
 
 Notes:
@@ -271,9 +295,9 @@ Notes:
 - Every suite run refreshes `docs/performance-report.html` through the custom Playwright reporter at `tests/reporters/performance-html-reporter.cjs`.
 
 Primary docs:
-- [docs/playwright-user-flows.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/playwright-user-flows.md): full flow inventory, exact 18-test breakdown, debug mode, cleanup rules, performance report details, and backlog gaps
-- [docs/repo-map.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/docs/repo-map.md): complete repo map and change summary
-- [README.md](/home/alvin-badillo/Desktop/Capstone/onboarding-frontend/README.md): quick-start E2E commands and env setup
+- `docs/playwright-user-flows.md`: full flow inventory, debug mode, cleanup rules, performance report details, and backlog gaps
+- `docs/repo-map.md`: complete repo map and change summary
+- `README.md`: quick-start E2E commands and env setup
 
 ## 15) How To Extend Safely
 

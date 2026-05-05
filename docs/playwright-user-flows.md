@@ -5,9 +5,18 @@
 - Run browser tests against the Next.js frontend at `PLAYWRIGHT_BASE_URL` or `http://localhost:3000` by default.
 - The frontend must talk to the backend through the Next.js proxy route `/api/backend/*`.
 - Browser-side tests should not call the backend directly. UI requests should always flow through the proxy so they exercise the same headers and error handling as production UI code.
-- Protected requests depend on the dev-only `X-User-Id` header. The frontend stores it in `localStorage` under `dev_user_id_header`.
-- Playwright auth setup should populate `localStorage.dev_user_id_header` before loading protected pages.
-- Use env-supplied user IDs for role fixtures:
+- Protected requests use the backend session cookie in normal runs.
+- Playwright auth setup should prefer seeded role credentials:
+  - `PW_ADMIN_EMAIL`
+  - `PW_ADMIN_PASSWORD`
+  - `PW_ACCOUNT_MANAGER_EMAIL`
+  - `PW_ACCOUNT_MANAGER_PASSWORD`
+  - `PW_ONBOARDING_MANAGER_EMAIL`
+  - `PW_ONBOARDING_MANAGER_PASSWORD`
+  - `PW_VIEWER_EMAIL`
+  - `PW_VIEWER_PASSWORD`
+- Dev-only `X-User-Id` fallback remains available when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
+- If the email/password variables are missing, `tests/fixtures/auth.ts` can still fall back to:
   - `PW_ADMIN_USER_ID`
   - `PW_ACCOUNT_MANAGER_USER_ID`
   - `PW_ONBOARDING_MANAGER_USER_ID`
@@ -44,10 +53,19 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 ### App Shell And Access
 
-- Root route redirects from `/` to `/admin`.
-- Missing `dev_user_id_header` blocks protected admin pages before backend calls.
-- The admin shell should render top navigation and the working user input once a user ID is present.
+- Root route redirects from `/` to `/login`.
+- Unauthenticated access to protected routes is blocked and linked back to `/login`.
+- Authenticated users should land in the workspace selected by their role.
+- Workspace headers should expose a profile entry rather than a direct logout button.
 - Backend authorization failures should surface through the existing toast/error patterns.
+
+### Login, Profiles, And Logout
+
+- Load `/login` and submit valid credentials.
+- Restore the correct workspace after login.
+- Open the role-specific profile page from the workspace header.
+- Confirm logout from the modal and verify redirect to `/login`.
+- Load `/access-denied` when a signed-in role reaches a forbidden route.
 
 ### Admin Dashboard
 
@@ -153,7 +171,7 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 ### Auth And RBAC
 
-- `401`: missing `X-User-Id`
+- `401`: sign-in required or expired session
 - `403`: user lacks required role for the route/action
 - Roles allowed for client and onboarding instance management: `admin`, `account_manager`, `onboarding_manager`
 - Roles allowed for template, phase-template, and step-template management: `admin`, `onboarding_manager`
@@ -226,7 +244,7 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 - Invalid phase reorder and step reorder payload handling
 - Completed client-specific phase immutability
 - Invalid owner assignment
-- Backend `401` verification on forced requests without `X-User-Id`
+- Backend `401` verification on forced requests without a valid authenticated session
 
 ## Current Test Breakdown
 
@@ -249,18 +267,17 @@ This section maps the current Playwright files to the exact behaviors each test 
 
 ### `tests/e2e/smoke.spec.ts`
 
-#### `blocks protected routes when no dev user header is stored`
+#### `blocks protected routes when no session is restored`
 
-- Opens `/admin` with no preloaded `localStorage.dev_user_id_header`
+- Opens `/admin` without a restored session
 - Verifies the frontend `ProtectedGate` blocks the workspace before protected data loads
-- Confirms the inline guidance for setting the dev user header is visible
+- Confirms the inline login guidance is visible
 
-#### `redirects root to /admin and loads admin navigation for an admin user`
+#### `redirects root to /login for anonymous users`
 
-- Seeds an admin user ID into local storage through the shared auth fixture
 - Opens `/`
-- Verifies the root redirect lands on `/admin`
-- Confirms the admin shell renders navigation plus the working user header input
+- Verifies the root redirect lands on `/login`
+- Confirms the login page renders
 
 #### `surfaces forbidden backend responses for a viewer session`
 
