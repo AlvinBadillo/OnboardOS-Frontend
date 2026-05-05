@@ -3,6 +3,7 @@ export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export type ApiErrorPayload = {
   error?: string;
   message?: string;
+  active_work?: UserActiveWorkSummary;
   requires_confirmation?: boolean;
   matches?: unknown[];
   validation_errors?: TemplatePublishValidationIssue[];
@@ -99,6 +100,33 @@ export type CreateUserPayload = {
   password?: string;
   is_active?: boolean;
   roles?: string[];
+};
+
+export type UpdateUserRolesPayload = {
+  roles: string[];
+  reason?: string;
+};
+
+export type SetUserActivePayload = {
+  is_active: boolean;
+  reason?: string;
+};
+
+export type UserActiveWorkSummary = {
+  active_task_count: number;
+  pending_approval_count: number;
+};
+
+export type TransferUserWorkPayload = {
+  to_user_id: string;
+  reason?: string;
+};
+
+export type TransferUserWorkResult = {
+  from_user_id: string;
+  to_user_id: string;
+  active_tasks_transferred: number;
+  pending_approvals_transferred: number;
 };
 
 export type TemplateTask = {
