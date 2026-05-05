@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, ApiErrorPayload, ApiMethod, PaginatedQuery } from '../types';
+import { ApiError, ApiErrorPayload, ApiMethod, PaginatedQuery, TemplatePublishValidationIssue } from '../types';
 import type { AuthUser, LoginResponse } from '../types';
 import { DEV_USER_STORAGE_KEY } from './dev-user';
 
@@ -101,6 +101,13 @@ export function normalizeErrorMessage(error: unknown) {
   }
 
   if (error.status === 400) {
+    const validationIssues = error.payload?.validation_errors || [];
+    if (validationIssues.length > 0) {
+      return {
+        title: 'Validation failed',
+        description: validationIssues.map((issue) => issue.message).join(' '),
+      };
+    }
     return { title: 'Validation failed', description: error.message };
   }
 
@@ -122,4 +129,9 @@ export function normalizeErrorMessage(error: unknown) {
   }
 
   return { title: `Error ${error.status}`, description: error.message };
+}
+
+export function getTemplatePublishValidationIssues(error: unknown): TemplatePublishValidationIssue[] {
+  if (!(error instanceof ApiError)) return [];
+  return error.payload?.validation_errors || [];
 }

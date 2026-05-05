@@ -5,6 +5,7 @@ export type ApiErrorPayload = {
   message?: string;
   requires_confirmation?: boolean;
   matches?: unknown[];
+  validation_errors?: TemplatePublishValidationIssue[];
 };
 
 export class ApiError extends Error {
@@ -107,6 +108,12 @@ export type TemplateTask = {
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
+};
+
+export type TemplatePublishValidationIssue = {
+  code: string;
+  field: string;
+  message: string;
 };
 
 export type TemplatePhase = {
