@@ -46,6 +46,7 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/onboarding-manager$/);
     await expect(page.getByRole('heading', { name: 'Onboarding Manager' })).toBeVisible();
+    await expect(page.getByText(/active\/in progress onboarding work/i)).toBeVisible();
   });
 
   test('loads the viewer workspace after login for a viewer user', async ({
