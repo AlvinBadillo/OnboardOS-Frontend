@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 
 const BACKEND_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+const DEV_AUTH_ENABLED = process.env.NEXT_PUBLIC_DEV_AUTH_ENABLED === 'true';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,10 +22,16 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
 
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
-  const userId = request.headers.get('x-user-id');
+  const cookie = request.headers.get('cookie');
+  const authorization = request.headers.get('authorization');
 
   if (contentType) headers.set('content-type', contentType);
-  if (userId) headers.set('x-user-id', userId);
+  if (cookie) headers.set('cookie', cookie);
+  if (authorization) headers.set('authorization', authorization);
+  if (DEV_AUTH_ENABLED) {
+    const userId = request.headers.get('x-user-id');
+    if (userId) headers.set('x-user-id', userId);
+  }
 
   const init: RequestInit = {
     method: request.method,
@@ -44,8 +51,17 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   if (upstreamContentType) {
     responseHeaders.set('content-type', upstreamContentType);
   }
+  const setCookie = upstream.headers.get('set-cookie');
+  if (setCookie) {
+    responseHeaders.set('set-cookie', setCookie);
+  }
 
-  return new Response(body, {
+  const responseBody =
+    upstream.status === 204 || upstream.status === 205 || upstream.status === 304
+      ? null
+      : body;
+
+  return new Response(responseBody, {
     status: upstream.status,
     headers: responseHeaders,
   });

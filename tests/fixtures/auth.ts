@@ -9,12 +9,23 @@ export type RoleSession = {
   prime: (page: Page) => Promise<void>;
 };
 
+function defaultWorkspaceForRole(role: string) {
+  if (role === 'admin') return '/admin';
+  if (role === 'account_manager') return '/account-manager';
+  if (role === 'onboarding_manager') return '/onboarding-manager';
+  return '/viewers';
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
     throw new Error(`Missing required Playwright env var: ${name}`);
   }
   return value;
+}
+
+function optionalEnv(name: string): string {
+  return process.env[name]?.trim() || '';
 }
 
 async function writeDevUser(page: Page, userId: string) {
@@ -26,40 +37,58 @@ async function writeDevUser(page: Page, userId: string) {
   );
 }
 
-function createRoleSession(name: string, envVar: string): RoleSession {
-  const userId = requireEnv(envVar);
+function createRoleSession(name: string, envVar: string, emailEnvVar: string, passwordEnvVar: string): RoleSession {
+  const userId = optionalEnv(envVar);
+  const email = optionalEnv(emailEnvVar);
+  const password = optionalEnv(passwordEnvVar);
+
+  async function loginOrPrime(page: Page) {
+    if (email && password) {
+      await page.goto('/login');
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password').fill(password);
+      await page.getByRole('button', { name: /log in/i }).click();
+      return;
+    }
+    if (!userId) {
+      throw new Error(`Missing Playwright credentials for ${name}: set ${emailEnvVar} and ${passwordEnvVar}, or ${envVar} for dev header auth`);
+    }
+    await writeDevUser(page, userId);
+  }
 
   return {
     name,
     userId,
     async prime(page: Page) {
-      await writeDevUser(page, userId);
+      await loginOrPrime(page);
     },
-    async goto(page: Page, path = '/admin') {
-      await writeDevUser(page, userId);
+    async goto(page: Page, path = defaultWorkspaceForRole(name)) {
+      await loginOrPrime(page);
       await page.goto(path);
-      await page.evaluate(
-        ({ key, value }) => {
-          window.localStorage.setItem(key, value);
-        },
-        { key: DEV_USER_STORAGE_KEY, value: userId },
-      );
+      if (!email || !password) {
+        await page.evaluate(
+          ({ key, value }) => {
+            window.localStorage.setItem(key, value);
+          },
+          { key: DEV_USER_STORAGE_KEY, value: userId },
+        );
+      }
     },
   };
 }
 
 export function createAdminSession() {
-  return createRoleSession('admin', 'PW_ADMIN_USER_ID');
+  return createRoleSession('admin', 'PW_ADMIN_USER_ID', 'PW_ADMIN_EMAIL', 'PW_ADMIN_PASSWORD');
 }
 
 export function createAccountManagerSession() {
-  return createRoleSession('account_manager', 'PW_ACCOUNT_MANAGER_USER_ID');
+  return createRoleSession('account_manager', 'PW_ACCOUNT_MANAGER_USER_ID', 'PW_ACCOUNT_MANAGER_EMAIL', 'PW_ACCOUNT_MANAGER_PASSWORD');
 }
 
 export function createOnboardingManagerSession() {
-  return createRoleSession('onboarding_manager', 'PW_ONBOARDING_MANAGER_USER_ID');
+  return createRoleSession('onboarding_manager', 'PW_ONBOARDING_MANAGER_USER_ID', 'PW_ONBOARDING_MANAGER_EMAIL', 'PW_ONBOARDING_MANAGER_PASSWORD');
 }
 
 export function createViewerSession() {
-  return createRoleSession('viewer', 'PW_VIEWER_USER_ID');
+  return createRoleSession('viewer', 'PW_VIEWER_USER_ID', 'PW_VIEWER_EMAIL', 'PW_VIEWER_PASSWORD');
 }
