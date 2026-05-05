@@ -13,11 +13,6 @@ const links = [
     label: 'Client Detail',
     activeWhen: (pathname: string) => pathname.startsWith('/onboarding-manager/clients/'),
   },
-  {
-    label: 'Admin Dashboard',
-    href: '/admin',
-    activeWhen: (pathname: string) => pathname === '/admin',
-  },
 ];
 
 export default function ManagerContextNav() {
@@ -46,4 +41,3 @@ export default function ManagerContextNav() {
     </nav>
   );
 }
-

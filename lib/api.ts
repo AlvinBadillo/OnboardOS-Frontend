@@ -1,8 +1,11 @@
 'use client';
 
 import { ApiError, ApiErrorPayload, ApiMethod, PaginatedQuery } from '../types';
+import type { AuthUser, LoginResponse } from '../types';
+import { DEV_USER_STORAGE_KEY } from './dev-user';
 
 const API_PROXY_BASE = '/api/backend';
+const DEV_AUTH_ENABLED = process.env.NEXT_PUBLIC_DEV_AUTH_ENABLED === 'true';
 
 function buildQuery(query?: PaginatedQuery) {
   if (!query) return '';
@@ -43,20 +46,23 @@ async function parseResponse<T>(response: Response): Promise<T> {
 export async function apiRequest<T>(options: {
   path: string;
   method?: ApiMethod;
-  userId: string;
+  userId?: string;
   body?: unknown;
   query?: PaginatedQuery;
 }): Promise<T> {
   const { path, method = 'GET', userId, body, query } = options;
   const queryString = buildQuery(query);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const devUserId = getDevUserId(userId);
+  if (devUserId) headers['X-User-Id'] = devUserId;
 
   const response = await fetch(`${API_PROXY_BASE}${path}${queryString}`, {
     method,
     cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-User-Id': userId,
-    },
+    credentials: 'include',
+    headers,
     body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
   });
 
@@ -65,43 +71,28 @@ export async function apiRequest<T>(options: {
   return parseResponse<T>(response);
 }
 
-export async function apiFormRequest<T>(options: {
-  path: string;
-  method?: ApiMethod;
-  userId: string;
-  body: FormData;
-}): Promise<T> {
-  const { path, method = 'POST', userId, body } = options;
-
-  const response = await fetch(`${API_PROXY_BASE}${path}`, {
-    method,
-    cache: 'no-store',
-    headers: {
-      'X-User-Id': userId,
-    },
-    body,
+export async function loginRequest(email: string, password: string): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>({
+    path: '/auth/login',
+    method: 'POST',
+    body: { email, password },
   });
-
-  if (response.status === 204) return {} as T;
-
-  return parseResponse<T>(response);
 }
 
-export async function apiBlobRequest(options: {
-  path: string;
-  userId: string;
-}): Promise<Blob> {
-  const response = await fetch(`${API_PROXY_BASE}${options.path}`, {
-    method: 'GET',
-    cache: 'no-store',
-    headers: {
-      'X-User-Id': options.userId,
-    },
-  });
+export async function logoutRequest(): Promise<void> {
+  await apiRequest<Record<string, never>>({ path: '/auth/logout', method: 'POST' });
+}
 
-  if (!response.ok) await parseResponse(response);
+export async function getCurrentUser(): Promise<AuthUser> {
+  return apiRequest<AuthUser>({ path: '/auth/me' });
+}
 
-  return response.blob();
+function getDevUserId(explicitUserId?: string) {
+  if (!DEV_AUTH_ENABLED) return '';
+  const explicit = explicitUserId?.trim();
+  if (explicit) return explicit;
+  if (typeof window === 'undefined') return '';
+  return window.localStorage.getItem(DEV_USER_STORAGE_KEY)?.trim() || '';
 }
 
 export function normalizeErrorMessage(error: unknown) {
@@ -114,7 +105,7 @@ export function normalizeErrorMessage(error: unknown) {
   }
 
   if (error.status === 401) {
-    return { title: 'Missing X-User-Id', description: 'Set a Dev User ID in the top bar.' };
+    return { title: 'Sign in required', description: 'Log in again to continue.' };
   }
 
   if (error.status === 403) {

@@ -84,9 +84,18 @@ export type User = {
   client_id?: string | null;
 };
 
+export type AuthUser = User;
+
+export type LoginResponse = {
+  user: AuthUser;
+  token: string;
+  expires_at: string;
+};
+
 export type CreateUserPayload = {
   name: string;
   email: string;
+  password?: string;
   is_active?: boolean;
   roles?: string[];
 };

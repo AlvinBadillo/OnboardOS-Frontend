@@ -6,7 +6,6 @@ import DevUserHeader from '../admin/dev-user-header';
 import ProtectedGate from '../admin/protected-gate';
 import ManagerNav from './manager-nav';
 import ManagerContextNav from './manager-context-nav';
-import { DevUserProvider } from '../providers/dev-user-context';
 import { ToastProvider } from '../providers/toast-context';
 
 type ManagerShellProps = {
@@ -15,31 +14,32 @@ type ManagerShellProps = {
 
 export default function ManagerShell({ children }: ManagerShellProps) {
   return (
-    <DevUserProvider>
-      <ToastProvider>
-        <main className="admin-frame">
-          <ManagerNav />
-          <section className="admin-main">
-            <header className="topbar">
-              <div className="topbar-brand">
-                <p className="topbar-kicker">Medido Health</p>
-                <div className="topbar-title-row">
-                  <h1>Onboarding Manager</h1>
-                  <span className="topbar-caption">Client ownership workspace</span>
-                </div>
+    <ToastProvider>
+      <main className="admin-frame">
+        <ManagerNav />
+        <section className="admin-main">
+          <header className="topbar">
+            <div className="topbar-brand">
+              <p className="topbar-kicker">Medido Health</p>
+              <div className="topbar-title-row">
+                <h1>Onboarding Manager</h1>
+                <span className="topbar-caption">Client ownership workspace</span>
               </div>
-              <ManagerContextNav />
-              <DevUserHeader />
-            </header>
-            <section className="workspace-main">
-              <ProtectedGate>
-                {children}
-              </ProtectedGate>
-            </section>
+            </div>
+            <ManagerContextNav />
+            <DevUserHeader profileHref="/onboarding-manager/profile" />
+          </header>
+          <section className="workspace-main">
+            <ProtectedGate
+              allowedRoles={['admin', 'onboarding_manager']}
+              title="This workspace is reserved for onboarding managers."
+              description="Use the workspace assigned to your account to continue."
+            >
+              {children}
+            </ProtectedGate>
           </section>
-        </main>
-      </ToastProvider>
-    </DevUserProvider>
+        </section>
+      </main>
+    </ToastProvider>
   );
 }
-

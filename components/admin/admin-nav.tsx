@@ -2,21 +2,30 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '../providers/dev-user-context';
 import { useTheme } from '../providers/theme-provider';
 
-const links = [
-  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status' },
-  { href: '/admin/users', label: 'Users', description: 'Application users and roles' },
-  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding' },
-  { href: '/onboarding-manager', label: 'Onboarding Manager', description: 'Cross-client status and assignments' },
-  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library' },
-  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog' },
-  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog' },
+const links: Array<{
+  href: string;
+  label: string;
+  description: string;
+  roles?: string[];
+}> = [
+  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['admin', 'account_manager', 'onboarding_manager'] },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['admin', 'account_manager', 'onboarding_manager'] },
+  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['admin', 'account_manager', 'onboarding_manager'] },
+  { href: '/onboarding-manager', label: 'Onboarding Manager', description: 'Cross-client status and assignments', roles: ['admin', 'account_manager', 'onboarding_manager'] },
+  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['admin', 'onboarding_manager'] },
+  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['admin', 'onboarding_manager'] },
+  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['admin', 'onboarding_manager'] },
 ];
 
 export default function AdminNav() {
   const pathname = usePathname();
   const { theme, ready, toggleTheme } = useTheme();
+  const { user } = useAuth();
+  const roleSet = new Set(user?.roles || []);
+  const visibleLinks = links.filter((item) => !item.roles || item.roles.some((role) => roleSet.has(role)));
 
   function isActive(href: string) {
     if (href === '/admin') return pathname === href;
@@ -31,7 +40,7 @@ export default function AdminNav() {
       </div>
       <p className="sidebar-title">Navigation</p>
       <nav className="sidebar-nav">
-        {links.map((item, index) => (
+        {visibleLinks.map((item, index) => (
           <Link
             key={item.href}
             href={item.href}

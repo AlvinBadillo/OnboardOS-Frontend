@@ -3,11 +3,15 @@ node_modules/
 
 # Next.js build
 .next/
+.next-*/
 .next-local/
 .next-user/
 out/
 build/
 *.tsbuildinfo
+tmp/
+test-results/
+playwright-report/
 
 # env
 .env
