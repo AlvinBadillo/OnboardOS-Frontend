@@ -11,13 +11,14 @@ import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
-import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
+import { apiRequest, getTemplatePublishValidationIssues, normalizeErrorMessage } from '../../../../lib/api';
 import {
   CreateStepPayload,
   CreateTemplateTaskPayload,
   OnboardingTemplate,
   PhaseTemplate,
   TemplatePhase,
+  TemplatePublishValidationIssue,
   UpdateOnboardingTemplatePayload,
 } from '../../../../types';
 
@@ -91,6 +92,7 @@ export default function TemplateDetailPage() {
   const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
   const [savingTemplateMetadata, setSavingTemplateMetadata] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [publishValidationErrors, setPublishValidationErrors] = useState<TemplatePublishValidationIssue[]>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
 
   const [newPhaseName, setNewPhaseName] = useState('');
@@ -478,6 +480,7 @@ export default function TemplateDetailPage() {
     if (!template) return;
     const encodedTemplateID = encodeURIComponent(template.template_id);
     setPublishing(true);
+    setPublishValidationErrors([]);
     try {
       const updated = await apiRequest<OnboardingTemplate>({
         path: `/onboarding-templates/${encodedTemplateID}/publish`,
@@ -492,6 +495,10 @@ export default function TemplateDetailPage() {
       });
       await loadTemplate();
     } catch (error) {
+      const validationIssues = getTemplatePublishValidationIssues(error);
+      if (validationIssues.length > 0) {
+        setPublishValidationErrors(validationIssues);
+      }
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
     } finally {
@@ -563,6 +570,17 @@ export default function TemplateDetailPage() {
           </>
         )}
       />
+
+      {publishValidationErrors.length > 0 ? (
+        <article className="card blocked">
+          <h3>Publish blocked</h3>
+          <ul>
+            {publishValidationErrors.map((issue) => (
+              <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
+            ))}
+          </ul>
+        </article>
+      ) : null}
 
       <article className="card workspace-section">
         <div className="workspace-section-header">

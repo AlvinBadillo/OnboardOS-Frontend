@@ -237,7 +237,9 @@
   <main>
     <header>
       <h1><span class="status-dot"></span>Frontend Performance Report</h1>
-      <p class="subtitle">Playwright E2E benchmark report generated from the current 1-test frontend suite.</p>
+
+      <p class="subtitle">Playwright E2E benchmark report generated from the current 9-test frontend suite.</p>
+
     </header>
 
     <section class="summary-grid" aria-label="Run summary">
@@ -251,28 +253,28 @@
       
     <div class="summary-cell">
       <span>Tests</span>
-      <strong>1/1</strong>
+      <strong>9/9</strong>
       <small>passed / total</small>
     </div>
   
       
     <div class="summary-cell">
       <span>Median</span>
-      <strong>6.09 s</strong>
+      <strong>3.22 s</strong>
       <small>typical test</small>
     </div>
   
       
     <div class="summary-cell">
       <span>P95</span>
-      <strong>6.09 s</strong>
+      <strong>5.38 s</strong>
       <small>long-tail test</small>
     </div>
   
       
     <div class="summary-cell">
       <span>Endpoint p95</span>
-      <strong>88 ms</strong>
+      <strong>63 ms</strong>
       <small>API sample</small>
     </div>
   
@@ -300,21 +302,45 @@
         <line x1="96" y1="38" x2="96" y2="444" class="grid" />
         <text x="96" y="484" class="axis-label" text-anchor="middle">#1</text>
       
+        <line x1="226.75" y1="38" x2="226.75" y2="444" class="grid" />
+        <text x="226.75" y="484" class="axis-label" text-anchor="middle">#2</text>
+      
+        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">#3</text>
+      
+        <line x1="488.25" y1="38" x2="488.25" y2="444" class="grid" />
+        <text x="488.25" y="484" class="axis-label" text-anchor="middle">#4</text>
+      
+        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
+        <text x="619" y="484" class="axis-label" text-anchor="middle">#5</text>
+      
+        <line x1="749.75" y1="38" x2="749.75" y2="444" class="grid" />
+        <text x="749.75" y="484" class="axis-label" text-anchor="middle">#6</text>
+      
+        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">#7</text>
+      
+        <line x1="1011.25" y1="38" x2="1011.25" y2="444" class="grid" />
+        <text x="1011.25" y="484" class="axis-label" text-anchor="middle">#8</text>
+      
+        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">#9</text>
+      
         
         <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
         <text x="80" y="448" class="axis-label" text-anchor="end">0.0s</text>
       
         <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
-        <text x="80" y="346.5" class="axis-label" text-anchor="end">2.0s</text>
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">1.8s</text>
       
         <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
-        <text x="80" y="245" class="axis-label" text-anchor="end">4.0s</text>
+        <text x="80" y="245" class="axis-label" text-anchor="end">3.5s</text>
       
         <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
-        <text x="80" y="143.5" class="axis-label" text-anchor="end">6.0s</text>
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">5.3s</text>
       
         <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
-        <text x="80" y="42" class="axis-label" text-anchor="end">8.0s</text>
+        <text x="80" y="42" class="axis-label" text-anchor="end">7.0s</text>
       
         <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
         <line x1="96" y1="38" x2="96" y2="444" class="axis" />
@@ -322,9 +348,57 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">execution time</text>
         
         <g>
-          <title>#1 loads the onboarding manager workspace after login for an onboarding manager user: 6.09s</title>
-          <text x="96" y="112.62450000000001" class="point-label" text-anchor="middle">loads the onboard...</text>
-          <circle cx="96" cy="134.9325" r="14.308" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#1 loads the onboarding manager workspace after login for an onboarding manager user: 5.38s</title>
+          <text x="96" y="110.3264" class="point-label" text-anchor="middle">loads the onboard...</text>
+          <circle cx="96" cy="131.786" r="13.4596" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#2 loads the viewer workspace after login for a viewer user: 4.49s</title>
+          <text x="226.75" y="163.48799999999994" class="point-label" text-anchor="middle">loads the viewer ...</text>
+          <circle cx="226.75" cy="183.86999999999995" r="12.382000000000001" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#3 opens the viewer profile page from the workspace header: 4.21s</title>
+          <text x="357.5" y="179.64960000000005" class="point-label" text-anchor="middle">opens the viewer ...</text>
+          <circle cx="357.5" cy="199.70400000000004" r="12.0544" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#4 shows an access denied page for account managers on onboarding manager routes: 3.24s</title>
+          <text x="488.25" y="237.31040000000002" class="point-label" text-anchor="middle">shows an access d...</text>
+          <circle cx="488.25" cy="256.196" r="10.8856" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#5 loads the account manager workspace after login for an account manager user: 3.22s</title>
+          <text x="619" y="238.6128" class="point-label" text-anchor="middle">loads the account...</text>
+          <circle cx="619" cy="257.472" r="10.8592" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#6 loads the admin workspace after login for an admin user: 2.80s</title>
+          
+          <circle cx="749.75" cy="281.658" r="10.3588" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#7 redirects root to /login for anonymous users: 2.46s</title>
+          
+          <circle cx="880.5" cy="301.494" r="9.9484" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#8 shows an access denied page for viewer sessions on admin routes: 2.42s</title>
+          
+          <circle cx="1011.25" cy="303.872" r="9.8992" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+        </g>
+      
+        <g>
+          <title>#9 blocks protected routes when no session is restored: 1.73s</title>
+          
+          <circle cx="1142" cy="343.65999999999997" r="9.076" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
@@ -354,7 +428,7 @@
             </g>
           
       </svg>
-      <p class="description">This chart compares the execution time of all 1 Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.</p>
+      <p class="description">This chart compares the execution time of all 9 Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.</p>
       
     <div class="test-analysis">
       <h3>Graph 1 Detailed Interpretation</h3>
@@ -364,8 +438,56 @@
       <ol>
         <li>
           <strong>#1 - loads the onboarding manager workspace after login for an onboarding manager user</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:41 · 6.09 s</span>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:41 · 5.38 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#2 - loads the viewer workspace after login for a viewer user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:51 · 4.49 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#3 - opens the viewer profile page from the workspace header</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:61 · 4.21 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#4 - shows an access denied page for account managers on onboarding manager routes</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:73 · 3.24 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#5 - loads the account manager workspace after login for an account manager user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:31 · 3.22 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#6 - loads the admin workspace after login for an admin user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:18 · 2.80 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#7 - redirects root to /login for anonymous users</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:11 · 2.46 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#8 - shows an access denied page for viewer sessions on admin routes</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:83 · 2.42 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#9 - blocks protected routes when no session is restored</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:4 · 1.73 s</span>
+          <p>This smoke test verifies the local protected gate. Without a stored dev user header, the admin workspace is blocked before protected backend data loads, preventing unauthenticated protected-page usage.</p>
         </li>
       </ol>
     </div>
@@ -388,16 +510,16 @@
         <text x="96" y="484" class="axis-label" text-anchor="middle">0ms</text>
       
         <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">28ms</text>
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">20ms</text>
       
         <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">56ms</text>
+        <text x="619" y="484" class="axis-label" text-anchor="middle">40ms</text>
       
         <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">83ms</text>
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">59ms</text>
       
         <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">111ms</text>
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">79ms</text>
       
         
         <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
@@ -421,15 +543,15 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">response size</text>
         
         <g>
-          <title>Frontend health: 88 ms, 100 B</title>
-          <text x="927.8592237117048" y="71.66666666666663" class="point-label" text-anchor="middle">Frontend health</text>
-          <circle cx="927.8592237117048" cy="105.66666666666663" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>Frontend health: 63 ms, 100 B</title>
+          <text x="927.293048346533" y="71.66666666666663" class="point-label" text-anchor="middle">Frontend health</text>
+          <circle cx="927.293048346533" cy="105.66666666666663" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>Backend health: 7 ms, 15 B</title>
-          <text x="158.0747474954994" y="374.55" class="point-label" text-anchor="middle">Backend health</text>
-          <circle cx="158.0747474954994" cy="393.25" r="10.7" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>Backend health: 5 ms, 15 B</title>
+          <text x="163.53382474693316" y="374.55" class="point-label" text-anchor="middle">Backend health</text>
+          <circle cx="163.53382474693316" cy="393.25" r="10.7" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
@@ -454,16 +576,16 @@
         <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
       
         <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">2s</text>
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">9s</text>
       
         <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">4s</text>
+        <text x="619" y="484" class="axis-label" text-anchor="middle">18s</text>
       
         <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">6s</text>
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">27s</text>
       
         <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">8s</text>
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">36s</text>
       
         
         <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
@@ -487,9 +609,9 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">test count</text>
         
         <g>
-          <title>smoke: 6.09 s, 1 tests</title>
-          <text x="892.2674999999999" y="221.5" class="point-label" text-anchor="middle">smoke</text>
-          <circle cx="892.2674999999999" cy="241" r="11.5" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>smoke: 29.94 s, 9 tests</title>
+          <text x="965.8071111111111" y="130.9230769230769" class="point-label" text-anchor="middle">smoke</text>
+          <circle cx="965.8071111111111" cy="162.9230769230769" r="24" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
@@ -539,16 +661,16 @@
         <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
       
         <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">2s</text>
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">9s</text>
       
         <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">5s</text>
+        <text x="619" y="484" class="axis-label" text-anchor="middle">19s</text>
       
         <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">7s</text>
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">28s</text>
       
         <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">9s</text>
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">37s</text>
       
         
         <line x1="96" y1="376.33333333333337" x2="1142" y2="376.33333333333337" class="grid" />
@@ -572,33 +694,33 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">metric</text>
         
         <g>
-          <title>median: 6.09s</title>
-          <text x="803.7933333333333" y="85.66666666666663" class="point-label" text-anchor="middle">median</text>
-          <circle cx="803.7933333333333" cy="105.66666666666663" r="12" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>median: 3.22s</title>
+          <text x="186.9171891891892" y="85.66666666666663" class="point-label" text-anchor="middle">median</text>
+          <circle cx="186.9171891891892" cy="105.66666666666663" r="12" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>average: 6.09s</title>
-          <text x="803.7933333333333" y="153.33333333333337" class="point-label" text-anchor="middle">average</text>
-          <circle cx="803.7933333333333" cy="173.33333333333337" r="12" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>average: 3.33s</title>
+          <text x="190.0332012012012" y="153.33333333333337" class="point-label" text-anchor="middle">average</text>
+          <circle cx="190.0332012012012" cy="173.33333333333337" r="12" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>p95: 6.09s</title>
-          <text x="803.7933333333333" y="221" class="point-label" text-anchor="middle">p95</text>
-          <circle cx="803.7933333333333" cy="241" r="12" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>p95: 5.38s</title>
+          <text x="248.17886486486486" y="221" class="point-label" text-anchor="middle">p95</text>
+          <circle cx="248.17886486486486" cy="241" r="12" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>total: 6.09s</title>
-          <text x="803.7933333333333" y="284.6666666666667" class="point-label" text-anchor="middle">total</text>
-          <circle cx="803.7933333333333" cy="308.6666666666667" r="16" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>total: 29.94s</title>
+          <text x="942.2988108108109" y="284.6666666666667" class="point-label" text-anchor="middle">total</text>
+          <circle cx="942.2988108108109" cy="308.6666666666667" r="16" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>wall-clock: 7.40s</title>
-          <text x="955.7530884664444" y="352.33333333333337" class="point-label" text-anchor="middle">wall-clock</text>
-          <circle cx="955.7530884664444" cy="376.33333333333337" r="16" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>wall-clock: 31.80s</title>
+          <text x="994.9823361247186" y="352.33333333333337" class="point-label" text-anchor="middle">wall-clock</text>
+          <circle cx="994.9823361247186" cy="376.33333333333337" r="16" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
@@ -639,16 +761,16 @@
         <text x="80" y="448" class="axis-label" text-anchor="end">0</text>
       
         <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
-        <text x="80" y="346.5" class="axis-label" text-anchor="end">1</text>
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">2</text>
       
         <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
-        <text x="80" y="245" class="axis-label" text-anchor="end">1</text>
+        <text x="80" y="245" class="axis-label" text-anchor="end">5</text>
       
         <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
-        <text x="80" y="143.5" class="axis-label" text-anchor="end">2</text>
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">7</text>
       
         <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
-        <text x="80" y="42" class="axis-label" text-anchor="end">2</text>
+        <text x="80" y="42" class="axis-label" text-anchor="end">9</text>
       
         <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
         <line x1="96" y1="38" x2="96" y2="444" class="axis" />
@@ -656,21 +778,21 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">number of tests</text>
         
         <g>
-          <title>&lt;2s: 0 tests</title>
-          <text x="183.16666666666666" y="428" class="point-label" text-anchor="middle">&lt;2s</text>
-          <circle cx="183.16666666666666" cy="444" r="8" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>&lt;2s: 1 tests</title>
+          <text x="183.16666666666666" y="380.6888888888889" class="point-label" text-anchor="middle">&lt;2s</text>
+          <circle cx="183.16666666666666" cy="398.8888888888889" r="10.2" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>2-5s: 0 tests</title>
-          <text x="401.08333333333337" y="428" class="point-label" text-anchor="middle">2-5s</text>
-          <circle cx="401.08333333333337" cy="444" r="8" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>2-5s: 7 tests</title>
+          <text x="401.08333333333337" y="96.82222222222222" class="point-label" text-anchor="middle">2-5s</text>
+          <circle cx="401.08333333333337" cy="128.22222222222223" r="23.400000000000002" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
           <title>5-10s: 1 tests</title>
-          <text x="749.75" y="222.8" class="point-label" text-anchor="middle">5-10s</text>
-          <circle cx="749.75" cy="241" r="10.2" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <text x="749.75" y="380.6888888888889" class="point-label" text-anchor="middle">5-10s</text>
+          <circle cx="749.75" cy="398.8888888888889" r="10.2" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
