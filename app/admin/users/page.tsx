@@ -10,7 +10,16 @@ import Modal from '../../../components/ui/modal';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
-import { ApiError, CreateUserPayload, User } from '../../../types';
+import {
+  ApiError,
+  CreateUserPayload,
+  SetUserActivePayload,
+  TransferUserWorkPayload,
+  TransferUserWorkResult,
+  UpdateUserRolesPayload,
+  User,
+  UserActiveWorkSummary,
+} from '../../../types';
 
 const PAGE_SIZE = 10;
 const defaultRoles = 'viewer';
@@ -46,6 +55,14 @@ export default function UsersPage() {
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState(defaultForm);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editRolesInput, setEditRolesInput] = useState('');
+  const [transferUser, setTransferUser] = useState<User | null>(null);
+  const [transferCandidates, setTransferCandidates] = useState<User[]>([]);
+  const [transferToUserId, setTransferToUserId] = useState('');
+  const [transferReason, setTransferReason] = useState('');
+  const [blockedActiveWork, setBlockedActiveWork] = useState<UserActiveWorkSummary | null>(null);
+  const [savingUserAction, setSavingUserAction] = useState(false);
 
   const hasNextPage = rows.length === PAGE_SIZE;
   const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
@@ -113,6 +130,133 @@ export default function UsersPage() {
     }
   }
 
+  function openRoleEditor(item: User) {
+    setEditingUser(item);
+    setEditRolesInput((item.roles || []).join(', '));
+  }
+
+  async function updateRoles(event: FormEvent) {
+    event.preventDefault();
+    if (!editingUser) return;
+    const roles = parseRoles(editRolesInput);
+    if (roles.length === 0) {
+      notify({ kind: 'info', title: 'Missing roles', description: 'Add at least one role.' });
+      return;
+    }
+
+    setSavingUserAction(true);
+    try {
+      const payload: UpdateUserRolesPayload = { roles };
+      const updated = await apiRequest<User>({
+        path: `/users/${editingUser.user_id}/roles`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Roles updated', description: `${updated.name || updated.email}: ${updated.roles.join(', ')}` });
+      setEditingUser(null);
+      setEditRolesInput('');
+      await load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSavingUserAction(false);
+    }
+  }
+
+  async function setUserLifecycle(item: User, isActive: boolean) {
+    setSavingUserAction(true);
+    try {
+      const payload: SetUserActivePayload = { is_active: isActive };
+      const updated = await apiRequest<User>({
+        path: `/users/${item.user_id}/lifecycle`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      notify({
+        kind: 'success',
+        title: updated.is_active ? 'User reactivated' : 'User deactivated',
+        description: updated.email,
+      });
+      await load();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.payload?.active_work) {
+        let candidates = rows;
+        try {
+          candidates = await apiRequest<User[]>({
+            path: '/users',
+            userId,
+            query: { limit: 200, offset: 0 },
+          });
+        } catch {
+          candidates = rows;
+        }
+        const activeCandidates = candidates.filter((row) => row.is_active && row.user_id !== item.user_id);
+        setTransferUser(item);
+        setTransferCandidates(activeCandidates);
+        setBlockedActiveWork(error.payload.active_work);
+        const firstTarget = activeCandidates[0];
+        setTransferToUserId(firstTarget?.user_id || '');
+        setTransferReason('Transfer before deactivation');
+        notify({
+          kind: 'info',
+          title: 'Transfer required',
+          description: 'This user owns active work. Transfer it before deactivation.',
+        });
+        return;
+      }
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSavingUserAction(false);
+    }
+  }
+
+  async function transferWork(event: FormEvent) {
+    event.preventDefault();
+    if (!transferUser) return;
+    const toUserId = transferToUserId.trim();
+    if (!toUserId) {
+      notify({ kind: 'info', title: 'Missing target', description: 'Select an active user to receive the work.' });
+      return;
+    }
+
+    setSavingUserAction(true);
+    try {
+      const payload: TransferUserWorkPayload = {
+        to_user_id: toUserId,
+        reason: transferReason.trim() || undefined,
+      };
+      const transferred = await apiRequest<TransferUserWorkResult>({
+        path: `/users/${transferUser.user_id}/transfer-work`,
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({
+        kind: 'success',
+        title: 'Work transferred',
+        description: `${transferred.active_tasks_transferred} tasks and ${transferred.pending_approvals_transferred} approvals moved.`,
+      });
+
+      const userToDeactivate = transferUser;
+      setTransferUser(null);
+      setTransferCandidates([]);
+      setBlockedActiveWork(null);
+      setTransferToUserId('');
+      setTransferReason('');
+
+      await setUserLifecycle(userToDeactivate, false);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSavingUserAction(false);
+    }
+  }
+
   const subtitle = useMemo(() => {
     if (!search) return `Showing ${rows.length} users`;
     return `Showing ${rows.length} users for "${search}"`;
@@ -175,6 +319,17 @@ export default function UsersPage() {
               <p className="muted">{item.email} · roles: {(item.roles || []).join(', ') || '-'}</p>
             </div>
             <div className="inline-actions">
+              <button className="button button-secondary" type="button" onClick={() => openRoleEditor(item)}>
+                Edit Roles
+              </button>
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={savingUserAction}
+                onClick={() => setUserLifecycle(item, !item.is_active)}
+              >
+                {item.is_active ? 'Deactivate' : 'Reactivate'}
+              </button>
               <CopyIdButton value={item.user_id} />
             </div>
           </div>
@@ -231,6 +386,77 @@ export default function UsersPage() {
           </div>
           <div className="inline-actions modal-actions">
             <button className="button button-primary" type="submit">Create User</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingUser)}
+        title="Edit Roles"
+        description={editingUser ? `Update role assignments for ${editingUser.email}.` : ''}
+        onClose={() => {
+          setEditingUser(null);
+          setEditRolesInput('');
+        }}
+      >
+        <form className="stack" onSubmit={updateRoles}>
+          <label className="field">
+            <span>Roles (comma-separated)</span>
+            <input
+              required
+              value={editRolesInput}
+              onChange={(event) => setEditRolesInput(event.target.value)}
+              placeholder="viewer, onboarding_manager"
+            />
+          </label>
+          <div className="inline-actions modal-actions">
+            <button className="button button-primary" type="submit" disabled={savingUserAction}>Save Roles</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(transferUser)}
+        title="Transfer Active Work"
+        description={transferUser ? `${transferUser.email} owns active work that must move before deactivation.` : ''}
+        onClose={() => {
+          setTransferUser(null);
+          setTransferCandidates([]);
+          setBlockedActiveWork(null);
+          setTransferToUserId('');
+          setTransferReason('');
+        }}
+      >
+        <form className="stack" onSubmit={transferWork}>
+          {blockedActiveWork ? (
+            <div className="grid-2">
+              <div className="workspace-metric-chip">
+                <span>active tasks</span>
+                <strong>{blockedActiveWork.active_task_count}</strong>
+              </div>
+              <div className="workspace-metric-chip">
+                <span>pending approvals</span>
+                <strong>{blockedActiveWork.pending_approval_count}</strong>
+              </div>
+            </div>
+          ) : null}
+          <label className="field">
+            <span>Transfer to active user</span>
+            <select required value={transferToUserId} onChange={(event) => setTransferToUserId(event.target.value)}>
+              <option value="">Select target user</option>
+              {transferCandidates.map((row) => (
+                <option key={row.user_id} value={row.user_id}>
+                  {row.name} · {row.email}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Reason</span>
+            <input value={transferReason} onChange={(event) => setTransferReason(event.target.value)} />
+          </label>
+          <div className="inline-actions modal-actions">
+            <button className="button button-primary" type="submit" disabled={savingUserAction}>Transfer and Deactivate</button>
           </div>
         </form>
       </Modal>

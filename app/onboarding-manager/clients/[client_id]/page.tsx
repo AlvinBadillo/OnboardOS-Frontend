@@ -15,15 +15,26 @@ import {
   ApiError,
   AssignStepOwnerPayload,
   Client,
+  CloseStepBlockerPayload,
+  CompletePhaseResponse,
   CreateOnboardingInstancePayload,
+  CreateStepBlockerPayload,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
   OnboardingTemplate,
+  PhaseInstance,
+  StepBlocker,
   StepInstance,
+  UpdateStepBlockerStatusPayload,
+  UpdateStepStatusResponse,
   User,
 } from '../../../../types';
 
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
+type StatusInputState = Record<string, string>;
+type BlockerFormState = Record<string, { title: string; description: string }>;
+type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
+type BlockerViewFilter = 'active' | 'resolved' | 'all';
 
 function encodeLookup(value: string): string {
   return encodeURIComponent(value.trim());
@@ -31,6 +42,11 @@ function encodeLookup(value: string): string {
 
 function normalizeStatus(value?: string | null) {
   return (value || 'unknown').toLowerCase();
+}
+
+function isActiveWorkStatus(value?: string | null) {
+  const status = normalizeStatus(value);
+  return status === 'active' || status === 'in_progress';
 }
 
 function optionalString(value?: string): string | undefined {
@@ -74,6 +90,11 @@ export default function OnboardingManagerClientDetailPage() {
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
   const [instanceDetail, setInstanceDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
+  const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [blockerForms, setBlockerForms] = useState<BlockerFormState>({});
+  const [blockerActionForms, setBlockerActionForms] = useState<BlockerActionFormState>({});
+  const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
+  const [blockerViewFilter, setBlockerViewFilter] = useState<BlockerViewFilter>('active');
 
   const usersByID = useMemo(() => {
     const map = new Map<string, User>();
@@ -87,9 +108,7 @@ export default function OnboardingManagerClientDetailPage() {
   );
   const activeInstancesCount = useMemo(
     () =>
-      orderedInstances.filter((instance) =>
-        ['not_started', 'in_progress', 'blocked'].includes(normalizeStatus(instance.status)),
-      ).length,
+      orderedInstances.filter((instance) => isActiveWorkStatus(instance.status)).length,
     [orderedInstances],
   );
 
@@ -112,10 +131,50 @@ export default function OnboardingManagerClientDetailPage() {
         phase.steps
           .slice()
           .sort((a, b) => a.step_order - b.step_order)
-          .map((step) => ({ phaseName: phase.name, phaseStatus: phase.status, step })),
+          .map((step) => ({
+            phaseId: phase.phase_instance_id,
+            phaseName: phase.name,
+            phaseStatus: phase.status,
+            step,
+          })),
       ),
     [orderedPhases],
   );
+
+  const selectedStepForBlockers = useMemo(
+    () => flattenedSteps.find(({ step }) => step.step_instance_id === selectedStepForBlockersId)?.step || null,
+    [flattenedSteps, selectedStepForBlockersId],
+  );
+
+  const selectedStepBlockers = useMemo(
+    () =>
+      (selectedStepForBlockers?.blockers || [])
+        .slice()
+        .sort((left, right) => {
+          const leftStamp = left.created_at ? Date.parse(left.created_at) : 0;
+          const rightStamp = right.created_at ? Date.parse(right.created_at) : 0;
+          return rightStamp - leftStamp;
+        }),
+    [selectedStepForBlockers],
+  );
+
+  const selectedStepBlockerCounts = useMemo(() => {
+    const counts = { all: selectedStepBlockers.length, active: 0, resolved: 0 };
+    for (const blocker of selectedStepBlockers) {
+      const normalized = (blocker.status || '').toLowerCase();
+      if (['resolved', 'closed'].includes(normalized)) counts.resolved += 1;
+      else counts.active += 1;
+    }
+    return counts;
+  }, [selectedStepBlockers]);
+
+  const filteredStepBlockers = useMemo(() => {
+    if (blockerViewFilter === 'all') return selectedStepBlockers;
+    if (blockerViewFilter === 'resolved') {
+      return selectedStepBlockers.filter((blocker) => ['resolved', 'closed'].includes((blocker.status || '').toLowerCase()));
+    }
+    return selectedStepBlockers.filter((blocker) => !['resolved', 'closed'].includes((blocker.status || '').toLowerCase()));
+  }, [selectedStepBlockers, blockerViewFilter]);
 
   async function loadPipeline(instanceLookup: string, options?: { silent?: boolean }) {
     const lookup = instanceLookup.trim();
@@ -232,6 +291,42 @@ export default function OnboardingManagerClientDetailPage() {
     };
   }
 
+  function getBlockerForm(stepInstanceID: string) {
+    return blockerForms[stepInstanceID] || {
+      title: '',
+      description: '',
+    };
+  }
+
+  function getBlockerActionForm(blocker: StepBlocker) {
+    return blockerActionForms[blocker.blocker_id] || {
+      status: (blocker.status || 'open').toLowerCase(),
+      resolution_notes: blocker.resolution_notes || '',
+      reason: '',
+    };
+  }
+
+  function formatBlockerAge(ageSeconds?: number) {
+    if (typeof ageSeconds !== 'number' || Number.isNaN(ageSeconds) || ageSeconds < 0) return '-';
+    if (ageSeconds < 60) return `${ageSeconds}s`;
+    if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m`;
+    if (ageSeconds < 86400) return `${Math.floor(ageSeconds / 3600)}h`;
+    return `${Math.floor(ageSeconds / 86400)}d`;
+  }
+
+  function notifyApiError(error: unknown, fallbackTitle: string) {
+    if (error instanceof ApiError && error.status === 403) {
+      notify({
+        kind: 'error',
+        title: 'Insufficient permissions',
+        description: `${fallbackTitle} is not allowed for your current role or scope.`,
+      });
+      return;
+    }
+    const msg = normalizeErrorMessage(error);
+    notify({ kind: 'error', title: msg.title, description: msg.description });
+  }
+
   async function assignStepOwner(step: StepInstance) {
     const input = getOwnerInput(step);
     const ownerUserID = input.owner_user_id.trim();
@@ -264,8 +359,200 @@ export default function OnboardingManagerClientDetailPage() {
       }));
       if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
     } catch (error) {
-      const msg = normalizeErrorMessage(error);
-      notify({ kind: 'error', title: msg.title, description: msg.description });
+      notifyApiError(error, 'Owner assignment');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepStatus(step: StepInstance) {
+    const newStatus = statusInputs[step.step_instance_id];
+    if (!newStatus || newStatus === step.status) {
+      notify({ kind: 'info', title: 'No change', description: 'Select a different status first.' });
+      return;
+    }
+    if (step.status === 'blocked' && newStatus === 'completed') {
+      notify({ kind: 'info', title: 'Not allowed', description: 'Blocked tasks cannot be completed directly.' });
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<UpdateStepStatusResponse>({
+        path: `/step-instances/${step.step_instance_id}/status`,
+        method: 'PATCH',
+        userId,
+        body: { status: newStatus, completion_method: 'manual' },
+      });
+
+      const parts: string[] = [];
+      if (result.phase_auto_completed) parts.push('phase auto-completed');
+      if (result.phase_reopened) parts.push('phase reopened');
+      if (result.next_phase_activated) parts.push('next phase activated');
+      notify({ kind: 'success', title: 'Task status updated', description: parts.join(', ') || undefined });
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Status update');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function completePhase(phase: PhaseInstance, override: boolean) {
+    if (phase.status === 'completed') {
+      notify({ kind: 'info', title: 'Already completed', description: 'This phase is already completed.' });
+      return;
+    }
+
+    let reason: string | undefined;
+    if (override) {
+      const incomplete = phase.steps.filter((s) => s.status !== 'completed' && s.status !== 'skipped');
+      const taskList = incomplete.map((s) => `• ${s.name} (${s.status})`).join('\n');
+      const prompt = taskList
+        ? `Override complete with ${incomplete.length} incomplete task(s):\n${taskList}\n\nEnter a reason (required):`
+        : 'Enter a reason for override completion (required):';
+      const input = window.prompt(prompt);
+      if (input === null) return;
+      reason = input.trim();
+      if (!reason) {
+        notify({ kind: 'info', title: 'Reason required', description: 'A reason is required for override completion.' });
+        return;
+      }
+    } else if (!window.confirm(`Complete phase "${phase.name}"?`)) {
+      return;
+    }
+
+    setPipelineLoading(true);
+    try {
+      const result = await apiRequest<CompletePhaseResponse>({
+        path: `/phase-instances/${phase.phase_instance_id}/complete`,
+        method: 'PATCH',
+        userId,
+        body: { reason, override },
+      });
+      const parts: string[] = ['Phase completed'];
+      if (result.next_phase_activated) parts.push('next phase activated');
+      if (result.onboarding_completed) parts.push('onboarding completed');
+      if (result.incomplete_tasks.length > 0) parts.push(`${result.incomplete_tasks.length} task(s) were incomplete`);
+      notify({ kind: 'success', title: parts[0], description: parts.slice(1).join(', ') || undefined });
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Phase completion');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function createStepBlocker(step: StepInstance) {
+    const form = getBlockerForm(step.step_instance_id);
+    const title = form.title.trim();
+    if (!title) {
+      notify({ kind: 'info', title: 'Blocker title required', description: 'Enter a blocker title before saving.' });
+      return;
+    }
+    const payload: CreateStepBlockerPayload = {
+      title,
+      description: optionalString(form.description),
+    };
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest({
+        path: `/step-instances/${step.step_instance_id}/blockers`,
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Blocker added' });
+      setBlockerForms((prev) => ({
+        ...prev,
+        [step.step_instance_id]: { title: '', description: '' },
+      }));
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Blocker creation');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepBlockerStatus(blocker: StepBlocker) {
+    const form = getBlockerActionForm(blocker);
+    const status = form.status.trim().toLowerCase();
+    const allowedStatuses = ['open', 'in_progress', 'resolved'];
+    if (!allowedStatuses.includes(status)) {
+      notify({ kind: 'info', title: 'Invalid blocker status', description: 'Use open, in_progress, or resolved.' });
+      return;
+    }
+    if (status === 'resolved' && !form.resolution_notes.trim()) {
+      notify({ kind: 'info', title: 'Resolution notes required', description: 'resolution_notes is required when resolving a blocker.' });
+      return;
+    }
+
+    const payload: UpdateStepBlockerStatusPayload = {
+      status,
+      resolution_notes: optionalString(form.resolution_notes),
+      reason: optionalString(form.reason),
+    };
+
+    setPipelineLoading(true);
+    try {
+      const updated = await apiRequest<StepBlocker>({
+        path: `/step-blockers/${blocker.blocker_id}/status`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Blocker status updated' });
+      setBlockerActionForms((prev) => ({
+        ...prev,
+        [blocker.blocker_id]: {
+          status: (updated.status || status).toLowerCase(),
+          resolution_notes: updated.resolution_notes || '',
+          reason: '',
+        },
+      }));
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Blocker status update');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function closeStepBlocker(blocker: StepBlocker) {
+    const form = getBlockerActionForm(blocker);
+    const resolutionNotes = form.resolution_notes.trim();
+    if (!resolutionNotes) {
+      notify({ kind: 'info', title: 'Resolution notes required', description: 'Add resolution notes before closing a blocker.' });
+      return;
+    }
+
+    const payload: CloseStepBlockerPayload = {
+      resolution_notes: resolutionNotes,
+      reason: optionalString(form.reason),
+    };
+
+    setPipelineLoading(true);
+    try {
+      const updated = await apiRequest<StepBlocker>({
+        path: `/step-blockers/${blocker.blocker_id}/close`,
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Blocker closed' });
+      setBlockerActionForms((prev) => ({
+        ...prev,
+        [blocker.blocker_id]: {
+          status: (updated.status || 'resolved').toLowerCase(),
+          resolution_notes: updated.resolution_notes || resolutionNotes,
+          reason: '',
+        },
+      }));
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Blocker closure');
     } finally {
       setPipelineLoading(false);
     }
@@ -353,7 +640,7 @@ export default function OnboardingManagerClientDetailPage() {
             <div className="workspace-metric-chip">
               <span>onboarding instances</span>
               <strong>{orderedInstances.length}</strong>
-              <span>{activeInstancesCount} currently active</span>
+              <span>{activeInstancesCount} currently active/in progress</span>
             </div>
             <div className="workspace-metric-chip">
               <span>assignable users</span>
@@ -482,9 +769,18 @@ export default function OnboardingManagerClientDetailPage() {
 
             {flattenedSteps.length === 0 ? <EmptyState label="No tasks found in this onboarding instance." /> : null}
 
-            {flattenedSteps.map(({ phaseName, phaseStatus, step }) => {
+            {flattenedSteps.map(({ phaseId, phaseName, phaseStatus, step }) => {
               const ownerInput = getOwnerInput(step);
               const currentOwner = step.owner_user_id ? usersByID.get(step.owner_user_id) : null;
+              const phase = orderedPhases.find((item) => item.phase_instance_id === phaseId) || null;
+              const stepBlockers = (step.blockers || [])
+                .filter((blocker) => blocker && blocker.blocker_id)
+                .sort((left, right) => {
+                  const leftStamp = left.created_at ? Date.parse(left.created_at) : 0;
+                  const rightStamp = right.created_at ? Date.parse(right.created_at) : 0;
+                  return rightStamp - leftStamp;
+                });
+              const openBlockerCount = stepBlockers.filter((blocker) => !['resolved', 'closed'].includes((blocker.status || '').toLowerCase())).length;
 
               return (
                 <div key={step.step_instance_id} className="list-row">
@@ -499,6 +795,30 @@ export default function OnboardingManagerClientDetailPage() {
                   </div>
                   <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                     <CopyIdButton value={step.step_instance_id} />
+                    <select
+                      value={statusInputs[step.step_instance_id] ?? step.status}
+                      onChange={(event) =>
+                        setStatusInputs((prev) => ({
+                          ...prev,
+                          [step.step_instance_id]: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="not_started">not_started</option>
+                      <option value="in_progress">in_progress</option>
+                      {step.requires_approval ? <option value="submitted">submitted</option> : null}
+                      <option value="completed" disabled={step.status === 'blocked'}>completed</option>
+                      <option value="skipped">skipped</option>
+                      <option value="blocked">blocked</option>
+                    </select>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => updateStepStatus(step)}
+                      disabled={!statusInputs[step.step_instance_id] || statusInputs[step.step_instance_id] === step.status}
+                    >
+                      Update Status
+                    </button>
                     <select
                       value={ownerInput.owner_user_id}
                       onChange={(event) => {
@@ -556,6 +876,24 @@ export default function OnboardingManagerClientDetailPage() {
                     <button className="button button-secondary" type="button" onClick={() => assignStepOwner(step)}>
                       Assign Owner
                     </button>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => setSelectedStepForBlockersId(step.step_instance_id)}
+                    >
+                      View Blockers ({stepBlockers.length})
+                    </button>
+                    {phase ? (
+                      <>
+                        <button className="button button-secondary" type="button" onClick={() => completePhase(phase, false)}>
+                          Complete Phase
+                        </button>
+                        <button className="button button-ghost" type="button" onClick={() => completePhase(phase, true)}>
+                          Override Complete
+                        </button>
+                      </>
+                    ) : null}
+                    {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
                   </div>
                 </div>
               );
@@ -563,6 +901,168 @@ export default function OnboardingManagerClientDetailPage() {
           </div>
         ) : null}
       </article>
+
+      {selectedStepForBlockers ? (
+        <article className="card workspace-section blocked">
+          <div className="inline-actions spread">
+            <div>
+              <h3>Blockers · {selectedStepForBlockers.step_order}. {selectedStepForBlockers.name}</h3>
+              <p className="workspace-section-copy">Create, update, and close blockers for the selected step.</p>
+            </div>
+            <button className="button button-ghost" type="button" onClick={() => setSelectedStepForBlockersId(null)}>
+              Close Blocker Panel
+            </button>
+          </div>
+
+          <div className="inline-actions" style={{ flexWrap: 'wrap' }}>
+            <input
+              className="search-input"
+              style={{ minWidth: 220 }}
+              placeholder="blocker title"
+              value={getBlockerForm(selectedStepForBlockers.step_instance_id).title}
+              onChange={(event) =>
+                setBlockerForms((prev) => ({
+                  ...prev,
+                  [selectedStepForBlockers.step_instance_id]: {
+                    ...getBlockerForm(selectedStepForBlockers.step_instance_id),
+                    title: event.target.value,
+                  },
+                }))
+              }
+            />
+            <input
+              className="search-input"
+              style={{ minWidth: 260 }}
+              placeholder="description (optional)"
+              value={getBlockerForm(selectedStepForBlockers.step_instance_id).description}
+              onChange={(event) =>
+                setBlockerForms((prev) => ({
+                  ...prev,
+                  [selectedStepForBlockers.step_instance_id]: {
+                    ...getBlockerForm(selectedStepForBlockers.step_instance_id),
+                    description: event.target.value,
+                  },
+                }))
+              }
+            />
+            <button className="button button-primary" type="button" onClick={() => createStepBlocker(selectedStepForBlockers)}>
+              Create Blocker
+            </button>
+          </div>
+
+          <div className="inline-actions spread">
+            <div className="inline-actions">
+              <button
+                className={blockerViewFilter === 'active' ? 'button button-primary' : 'button button-secondary'}
+                type="button"
+                onClick={() => setBlockerViewFilter('active')}
+              >
+                Active ({selectedStepBlockerCounts.active})
+              </button>
+              <button
+                className={blockerViewFilter === 'resolved' ? 'button button-primary' : 'button button-secondary'}
+                type="button"
+                onClick={() => setBlockerViewFilter('resolved')}
+              >
+                Closed ({selectedStepBlockerCounts.resolved})
+              </button>
+              <button
+                className={blockerViewFilter === 'all' ? 'button button-primary' : 'button button-secondary'}
+                type="button"
+                onClick={() => setBlockerViewFilter('all')}
+              >
+                All ({selectedStepBlockerCounts.all})
+              </button>
+            </div>
+            <p className="muted">showing {blockerViewFilter} blockers</p>
+          </div>
+
+          {filteredStepBlockers.length === 0 ? (
+            <EmptyState label="No blockers in this view." />
+          ) : (
+            filteredStepBlockers.map((blocker) => {
+              const blockerForm = getBlockerActionForm(blocker);
+              const normalizedStatus = (blocker.status || '').toLowerCase();
+
+              return (
+                <div key={blocker.blocker_id} className="list-row">
+                  <div>
+                    <div className="inline-actions">
+                      <p className="row-title">{blocker.title}</p>
+                      <AdminStatusPill value={blocker.status} />
+                    </div>
+                    {blocker.description ? <p className="muted">{blocker.description}</p> : null}
+                    <p className="muted">
+                      status: {blocker.status} · age: {formatBlockerAge(blocker.age_seconds)} · created: {blocker.created_at ? formatDate(blocker.created_at) : '-'}
+                      {blocker.resolved_at ? ' · resolved: ' + formatDate(blocker.resolved_at) : ''}
+                    </p>
+                  </div>
+                  <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <select
+                      value={blockerForm.status}
+                      onChange={(event) =>
+                        setBlockerActionForms((prev) => ({
+                          ...prev,
+                          [blocker.blocker_id]: {
+                            ...blockerForm,
+                            status: event.target.value,
+                          },
+                        }))
+                      }
+                    >
+                      <option value="open">open</option>
+                      <option value="in_progress">in_progress</option>
+                      <option value="resolved">resolved</option>
+                    </select>
+                    <input
+                      className="search-input"
+                      style={{ minWidth: 220 }}
+                      placeholder="resolution notes"
+                      value={blockerForm.resolution_notes}
+                      onChange={(event) =>
+                        setBlockerActionForms((prev) => ({
+                          ...prev,
+                          [blocker.blocker_id]: {
+                            ...blockerForm,
+                            resolution_notes: event.target.value,
+                          },
+                        }))
+                      }
+                    />
+                    <input
+                      className="search-input"
+                      style={{ minWidth: 190 }}
+                      placeholder="reason (optional)"
+                      value={blockerForm.reason}
+                      onChange={(event) =>
+                        setBlockerActionForms((prev) => ({
+                          ...prev,
+                          [blocker.blocker_id]: {
+                            ...blockerForm,
+                            reason: event.target.value,
+                          },
+                        }))
+                      }
+                    />
+                    <button className="button button-secondary" type="button" onClick={() => updateStepBlockerStatus(blocker)}>
+                      Update Blocker
+                    </button>
+                    <button
+                      className="button button-primary"
+                      type="button"
+                      disabled={normalizedStatus === 'resolved'}
+                      onClick={() => closeStepBlocker(blocker)}
+                    >
+                      {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
+                    </button>
+                    <CopyIdButton value={blocker.blocker_id} />
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </article>
+      ) : null}
     </section>
   );
 }
