@@ -1075,6 +1075,11 @@ export default function ClientDetailPage() {
     event.target.value = '';
     if (!file) return;
 
+    if (!step.requires_attachment) {
+      notify({ kind: 'info', title: 'Attachment not required', description: 'Uploads are only available for steps that require an attachment.' });
+      return;
+    }
+
     const form = new FormData();
     form.append('file', file);
     setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: true }));
@@ -2075,16 +2080,18 @@ export default function ClientDetailPage() {
                                 <p className="row-title">Attachments ({stepAttachments.length})</p>
                                 <p className="muted">PDF, PNG, JPEG, text, CSV, JSON, or ZIP up to 10 MB.</p>
                               </div>
-                              <label className="button button-secondary">
-                                {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
-                                <input
-                                  type="file"
-                                  accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
-                                  style={{ display: 'none' }}
-                                  disabled={isAttachmentBusy}
-                                  onChange={(event) => uploadStepAttachment(step, event)}
-                                />
-                              </label>
+                              {step.requires_attachment ? (
+                                <label className="button button-secondary">
+                                  {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
+                                    style={{ display: 'none' }}
+                                    disabled={isAttachmentBusy}
+                                    onChange={(event) => uploadStepAttachment(step, event)}
+                                  />
+                                </label>
+                              ) : null}
                             </div>
                             {stepAttachments.length === 0 ? (
                               <p className="muted">{step.requires_attachment ? 'No attachments uploaded yet.' : 'No attachments for this step.'}</p>

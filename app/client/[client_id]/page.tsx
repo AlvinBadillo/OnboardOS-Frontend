@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
@@ -10,21 +10,27 @@ import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
 import Modal from '../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
-import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
+import { apiBlobRequest, apiFormRequest, apiRequest, normalizeErrorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import {
+  AssignStepOwnerPayload,
   Client,
   CreateStepBlockerPayload,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
   PhaseInstance,
+  StepAttachment,
   StepBlocker,
   StepInstance,
   UpdateStepStatusResponse,
+  User,
 } from '../../../types';
 
 type StatusInputState = Record<string, string>;
+type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
 type BlockerFormState = Record<string, { title: string; description: string }>;
+type AttachmentState = Record<string, StepAttachment[]>;
+type AttachmentLoadingState = Record<string, boolean>;
 type BlockerViewFilter = 'active' | 'resolved' | 'all';
 
 type PipelineLoadOptions = {
@@ -74,18 +80,40 @@ function isActionableStepStatus(value: string) {
   return ['not_started', 'in_progress', 'completed'].includes(value);
 }
 
-export function ClientDashboard({ clientId }: { clientId: string }) {
+function optionalString(value?: string): string | undefined {
+  const trimmed = (value || '').trim();
+  return trimmed || undefined;
+}
+
+function formatFileSize(bytes?: number) {
+  if (!bytes || bytes < 0) return '-';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 102.4) / 10} KB`;
+  return `${Math.round(bytes / (1024 * 102.4)) / 10} MB`;
+}
+
+export function ClientDashboard({
+  clientId,
+  canAssignClientMembers = false,
+}: {
+  clientId: string;
+  canAssignClientMembers?: boolean;
+}) {
   const { userId } = useDevUser();
   const { notify } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<Client | null>(null);
   const [clientInstances, setClientInstances] = useState<OnboardingInstance[]>([]);
+  const [clientUsers, setClientUsers] = useState<User[]>([]);
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [blockerForms, setBlockerForms] = useState<BlockerFormState>({});
+  const [attachmentsByStep, setAttachmentsByStep] = useState<AttachmentState>({});
+  const [attachmentLoading, setAttachmentLoading] = useState<AttachmentLoadingState>({});
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
   const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
   const [blockerViewFilter, setBlockerViewFilter] = useState<BlockerViewFilter>('active');
@@ -103,6 +131,23 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
       orderedPipelinePhases.filter((phase) => phase.status === 'in_progress' || phase.status === 'blocked').length,
     [orderedPipelinePhases],
   );
+
+  const assignableClientMembers = useMemo(
+    () =>
+      clientUsers.filter(
+        (item) =>
+          item.is_active &&
+          (item.roles || []).includes('client_member') &&
+          (item.client_id || '').trim() === clientId,
+      ),
+    [clientId, clientUsers],
+  );
+
+  const clientUsersById = useMemo(() => {
+    const next = new Map<string, User>();
+    for (const item of clientUsers) next.set(item.user_id, item);
+    return next;
+  }, [clientUsers]);
 
   const selectedPreviewPhase = useMemo(
     () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
@@ -170,6 +215,59 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
     };
   }
 
+  function getOwnerInput(step: StepInstance) {
+    const currentOwnerID = step.owner_user_id || '';
+    const currentOwnerIsClientMember = Boolean(
+      currentOwnerID && assignableClientMembers.some((item) => item.user_id === currentOwnerID),
+    );
+
+    return ownerInputs[step.step_instance_id] || {
+      owner_user_id: currentOwnerIsClientMember ? currentOwnerID : '',
+      reason: '',
+    };
+  }
+
+  async function loadAttachmentsForStep(stepInstanceID: string, options?: { silent?: boolean }) {
+    setAttachmentLoading((prev) => ({ ...prev, [stepInstanceID]: true }));
+    try {
+      const items = await apiRequest<StepAttachment[]>({
+        path: `/step-instances/${stepInstanceID}/attachments`,
+        userId,
+      });
+      setAttachmentsByStep((prev) => ({ ...prev, [stepInstanceID]: items }));
+      return items;
+    } catch (error) {
+      if (!options?.silent) {
+        const msg = normalizeErrorMessage(error);
+        notify({ kind: 'error', title: msg.title, description: msg.description });
+      }
+      setAttachmentsByStep((prev) => ({ ...prev, [stepInstanceID]: [] }));
+      return [];
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [stepInstanceID]: false }));
+    }
+  }
+
+  async function loadAttachmentsForPipeline(detail: OnboardingInstanceDetailResponse) {
+    const steps = detail.onboarding_instance.phases
+      .flatMap((phase) => phase.steps)
+      .filter((step) => Boolean(step.requires_attachment));
+
+    if (steps.length === 0) {
+      setAttachmentsByStep({});
+      return;
+    }
+
+    const entries = await Promise.all(
+      steps.map(async (step) => {
+        const items = await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+        return [step.step_instance_id, items] as const;
+      }),
+    );
+
+    setAttachmentsByStep(Object.fromEntries(entries));
+  }
+
   async function loadPipeline(instanceIdOrName: string, options?: PipelineLoadOptions) {
     const lookup = instanceIdOrName.trim();
     if (!lookup) {
@@ -186,6 +284,7 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
         userId,
       });
       setOnboardingDetail(detail);
+      await loadAttachmentsForPipeline(detail);
       setSelectedInstanceId(detail.onboarding_instance.instance_id);
       setSelectedPhaseInstanceId((current) => {
         if (!current) return null;
@@ -204,6 +303,7 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
         notify({ kind: 'error', title: msg.title, description: msg.description });
       }
       setOnboardingDetail(null);
+      setAttachmentsByStep({});
       setSelectedPhaseInstanceId(null);
     } finally {
       setPipelineLoading(false);
@@ -232,6 +332,20 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
           instances = [];
         }
 
+        let assignedClientUsers: User[] = [];
+        if (canAssignClientMembers) {
+          try {
+            assignedClientUsers = await apiRequest<User[]>({
+              path: '/users',
+              userId,
+              query: { client_id: clientId, limit: 200, offset: 0 },
+            });
+          } catch (error) {
+            const msg = normalizeErrorMessage(error);
+            notify({ kind: 'error', title: msg.title, description: msg.description });
+          }
+        }
+
         const fallbackClientFromInstance = instances.find((item) => item.client_id === clientId);
         const resolvedClient: Client | null = row || (fallbackClientFromInstance ? {
           client_id: clientId,
@@ -240,6 +354,7 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
         } : null);
 
         setClient(resolvedClient);
+        setClientUsers(assignedClientUsers);
         setSelectedPhaseInstanceId(null);
 
         const assignedInstances = instances.filter(
@@ -256,6 +371,7 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
         } else {
           setSelectedInstanceId('');
           setOnboardingDetail(null);
+          setAttachmentsByStep({});
         }
 
         if (!resolvedClient && assignedInstances.length === 0) {
@@ -268,14 +384,111 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
         setClientInstances([]);
         setSelectedInstanceId('');
         setOnboardingDetail(null);
+        setAttachmentsByStep({});
         setSelectedPhaseInstanceId(null);
+        setClientUsers([]);
       } finally {
         setLoading(false);
       }
     }
 
     load();
-  }, [clientId, userId, notify]);
+  }, [canAssignClientMembers, clientId, userId, notify]);
+
+  async function assignStepOwner(step: StepInstance) {
+    const form = getOwnerInput(step);
+    const ownerUserID = form.owner_user_id.trim();
+
+    if (!ownerUserID) {
+      notify({ kind: 'info', title: 'Owner required', description: 'Select a Client Member before assigning.' });
+      return;
+    }
+
+    if (!assignableClientMembers.some((item) => item.user_id === ownerUserID)) {
+      notify({ kind: 'info', title: 'Client Member required', description: 'Choose an active Client Member from this client before assigning.' });
+      return;
+    }
+
+    const payload: AssignStepOwnerPayload = {
+      owner_user_id: ownerUserID,
+      reason: optionalString(form.reason),
+    };
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest<StepInstance>({
+        path: `/step-instances/${step.step_instance_id}/owner`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Task owner assigned' });
+      setOwnerInputs((prev) => ({
+        ...prev,
+        [step.step_instance_id]: { owner_user_id: ownerUserID, reason: '' },
+      }));
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function uploadStepAttachment(step: StepInstance, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!step.requires_attachment) {
+      notify({ kind: 'info', title: 'Attachment not required', description: 'Uploads are only available for steps that require an attachment.' });
+      return;
+    }
+
+    const form = new FormData();
+    form.append('file', file);
+
+    setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: true }));
+    try {
+      await apiFormRequest<StepAttachment>({
+        path: `/step-instances/${step.step_instance_id}/attachments`,
+        method: 'POST',
+        userId,
+        body: form,
+      });
+      notify({ kind: 'success', title: 'Attachment uploaded', description: file.name });
+      await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: false }));
+    }
+  }
+
+  async function downloadStepAttachment(attachment: StepAttachment) {
+    try {
+      const blob = await apiBlobRequest({
+        path: `/step-attachments/${attachment.attachment_id}`,
+        userId,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.file_name || 'attachment';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
 
   async function updateStepStatus(step: StepInstance) {
     const newStatus = statusInputs[step.step_instance_id];
@@ -291,6 +504,16 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
 
     if (step.status === 'blocked' && newStatus === 'completed') {
       notify({ kind: 'info', title: 'Blocked step', description: 'Resolve blockers before marking this step completed.' });
+      return;
+    }
+
+    const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
+    if (step.requires_attachment && ['completed', 'submitted'].includes(newStatus) && stepAttachments.length === 0) {
+      notify({
+        kind: 'info',
+        title: 'Attachment required',
+        description: 'Upload at least one valid attachment before completing or submitting this step.',
+      });
       return;
     }
 
@@ -418,7 +641,9 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
             <div className="workspace-section-heading">
               <h3>Onboarding Instance</h3>
               <p className="workspace-section-copy">
-                Switch between your existing onboarding instances and inspect live progress without admin-only controls.
+                {canAssignClientMembers
+                  ? 'Switch between existing onboarding instances, then assign Client Members from the task workspace.'
+                  : 'Switch between your existing onboarding instances and inspect live progress without admin-only controls.'}
               </p>
             </div>
           </div>
@@ -615,7 +840,9 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
                 <div className="workspace-section-heading">
                   <h3>Your Step Workspace</h3>
                   <p className="workspace-section-copy">
-                    Update step status, monitor owners, and report blockers. Admin-only controls are intentionally hidden in this view.
+                    {canAssignClientMembers
+                      ? 'Update step status, assign Client Members to tasks, and report blockers.'
+                      : 'Update step status, monitor owners, and report blockers.'}
                   </p>
                 </div>
               </div>
@@ -648,6 +875,12 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
                       .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
                     const openBlockerCount = stepBlockers.filter((item) => ['open', 'in_progress'].includes((item.status || '').toLowerCase())).length;
                     const selectedStatus = statusInputs[step.step_instance_id] ?? step.status;
+                    const ownerInput = getOwnerInput(step);
+                    const currentOwner = step.owner_user_id ? clientUsersById.get(step.owner_user_id) : null;
+                    const ownerLabel = currentOwner ? `${currentOwner.name} (${currentOwner.user_id})` : (step.owner_user_id || '-');
+                    const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
+                    const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
+                    const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
 
                     return (
                       <div key={step.step_instance_id} className="list-row">
@@ -657,14 +890,19 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
                               {step.step_order}. {step.name}
                             </p>
                             <AdminStatusPill value={step.status} />
+                            {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
+                            {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
                           </div>
                           <p className="muted">
-                            status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            status: {step.status} · responsibility: {step.responsibility} · owner: {ownerLabel}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
+                          {isAttachmentMissing ? (
+                            <p className="muted">Required attachment missing. Upload a supported file before completing this step.</p>
+                          ) : null}
                         </div>
 
-                        <div className="inline-actions">
+                        <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           <select
                             className="client-step-status-select"
                             value={selectedStatus}
@@ -687,6 +925,59 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
                           >
                             Update Status
                           </button>
+                          {canAssignClientMembers ? (
+                            <>
+                              <select
+                                className="search-input"
+                                style={{ minWidth: 210 }}
+                                value={ownerInput.owner_user_id}
+                                onChange={(event) => {
+                                  const nextValue = event.target.value;
+                                  setOwnerInputs((prev) => ({
+                                    ...prev,
+                                    [step.step_instance_id]: {
+                                      ...ownerInput,
+                                      owner_user_id: nextValue,
+                                    },
+                                  }));
+                                }}
+                                disabled={assignableClientMembers.length === 0}
+                              >
+                                <option value="">
+                                  {assignableClientMembers.length === 0 ? 'No Client Members' : 'Select Client Member'}
+                                </option>
+                                {assignableClientMembers.map((item) => (
+                                  <option key={item.user_id} value={item.user_id}>
+                                    {item.name || item.email} ({item.email})
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                className="search-input"
+                                style={{ minWidth: 190 }}
+                                placeholder="reason (optional)"
+                                value={ownerInput.reason}
+                                onChange={(event) => {
+                                  const nextValue = event.target.value;
+                                  setOwnerInputs((prev) => ({
+                                    ...prev,
+                                    [step.step_instance_id]: {
+                                      ...ownerInput,
+                                      reason: nextValue,
+                                    },
+                                  }));
+                                }}
+                              />
+                              <button
+                                className="button button-secondary"
+                                type="button"
+                                onClick={() => assignStepOwner(step)}
+                                disabled={!ownerInput.owner_user_id.trim()}
+                              >
+                                Assign Owner
+                              </button>
+                            </>
+                          ) : null}
                           <button
                             className="button button-secondary"
                             type="button"
@@ -696,6 +987,47 @@ export function ClientDashboard({ clientId }: { clientId: string }) {
                           </button>
                           {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : null}
                         </div>
+                        {step.requires_attachment ? (
+                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
+                            <div className="inline-actions spread">
+                              <div>
+                                <p className="row-title">Attachments ({stepAttachments.length})</p>
+                                <p className="muted">PDF, PNG, JPEG, text, CSV, JSON, or ZIP up to 10 MB.</p>
+                              </div>
+                              <label className="button button-secondary">
+                                {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
+                                <input
+                                  type="file"
+                                  accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
+                                  style={{ display: 'none' }}
+                                  disabled={isAttachmentBusy}
+                                  onChange={(event) => uploadStepAttachment(step, event)}
+                                />
+                              </label>
+                            </div>
+                            {stepAttachments.length === 0 ? (
+                              <p className="muted">No attachments uploaded yet.</p>
+                            ) : (
+                              <div className="template-phase-step-list">
+                                {stepAttachments.map((attachment) => (
+                                  <div key={attachment.attachment_id} className="list-row template-phase-step-row">
+                                    <div>
+                                      <p className="template-phase-step-title">{attachment.file_name}</p>
+                                      <p className="muted">
+                                        {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
+                                        {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
+                                        {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
+                                      </p>
+                                    </div>
+                                    <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
+                                      Download
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })}

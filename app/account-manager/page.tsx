@@ -24,7 +24,7 @@ function extractClientID(user?: UserWithClientRelation | null): string {
 }
 
 export default function AccountManagerPage() {
-  const { userId } = useDevUser();
+  const { user: authUser, userId } = useDevUser();
   const [loading, setLoading] = useState(true);
   const [clientId, setClientId] = useState('');
   const [lookupError, setLookupError] = useState('');
@@ -42,6 +42,12 @@ export default function AccountManagerPage() {
       setLookupError('');
 
       try {
+        const sessionClientId = extractClientID(authUser as UserWithClientRelation | null);
+        if (sessionClientId) {
+          setClientId(sessionClientId);
+          return;
+        }
+
         const user = await apiRequest<UserWithClientRelation>({
           path: `/users/${encodeURIComponent(userId)}`,
           userId,
@@ -63,7 +69,7 @@ export default function AccountManagerPage() {
     }
 
     resolveClient();
-  }, [userId]);
+  }, [authUser, userId]);
 
   if (loading) return <LoadingState label="Loading client admin workspace..." />;
 
@@ -75,5 +81,5 @@ export default function AccountManagerPage() {
     );
   }
 
-  return <ClientDashboard clientId={clientId} />;
+  return <ClientDashboard clientId={clientId} canAssignClientMembers />;
 }

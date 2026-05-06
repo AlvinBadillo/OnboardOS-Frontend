@@ -60,6 +60,9 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/viewers$/);
     await expect(page.getByRole('heading', { name: 'Client Member' }).first()).toBeVisible();
+    await expect(page.getByText('Client Workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboarding Instance' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Assign Owner' })).toHaveCount(0);
   });
 
   test('opens the Client Member profile page from the workspace header', async ({
