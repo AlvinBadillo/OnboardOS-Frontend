@@ -25,6 +25,10 @@ type OnboardingListItem = {
   client_id: string;
 };
 
+type User = {
+  user_id: string;
+};
+
 test.describe('client onboarding workspace', () => {
   test('starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase', async ({
     page,
@@ -62,6 +66,17 @@ test.describe('client onboarding workspace', () => {
       },
       expectedStatus: 201,
     });
+    const clientOwner = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('onboarding-owner'),
+        email: `${api.uniqueName('onboarding-owner')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        client_id: client.client_id,
+        roles: ['client_member'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
 
     await adminSession.goto(page, `/admin/clients/${client.client_id}`);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
@@ -87,7 +102,11 @@ test.describe('client onboarding workspace', () => {
     await clientSpecificPanel.getByRole('button', { name: 'Add Client Step' }).click();
     await expect(page.getByRole('status')).toContainText('Client step created');
 
-    await clientSpecificPanel.getByPlaceholder('owner_user_id').first().fill(adminApi.userId);
+    await clientSpecificPanel
+      .locator('select')
+      .filter({ has: page.locator(`option[value="${clientOwner.user_id}"]`) })
+      .first()
+      .selectOption(clientOwner.user_id);
     await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Playwright assignment');
     await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');

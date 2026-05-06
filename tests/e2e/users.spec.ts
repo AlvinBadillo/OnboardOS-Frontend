@@ -162,6 +162,7 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('manager-blocked-admin'),
         email: `${api.uniqueName('manager-blocked-admin')}@local.dev`,
+        password: 'PlaywrightUser123!',
         roles: ['medido_admin'],
         is_active: true,
       },
@@ -180,6 +181,7 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('role-edit-user'),
         email,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
         is_active: true,
       },
@@ -232,6 +234,7 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('transfer-source'),
         email: `${api.uniqueName('transfer-source')}@local.dev`,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
         is_active: true,
       },
@@ -241,6 +244,7 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('transfer-target'),
         email: `${api.uniqueName('transfer-target')}@local.dev`,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
         is_active: true,
       },

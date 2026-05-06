@@ -1,8 +1,8 @@
 'use client';
 
 import { useDevUser } from '../../components/providers/dev-user-context';
+import { ClientDashboard } from '../../components/client/client-dashboard';
 import { EmptyState, LoadingState } from '../../components/ui/page-states';
-import { ClientDashboard } from '../client/[client_id]/page';
 
 export default function ViewersPage() {
   const { initialized, loading, user } = useDevUser();

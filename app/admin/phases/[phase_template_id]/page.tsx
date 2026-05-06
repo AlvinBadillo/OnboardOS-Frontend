@@ -29,6 +29,7 @@ export default function PhaseDetailPage() {
   const [stepOrderIds, setStepOrderIds] = useState<string[]>([]);
 
   const [newStepName, setNewStepName] = useState('');
+  const [newStepDescription, setNewStepDescription] = useState('');
   const [newStepOrder, setNewStepOrder] = useState('');
   const [newMandatory, setNewMandatory] = useState(true);
   const [newRequiresApproval, setNewRequiresApproval] = useState(false);
@@ -159,6 +160,7 @@ export default function PhaseDetailPage() {
         userId,
         body: {
           name: newStepName,
+          description: newStepDescription,
           step_order: newStepOrder ? Number(newStepOrder) : undefined,
           is_mandatory: newMandatory,
           requires_approval: newRequiresApproval,
@@ -167,6 +169,7 @@ export default function PhaseDetailPage() {
       });
       notify({ kind: 'success', title: 'Step added' });
       setNewStepName('');
+      setNewStepDescription('');
       setNewStepOrder('');
       setNewMandatory(true);
       setNewRequiresApproval(false);
@@ -276,6 +279,7 @@ export default function PhaseDetailPage() {
                 {step.requires_approval ? <AdminStatusPill value="approval" /> : null}
                 {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
               </div>
+              {step.description ? <p className="muted">{step.description}</p> : null}
               <p className="muted">step_order: {step.step_order} · mandatory: {String(step.is_mandatory)}</p>
             </div>
             <div className="inline-actions">
@@ -301,6 +305,7 @@ export default function PhaseDetailPage() {
             <label className="field"><span>Name *</span><input required value={newStepName} onChange={(e) => setNewStepName(e.target.value)} /></label>
             <label className="field"><span>step_order (optional)</span><input type="number" min={1} value={newStepOrder} onChange={(e) => setNewStepOrder(e.target.value)} /></label>
           </div>
+          <label className="field"><span>Description</span><textarea rows={3} value={newStepDescription} onChange={(e) => setNewStepDescription(e.target.value)} /></label>
           <div className="checkbox-row">
             <label><input type="checkbox" checked={newMandatory} onChange={(e) => setNewMandatory(e.target.checked)} /> Mandatory</label>
             <label><input type="checkbox" checked={newRequiresApproval} onChange={(e) => setNewRequiresApproval(e.target.checked)} /> Requires Approval</label>

@@ -15,6 +15,7 @@ const defaultPhase = (): CreateTemplatePhasePayload => ({
   tasks: [
     {
       name: '',
+      description: '',
       is_mandatory: true,
       requires_approval: false,
       requires_attachment: false,

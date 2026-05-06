@@ -43,6 +43,8 @@ type CreateClientPhaseFormState = {
   target_duration_days: string;
   internal_notes: string;
   initial_step_name: string;
+  initial_step_description: string;
+  initial_step_notes: string;
   initial_step_order: string;
   initial_step_status: string;
   initial_step_responsibility: string;
@@ -56,6 +58,8 @@ const defaultCreateClientPhaseForm: CreateClientPhaseFormState = {
   target_duration_days: '',
   internal_notes: '',
   initial_step_name: '',
+  initial_step_description: '',
+  initial_step_notes: '',
   initial_step_order: '',
   initial_step_status: '',
   initial_step_responsibility: '',
@@ -68,12 +72,15 @@ type ClientStepFormState = Record<
   string,
   {
     name: string;
+    description: string;
+    notes: string;
     step_order: string;
     status: string;
     responsibility: string;
     owner_user_id: string;
   }
 >;
+type NotesInputState = Record<string, string>;
 type BlockerFormState = Record<string, { title: string; description: string }>;
 type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
 type AttachmentState = Record<string, StepAttachment[]>;
@@ -170,6 +177,7 @@ export default function ClientDetailPage() {
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [noteInputs, setNoteInputs] = useState<NotesInputState>({});
   const [clientStepForms, setClientStepForms] = useState<ClientStepFormState>({});
   const [editClientForm, setEditClientForm] = useState<EditClientFormState>({
     name: '',
@@ -537,6 +545,8 @@ export default function ClientDetailPage() {
   function getClientStepForm(phaseInstanceID: string) {
     return clientStepForms[phaseInstanceID] || {
       name: '',
+      description: '',
+      notes: '',
       step_order: '',
       status: '',
       responsibility: '',
@@ -750,6 +760,8 @@ export default function ClientDetailPage() {
       });
       const initialStepPayload: CreateClientStepPayload = {
         name: initialStepName,
+        description: optionalString(createPhaseForm.initial_step_description),
+        notes: optionalString(createPhaseForm.initial_step_notes),
         step_order: optionalPositiveInt(createPhaseForm.initial_step_order),
         status: optionalString(createPhaseForm.initial_step_status),
         responsibility: optionalString(createPhaseForm.initial_step_responsibility),
@@ -781,6 +793,8 @@ export default function ClientDetailPage() {
     const form = getClientStepForm(phase.phase_instance_id);
     const payload: CreateClientStepPayload = {
       name: form.name.trim(),
+      description: optionalString(form.description),
+      notes: optionalString(form.notes),
       step_order: optionalPositiveInt(form.step_order),
       status: optionalString(form.status),
       responsibility: optionalString(form.responsibility),
@@ -805,6 +819,8 @@ export default function ClientDetailPage() {
         ...prev,
         [phase.phase_instance_id]: {
           name: '',
+          description: '',
+          notes: '',
           step_order: '',
           status: '',
           responsibility: '',
@@ -861,6 +877,8 @@ export default function ClientDetailPage() {
       for (const step of orderedSteps) {
         const stepPayload: CreateClientStepPayload = {
           name: step.name,
+          description: step.description || undefined,
+          notes: step.notes || undefined,
           step_order: step.step_order,
           status: step.status,
           responsibility: step.responsibility,
@@ -1058,6 +1076,30 @@ export default function ClientDetailPage() {
         title: 'Task status updated',
         description: parts.length > 0 ? parts.join(', ') : undefined,
       });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepNotes(step: StepInstance) {
+    const notes = noteInputs[step.step_instance_id] ?? step.notes ?? '';
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest<StepInstance>({
+        path: `/step-instances/${step.step_instance_id}/notes`,
+        method: 'PATCH',
+        userId,
+        body: { notes },
+      });
+      notify({ kind: 'success', title: 'Task notes saved' });
 
       if (onboardingDetail) {
         await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
@@ -1716,6 +1758,22 @@ export default function ClientDetailPage() {
                     onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_name: event.target.value }))}
                   />
                 </label>
+                <label className="field span-2">
+                  <span>Initial step description</span>
+                  <textarea
+                    rows={3}
+                    value={createPhaseForm.initial_step_description}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_description: event.target.value }))}
+                  />
+                </label>
+                <label className="field span-2">
+                  <span>Initial step notes</span>
+                  <textarea
+                    rows={3}
+                    value={createPhaseForm.initial_step_notes}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_notes: event.target.value }))}
+                  />
+                </label>
                 <label className="field">
                   <span>Initial step order (optional)</span>
                   <input
@@ -1891,6 +1949,38 @@ export default function ClientDetailPage() {
                               }
                             />
                           </label>
+                          <label className="field span-2">
+                            <span>Description</span>
+                            <textarea
+                              rows={3}
+                              value={getClientStepForm(phase.phase_instance_id).description}
+                              onChange={(event) =>
+                                setClientStepForms((prev) => ({
+                                  ...prev,
+                                  [phase.phase_instance_id]: {
+                                    ...getClientStepForm(phase.phase_instance_id),
+                                    description: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                          <label className="field span-2">
+                            <span>Notes</span>
+                            <textarea
+                              rows={3}
+                              value={getClientStepForm(phase.phase_instance_id).notes}
+                              onChange={(event) =>
+                                setClientStepForms((prev) => ({
+                                  ...prev,
+                                  [phase.phase_instance_id]: {
+                                    ...getClientStepForm(phase.phase_instance_id),
+                                    notes: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
                           <label className="field">
                             <span>Status (optional)</span>
                             <select
@@ -1971,6 +2061,7 @@ export default function ClientDetailPage() {
                       const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
                       const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
                       const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
+                      const noteValue = noteInputs[step.step_instance_id] ?? step.notes ?? '';
 
                       return (
                         <div
@@ -1993,6 +2084,8 @@ export default function ClientDetailPage() {
                               status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
+                            {step.description ? <p className="muted">Description: {step.description}</p> : null}
+                            {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                             {isAttachmentMissing ? (
                               <p className="muted">Required attachment missing. Upload a supported file before completing this step.</p>
                             ) : null}
@@ -2073,6 +2166,31 @@ export default function ClientDetailPage() {
                               View Blockers ({stepBlockers.length})
                             </button>
                             {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
+                          </div>
+                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
+                            <label className="field">
+                              <span>Task Notes</span>
+                              <textarea
+                                rows={3}
+                                value={noteValue}
+                                onChange={(event) =>
+                                  setNoteInputs((prev) => ({
+                                    ...prev,
+                                    [step.step_instance_id]: event.target.value,
+                                  }))
+                                }
+                              />
+                            </label>
+                            <div className="inline-actions">
+                              <button
+                                className="button button-secondary"
+                                type="button"
+                                onClick={() => updateStepNotes(step)}
+                                disabled={noteValue === (step.notes || '')}
+                              >
+                                Save Notes
+                              </button>
+                            </div>
                           </div>
                           <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
                             <div className="inline-actions spread">
@@ -2174,6 +2292,8 @@ export default function ClientDetailPage() {
                             status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
+                          {step.description ? <p className="muted">Description: {step.description}</p> : null}
+                          {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                         </div>
                         <CopyIdButton value={step.step_instance_id} />
                       </div>

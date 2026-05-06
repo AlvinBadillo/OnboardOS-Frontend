@@ -25,6 +25,7 @@ import {
 const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
   {
     name: '',
+    description: '',
     is_mandatory: true,
     requires_approval: false,
     requires_attachment: false,
@@ -33,6 +34,7 @@ const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
 
 const defaultStepDraft = (): CreateStepPayload => ({
   name: '',
+  description: '',
   is_mandatory: true,
   requires_approval: false,
   requires_attachment: false,
@@ -852,6 +854,7 @@ export default function TemplateDetailPage() {
                   <div key={task.step_template_id} className="list-row template-phase-step-row">
                     <div className="template-phase-step-copy">
                       <p className="template-phase-step-title">{task.step_order}. {task.name}</p>
+                      {task.description ? <p className="muted">{task.description}</p> : null}
                       <div className="inline-actions template-phase-step-meta">
                         {task.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
                         {task.requires_approval ? <AdminStatusPill value="approval" /> : null}
@@ -993,6 +996,14 @@ export default function TemplateDetailPage() {
                 required
                 value={stepDraft.name || ''}
                 onChange={(event) => setStepDraft({ ...stepDraft, name: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Step Description</span>
+              <textarea
+                rows={3}
+                value={stepDraft.description || ''}
+                onChange={(event) => setStepDraft({ ...stepDraft, description: event.target.value })}
               />
             </label>
 

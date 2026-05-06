@@ -10,6 +10,7 @@ type TemplateTaskEditorProps = {
 
 const defaultTask = (): CreateTemplateTaskPayload => ({
   name: '',
+  description: '',
   is_mandatory: true,
   requires_approval: false,
   requires_attachment: false,
@@ -29,6 +30,18 @@ export default function TemplateTaskEditor({ tasks, onChange, prefix }: Template
                 onChange={(event) => {
                   const copy = [...tasks];
                   copy[index] = { ...task, name: event.target.value };
+                  onChange(copy);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>Task Description</span>
+              <textarea
+                rows={3}
+                value={task.description || ''}
+                onChange={(event) => {
+                  const copy = [...tasks];
+                  copy[index] = { ...task, description: event.target.value };
                   onChange(copy);
                 }}
               />

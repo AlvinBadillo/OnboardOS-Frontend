@@ -32,6 +32,7 @@ import {
 
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
 type StatusInputState = Record<string, string>;
+type NotesInputState = Record<string, string>;
 type BlockerFormState = Record<string, { title: string; description: string }>;
 type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
 type BlockerViewFilter = 'active' | 'resolved' | 'all';
@@ -91,6 +92,7 @@ export default function OnboardingManagerClientDetailPage() {
   const [instanceDetail, setInstanceDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [noteInputs, setNoteInputs] = useState<NotesInputState>({});
   const [blockerForms, setBlockerForms] = useState<BlockerFormState>({});
   const [blockerActionForms, setBlockerActionForms] = useState<BlockerActionFormState>({});
   const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
@@ -393,6 +395,26 @@ export default function OnboardingManagerClientDetailPage() {
       if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
     } catch (error) {
       notifyApiError(error, 'Status update');
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepNotes(step: StepInstance) {
+    const notes = noteInputs[step.step_instance_id] ?? step.notes ?? '';
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest<StepInstance>({
+        path: `/step-instances/${step.step_instance_id}/notes`,
+        method: 'PATCH',
+        userId,
+        body: { notes },
+      });
+      notify({ kind: 'success', title: 'Task notes saved' });
+      if (selectedInstanceId) await loadPipeline(selectedInstanceId, { silent: true });
+    } catch (error) {
+      notifyApiError(error, 'Notes update');
     } finally {
       setPipelineLoading(false);
     }
@@ -781,6 +803,7 @@ export default function OnboardingManagerClientDetailPage() {
                   return rightStamp - leftStamp;
                 });
               const openBlockerCount = stepBlockers.filter((blocker) => !['resolved', 'closed'].includes((blocker.status || '').toLowerCase())).length;
+              const noteValue = noteInputs[step.step_instance_id] ?? step.notes ?? '';
 
               return (
                 <div key={step.step_instance_id} className="list-row">
@@ -792,6 +815,8 @@ export default function OnboardingManagerClientDetailPage() {
                     <p className="muted">
                       phase: {phaseStatus} · responsibility: {step.responsibility} · owner: {currentOwner ? `${currentOwner.name} (${currentOwner.user_id})` : (step.owner_user_id || 'unassigned')}
                     </p>
+                    {step.description ? <p className="muted">Description: {step.description}</p> : null}
+                    {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                   </div>
                   <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                     <CopyIdButton value={step.step_instance_id} />
@@ -894,6 +919,27 @@ export default function OnboardingManagerClientDetailPage() {
                       </>
                     ) : null}
                     {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
+                    <label className="field" style={{ minWidth: 260 }}>
+                      <span>Task Notes</span>
+                      <textarea
+                        rows={3}
+                        value={noteValue}
+                        onChange={(event) =>
+                          setNoteInputs((prev) => ({
+                            ...prev,
+                            [step.step_instance_id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => updateStepNotes(step)}
+                      disabled={noteValue === (step.notes || '')}
+                    >
+                      Save Notes
+                    </button>
                   </div>
                 </div>
               );

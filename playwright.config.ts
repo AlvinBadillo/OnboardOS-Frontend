@@ -9,7 +9,7 @@ const performanceReporter: ReporterDescription = [
   './tests/reporters/performance-html-reporter.cjs',
   {
     outputFile: process.env.PERFORMANCE_REPORT_PATH || 'docs/performance-report.html',
-    expectedTestCount: 33,
+    expectedTestCount: 35,
   },
 ];
 const reporter: ReporterDescription[] = process.env.CI

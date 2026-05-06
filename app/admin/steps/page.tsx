@@ -22,6 +22,7 @@ export default function StepCatalogPage() {
 
   const [editingId, setEditingId] = useState('');
   const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
   const [editMandatory, setEditMandatory] = useState(true);
   const [editRequiresApproval, setEditRequiresApproval] = useState(false);
   const [editRequiresAttachment, setEditRequiresAttachment] = useState(false);
@@ -29,6 +30,7 @@ export default function StepCatalogPage() {
   function closeEditor() {
     setEditingId('');
     setEditName('');
+    setEditDescription('');
     setEditMandatory(true);
     setEditRequiresApproval(false);
     setEditRequiresAttachment(false);
@@ -37,6 +39,7 @@ export default function StepCatalogPage() {
   function openEditor(item: StepTemplate) {
     setEditingId(item.step_template_id);
     setEditName(item.name);
+    setEditDescription(item.description || '');
     setEditMandatory(item.is_mandatory);
     setEditRequiresApproval(item.requires_approval);
     setEditRequiresAttachment(item.requires_attachment);
@@ -76,6 +79,7 @@ export default function StepCatalogPage() {
         userId,
         body: {
           name,
+          description: editDescription,
           is_mandatory: editMandatory,
           requires_approval: editRequiresApproval,
           requires_attachment: editRequiresAttachment,
@@ -150,6 +154,7 @@ export default function StepCatalogPage() {
                 {item.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
               </div>
               <p className="row-title">{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</p>
+              {item.description ? <p className="muted">{item.description}</p> : null}
               <p className="muted">Mandatory {String(item.is_mandatory)} · Approval {String(item.requires_approval)} · Attachment {String(item.requires_attachment)}</p>
             </div>
             <div className="inline-actions">
@@ -170,6 +175,7 @@ export default function StepCatalogPage() {
       >
         <form className="stack" onSubmit={saveEdit}>
           <label className="field"><span>Name</span><input required value={editName} onChange={(e) => setEditName(e.target.value)} /></label>
+          <label className="field"><span>Description</span><textarea rows={4} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} /></label>
           <div className="checkbox-row">
             <label><input type="checkbox" checked={editMandatory} onChange={(e) => setEditMandatory(e.target.checked)} /> Mandatory</label>
             <label><input type="checkbox" checked={editRequiresApproval} onChange={(e) => setEditRequiresApproval(e.target.checked)} /> Requires Approval</label>

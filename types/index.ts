@@ -135,6 +135,7 @@ export type TemplateTask = {
   step_template_id: string;
   step_order: number;
   name: string;
+  description?: string | null;
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
@@ -166,6 +167,7 @@ export type OnboardingTemplate = {
 
 export type CreateTemplateTaskPayload = {
   name: string;
+  description?: string;
   is_mandatory?: boolean;
   requires_approval?: boolean;
   requires_attachment?: boolean;
@@ -236,6 +238,8 @@ export type StepInstance = {
   step_instance_id: string;
   step_template_id: string;
   name: string;
+  description?: string | null;
+  notes?: string | null;
   step_order: number;
   status: string;
   requires_approval?: boolean;
@@ -343,10 +347,12 @@ export type CloseStepBlockerPayload = {
 
 export type CreateClientStepPayload = {
   name: string;
+  description?: string;
   step_order?: number;
   status?: string;
   responsibility?: string;
   owner_user_id?: string;
+  notes?: string;
 };
 
 export type CompletePhasePayload = {
@@ -373,6 +379,10 @@ export type UpdateStepStatusResponse = {
   next_phase_activated: boolean;
 };
 
+export type UpdateStepNotesPayload = {
+  notes?: string;
+};
+
 export type PhaseTemplate = {
   phase_template_id: string;
   template_id: string;
@@ -390,6 +400,7 @@ export type StepTemplate = {
   phase_name: string;
   step_order: number;
   name: string;
+  description?: string | null;
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
@@ -397,6 +408,7 @@ export type StepTemplate = {
 
 export type CreateStepPayload = {
   name: string;
+  description?: string;
   step_order?: number;
   is_mandatory?: boolean;
   requires_approval?: boolean;

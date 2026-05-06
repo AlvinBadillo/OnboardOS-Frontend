@@ -301,12 +301,13 @@ Current automated inventory:
 - `tests/e2e/blockers.spec.ts`: 1 test
 - `tests/e2e/auth.spec.ts`: 2 tests
 - `tests/e2e/smoke.spec.ts`: 9 tests
-- `tests/e2e/users.spec.ts`: 2 tests
+- `tests/e2e/users.spec.ts`: 7 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
 - `tests/e2e/templates.spec.ts`: 5 tests
 - `tests/e2e/onboarding.spec.ts`: 3 tests
+- `tests/e2e/onboarding-manager.spec.ts`: 4 tests
 
-Current total: `26` Playwright tests.
+Current total: `35` Playwright tests.
 
 ### Debug Mode
 

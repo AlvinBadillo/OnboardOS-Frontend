@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 
 import { useDevUser } from '../../components/providers/dev-user-context';
 import { EmptyState, LoadingState } from '../../components/ui/page-states';
+import { ClientDashboard } from '../../components/client/client-dashboard';
 import { apiRequest, normalizeErrorMessage } from '../../lib/api';
 import { User } from '../../types';
-import { ClientDashboard } from '../client/[client_id]/page';
 
 type UserWithClientRelation = User & {
   client?: { client_id?: string | null } | null;
