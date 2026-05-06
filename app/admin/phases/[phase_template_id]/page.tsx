@@ -10,7 +10,7 @@ import { useToast } from '../../../../components/providers/toast-context';
 import CopyIdButton from '../../../../components/ui/copy-id-button';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
-import { OnboardingTemplate, PhaseTemplate, StepTemplate } from '../../../../types';
+import { OnboardingTemplate, PhaseTemplate, StepTemplate, TemplatePhase, TemplateTask } from '../../../../types';
 
 export default function PhaseDetailPage() {
   const { phase_template_id } = useParams<{ phase_template_id: string }>();
@@ -91,6 +91,43 @@ export default function PhaseDetailPage() {
     setStepOrderIds(phaseDetail.tasks.map((task) => task.step_template_id));
   }, [phaseDetail]);
 
+  function navigateToPhase(nextPhaseTemplateId?: string) {
+    const next = nextPhaseTemplateId?.trim();
+    if (!next || next === phase_template_id) return false;
+    router.replace(`/admin/phases/${encodeURIComponent(next)}`);
+    return true;
+  }
+
+  async function navigateToPhaseForStep(stepTemplateId?: string) {
+    const nextStepId = stepTemplateId?.trim();
+    if (!nextStepId) return false;
+
+    const steps = await apiRequest<StepTemplate[]>({ path: '/step-templates', userId });
+    setStepCatalog(steps);
+
+    const step = steps.find((item) => item.step_template_id === nextStepId);
+    return navigateToPhase(step?.phase_template_id);
+  }
+
+  async function navigateToClonedPhaseAfterReorder() {
+    if (!phaseMeta || !phaseDetail) return false;
+
+    const phases = await apiRequest<PhaseTemplate[]>({ path: '/phase-templates', userId });
+    setPhaseCatalog(phases);
+
+    const currentVersion = phaseMeta.template_version || 0;
+    const candidate = phases
+      .filter((item) => (
+        item.phase_template_id !== phase_template_id
+        && item.template_name === phaseMeta.template_name
+        && item.name === phaseDetail.name
+        && (item.template_version || 0) > currentVersion
+      ))
+      .sort((a, b) => (b.template_version || 0) - (a.template_version || 0))[0];
+
+    return navigateToPhase(candidate?.phase_template_id);
+  }
+
   function moveStep(index: number, delta: number) {
     const next = index + delta;
     if (next < 0 || next >= stepOrderIds.length) return;
@@ -104,7 +141,7 @@ export default function PhaseDetailPage() {
   async function updatePhase(event: FormEvent) {
     event.preventDefault();
     try {
-      await apiRequest({
+      const updated = await apiRequest<TemplatePhase>({
         path: `/phase-templates/${phase_template_id}`,
         method: 'PATCH',
         userId,
@@ -114,6 +151,7 @@ export default function PhaseDetailPage() {
         },
       });
       notify({ kind: 'success', title: 'Phase template updated' });
+      if (navigateToPhase(updated.phase_template_id)) return;
       load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -143,6 +181,7 @@ export default function PhaseDetailPage() {
         body: { step_template_ids: stepOrderIds },
       });
       notify({ kind: 'success', title: 'Step order updated' });
+      if (await navigateToClonedPhaseAfterReorder()) return;
       load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -153,7 +192,7 @@ export default function PhaseDetailPage() {
   async function addStep(event: FormEvent) {
     event.preventDefault();
     try {
-      await apiRequest({
+      const created = await apiRequest<TemplateTask>({
         path: `/phase-templates/${phase_template_id}/steps`,
         method: 'POST',
         userId,
@@ -171,6 +210,7 @@ export default function PhaseDetailPage() {
       setNewMandatory(true);
       setNewRequiresApproval(false);
       setNewRequiresAttachment(false);
+      if (await navigateToPhaseForStep(created.step_template_id)) return;
       load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -181,7 +221,7 @@ export default function PhaseDetailPage() {
   async function reuseStep(event: FormEvent) {
     event.preventDefault();
     try {
-      await apiRequest({
+      const created = await apiRequest<TemplateTask>({
         path: `/phase-templates/${phase_template_id}/steps/reuse`,
         method: 'POST',
         userId,
@@ -192,6 +232,7 @@ export default function PhaseDetailPage() {
       });
       notify({ kind: 'success', title: 'Step reused' });
       setReuseOrder('');
+      if (await navigateToPhaseForStep(created.step_template_id)) return;
       load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
