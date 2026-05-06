@@ -616,7 +616,7 @@ export default function OnboardingManagerClientDetailPage() {
         label="Role Workspace"
         title={(
           <>
-            Onboarding Manager
+            Medido Onboarding Manager
             <span className="hero-separator">/</span>
             {client.name}
           </>

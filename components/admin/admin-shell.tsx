@@ -22,7 +22,7 @@ export default function AdminShell({ children }: AdminShellProps) {
             <div className="topbar-brand">
               <p className="topbar-kicker">Medido Health</p>
               <div className="topbar-title-row">
-                <h1>Onboarding Admin</h1>
+                <h1>Medido Admin</h1>
                 <span className="topbar-caption">Operations workspace</span>
               </div>
             </div>
@@ -31,8 +31,8 @@ export default function AdminShell({ children }: AdminShellProps) {
           </header>
           <section className="workspace-main">
             <ProtectedGate
-              allowedRoles={['admin']}
-              title="This workspace is reserved for admin users."
+              allowedRoles={['medido_admin']}
+              title="This workspace is reserved for Medido Admin users."
               description="Use the workspace assigned to your account to continue."
             >
               {children}

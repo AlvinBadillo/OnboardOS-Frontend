@@ -7,10 +7,10 @@
 - Updated protected API calls to use the backend session cookie through the Next proxy.
 - Restricted dev-only `X-User-Id` forwarding to `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 - Added role-aware workspace routing:
-  - `admin` -> `/admin`
-  - `account_manager` -> `/account-manager`
-  - `onboarding_manager` -> `/onboarding-manager`
-  - `viewer` -> `/viewers`
+  - `medido_admin` -> `/admin`
+  - `client_admin` -> `/account-manager`
+  - `medido_onboarding_manager` -> `/onboarding-manager`
+  - `client_member` -> `/viewers`
 - Added `/access-denied` for forbidden route handling.
 - Added profile pages per workspace:
   - `/admin/profile`
@@ -54,14 +54,14 @@ NEXT_PUBLIC_DEV_AUTH_ENABLED=false
 Local seeded credentials for browser tests and manual verification:
 
 ```bash
-PW_ADMIN_EMAIL=seed.admin@local.dev
-PW_ADMIN_PASSWORD=SeedUser123!
-PW_ACCOUNT_MANAGER_EMAIL=seed.account.manager@local.dev
-PW_ACCOUNT_MANAGER_PASSWORD=SeedUser123!
-PW_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
-PW_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
-PW_VIEWER_EMAIL=seed.viewer@local.dev
-PW_VIEWER_PASSWORD=SeedUser123!
+PW_MEDIDO_ADMIN_EMAIL=seed.admin@local.dev
+PW_MEDIDO_ADMIN_PASSWORD=SeedUser123!
+PW_CLIENT_ADMIN_EMAIL=seed.account.manager@local.dev
+PW_CLIENT_ADMIN_PASSWORD=SeedUser123!
+PW_MEDIDO_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
+PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
+PW_CLIENT_MEMBER_EMAIL=seed.viewer@local.dev
+PW_CLIENT_MEMBER_PASSWORD=SeedUser123!
 ```
 
 ## Notes

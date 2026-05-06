@@ -12,7 +12,7 @@ const links: Array<{
   description: string;
   roles?: string[];
 }> = [
-  { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['admin', 'account_manager', 'onboarding_manager'] },
+  { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
 ];
 
 export default function ManagerNav() {
@@ -31,7 +31,7 @@ export default function ManagerNav() {
     <aside className="sidebar">
       <div className="sidebar-brand">
         <p className="sidebar-brand-eyebrow">Workspace</p>
-        <p className="sidebar-brand-title">Onboarding Manager</p>
+        <p className="sidebar-brand-title">Medido Onboarding Manager</p>
       </div>
       <p className="sidebar-title">Navigation</p>
       <nav className="sidebar-nav">

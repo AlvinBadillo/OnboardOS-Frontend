@@ -3,19 +3,19 @@ import type { Page } from '@playwright/test';
 const DEV_USER_STORAGE_KEY = 'dev_user_id_header';
 
 const SEEDED_ROLE_DEFAULTS: Record<string, { email: string; password: string }> = {
-  admin: {
+  medido_admin: {
     email: 'seed.admin@local.dev',
     password: 'SeedUser123!',
   },
-  account_manager: {
+  client_admin: {
     email: 'seed.account.manager@local.dev',
     password: 'SeedUser123!',
   },
-  onboarding_manager: {
+  medido_onboarding_manager: {
     email: 'seed.onboarding.manager@local.dev',
     password: 'SeedUser123!',
   },
-  viewer: {
+  client_member: {
     email: 'seed.viewer@local.dev',
     password: 'SeedUser123!',
   },
@@ -29,22 +29,24 @@ export type RoleSession = {
 };
 
 function defaultWorkspaceForRole(role: string) {
-  if (role === 'admin') return '/admin';
-  if (role === 'account_manager') return '/account-manager';
-  if (role === 'onboarding_manager') return '/onboarding-manager';
+  if (role === 'medido_admin') return '/admin';
+  if (role === 'client_admin') return '/account-manager';
+  if (role === 'medido_onboarding_manager') return '/onboarding-manager';
   return '/viewers';
 }
 
-function requireEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`Missing required Playwright env var: ${name}`);
-  }
-  return value;
+type EnvNames = string | string[];
+
+function envLabel(names: EnvNames): string {
+  return Array.isArray(names) ? names.join(' or ') : names;
 }
 
-function optionalEnv(name: string): string {
-  return process.env[name]?.trim() || '';
+function optionalEnv(names: EnvNames): string {
+  for (const name of Array.isArray(names) ? names : [names]) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return '';
 }
 
 async function writeDevUser(page: Page, userId: string) {
@@ -56,7 +58,7 @@ async function writeDevUser(page: Page, userId: string) {
   );
 }
 
-function createRoleSession(name: string, envVar: string, emailEnvVar: string, passwordEnvVar: string): RoleSession {
+function createRoleSession(name: string, envVar: EnvNames, emailEnvVar: EnvNames, passwordEnvVar: EnvNames): RoleSession {
   const defaults = SEEDED_ROLE_DEFAULTS[name] || { email: '', password: '' };
   const userId = optionalEnv(envVar);
   const email = optionalEnv(emailEnvVar) || defaults.email;
@@ -71,7 +73,7 @@ function createRoleSession(name: string, envVar: string, emailEnvVar: string, pa
       return;
     }
     if (!userId) {
-      throw new Error(`Missing Playwright credentials for ${name}: set ${emailEnvVar} and ${passwordEnvVar}, or ${envVar} for dev header auth`);
+      throw new Error(`Missing Playwright credentials for ${name}: set ${envLabel(emailEnvVar)} and ${envLabel(passwordEnvVar)}, or ${envLabel(envVar)} for dev header auth`);
     }
     await writeDevUser(page, userId);
   }
@@ -98,17 +100,37 @@ function createRoleSession(name: string, envVar: string, emailEnvVar: string, pa
 }
 
 export function createAdminSession() {
-  return createRoleSession('admin', 'PW_ADMIN_USER_ID', 'PW_ADMIN_EMAIL', 'PW_ADMIN_PASSWORD');
+  return createRoleSession(
+    'medido_admin',
+    ['PW_MEDIDO_ADMIN_USER_ID', 'PW_ADMIN_USER_ID'],
+    ['PW_MEDIDO_ADMIN_EMAIL', 'PW_ADMIN_EMAIL'],
+    ['PW_MEDIDO_ADMIN_PASSWORD', 'PW_ADMIN_PASSWORD'],
+  );
 }
 
-export function createAccountManagerSession() {
-  return createRoleSession('account_manager', 'PW_ACCOUNT_MANAGER_USER_ID', 'PW_ACCOUNT_MANAGER_EMAIL', 'PW_ACCOUNT_MANAGER_PASSWORD');
+export function createClientAdminSession() {
+  return createRoleSession(
+    'client_admin',
+    ['PW_CLIENT_ADMIN_USER_ID', 'PW_ACCOUNT_MANAGER_USER_ID'],
+    ['PW_CLIENT_ADMIN_EMAIL', 'PW_ACCOUNT_MANAGER_EMAIL'],
+    ['PW_CLIENT_ADMIN_PASSWORD', 'PW_ACCOUNT_MANAGER_PASSWORD'],
+  );
 }
 
-export function createOnboardingManagerSession() {
-  return createRoleSession('onboarding_manager', 'PW_ONBOARDING_MANAGER_USER_ID', 'PW_ONBOARDING_MANAGER_EMAIL', 'PW_ONBOARDING_MANAGER_PASSWORD');
+export function createMedidoOnboardingManagerSession() {
+  return createRoleSession(
+    'medido_onboarding_manager',
+    ['PW_MEDIDO_ONBOARDING_MANAGER_USER_ID', 'PW_ONBOARDING_MANAGER_USER_ID'],
+    ['PW_MEDIDO_ONBOARDING_MANAGER_EMAIL', 'PW_ONBOARDING_MANAGER_EMAIL'],
+    ['PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD', 'PW_ONBOARDING_MANAGER_PASSWORD'],
+  );
 }
 
-export function createViewerSession() {
-  return createRoleSession('viewer', 'PW_VIEWER_USER_ID', 'PW_VIEWER_EMAIL', 'PW_VIEWER_PASSWORD');
+export function createClientMemberSession() {
+  return createRoleSession(
+    'client_member',
+    ['PW_CLIENT_MEMBER_USER_ID', 'PW_VIEWER_USER_ID'],
+    ['PW_CLIENT_MEMBER_EMAIL', 'PW_VIEWER_EMAIL'],
+    ['PW_CLIENT_MEMBER_PASSWORD', 'PW_VIEWER_PASSWORD'],
+  );
 }

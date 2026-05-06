@@ -4,7 +4,7 @@ import { PlaywrightDataCleaner } from './cleanup';
 
 type Primitive = string | number | boolean;
 type QueryValue = Primitive | undefined;
-type RoleName = 'admin' | 'account_manager' | 'onboarding_manager' | 'viewer';
+type RoleName = 'medido_admin' | 'client_admin' | 'medido_onboarding_manager' | 'client_member';
 
 type RequestOptions = {
   body?: unknown;
@@ -131,26 +131,34 @@ export class ApiHelper {
 }
 
 function roleCredentials(role: RoleName) {
-  if (role === 'admin') {
+  if (role === 'medido_admin') {
     return {
-      email: process.env.PW_ADMIN_EMAIL?.trim() || 'seed.admin@local.dev',
-      password: process.env.PW_ADMIN_PASSWORD?.trim() || 'SeedUser123!',
+      email: firstEnv('PW_MEDIDO_ADMIN_EMAIL', 'PW_ADMIN_EMAIL') || 'seed.admin@local.dev',
+      password: firstEnv('PW_MEDIDO_ADMIN_PASSWORD', 'PW_ADMIN_PASSWORD') || 'SeedUser123!',
     };
   }
-  if (role === 'account_manager') {
+  if (role === 'client_admin') {
     return {
-      email: process.env.PW_ACCOUNT_MANAGER_EMAIL?.trim() || 'seed.account.manager@local.dev',
-      password: process.env.PW_ACCOUNT_MANAGER_PASSWORD?.trim() || 'SeedUser123!',
+      email: firstEnv('PW_CLIENT_ADMIN_EMAIL', 'PW_ACCOUNT_MANAGER_EMAIL') || 'seed.account.manager@local.dev',
+      password: firstEnv('PW_CLIENT_ADMIN_PASSWORD', 'PW_ACCOUNT_MANAGER_PASSWORD') || 'SeedUser123!',
     };
   }
-  if (role === 'onboarding_manager') {
+  if (role === 'medido_onboarding_manager') {
     return {
-      email: process.env.PW_ONBOARDING_MANAGER_EMAIL?.trim() || 'seed.onboarding.manager@local.dev',
-      password: process.env.PW_ONBOARDING_MANAGER_PASSWORD?.trim() || 'SeedUser123!',
+      email: firstEnv('PW_MEDIDO_ONBOARDING_MANAGER_EMAIL', 'PW_ONBOARDING_MANAGER_EMAIL') || 'seed.onboarding.manager@local.dev',
+      password: firstEnv('PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD', 'PW_ONBOARDING_MANAGER_PASSWORD') || 'SeedUser123!',
     };
   }
   return {
-    email: process.env.PW_VIEWER_EMAIL?.trim() || 'seed.viewer@local.dev',
-    password: process.env.PW_VIEWER_PASSWORD?.trim() || 'SeedUser123!',
+    email: firstEnv('PW_CLIENT_MEMBER_EMAIL', 'PW_VIEWER_EMAIL') || 'seed.viewer@local.dev',
+    password: firstEnv('PW_CLIENT_MEMBER_PASSWORD', 'PW_VIEWER_PASSWORD') || 'SeedUser123!',
   };
+}
+
+function firstEnv(...names: string[]) {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return '';
 }

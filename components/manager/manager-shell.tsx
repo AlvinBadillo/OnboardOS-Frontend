@@ -22,7 +22,7 @@ export default function ManagerShell({ children }: ManagerShellProps) {
             <div className="topbar-brand">
               <p className="topbar-kicker">Medido Health</p>
               <div className="topbar-title-row">
-                <h1>Onboarding Manager</h1>
+                <h1>Medido Onboarding Manager</h1>
                 <span className="topbar-caption">Client ownership workspace</span>
               </div>
             </div>
@@ -31,8 +31,8 @@ export default function ManagerShell({ children }: ManagerShellProps) {
           </header>
           <section className="workspace-main">
             <ProtectedGate
-              allowedRoles={['admin', 'onboarding_manager']}
-              title="This workspace is reserved for onboarding managers."
+              allowedRoles={['medido_admin', 'medido_onboarding_manager']}
+              title="This workspace is reserved for Medido Onboarding Manager users."
               description="Use the workspace assigned to your account to continue."
             >
               {children}

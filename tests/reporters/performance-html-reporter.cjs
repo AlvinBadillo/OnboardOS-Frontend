@@ -399,7 +399,7 @@ function describeTest(record) {
   }
 
   if (title.includes('client list quick action')) {
-    return 'This validates a faster operational path: starting onboarding directly from the client list and then automatically loading the resulting pipeline on the client detail page. It demonstrates an efficient user workflow for onboarding managers.';
+    return 'This validates a faster operational path: starting onboarding directly from the client list and then automatically loading the resulting pipeline on the client detail page. It demonstrates an efficient user workflow for Medido Onboarding Manager users.';
   }
 
   if (title.includes('active client without a current instance')) {
@@ -411,11 +411,11 @@ function describeTest(record) {
   }
 
   if (title.includes('forbidden backend responses')) {
-    return 'This validates role-based access control feedback. A viewer session reaches an admin-only area and receives a forbidden response through the existing UI error path, confirming that unauthorized access is surfaced clearly.';
+    return 'This validates role-based access control feedback. A Client Member session reaches an admin-only area and receives a forbidden response through the existing UI error path, confirming that unauthorized access is surfaced clearly.';
   }
 
   if (title.includes('redirects root to /admin')) {
-    return 'This smoke test confirms the root route redirects to the admin workspace and that the main navigation and working-user header render correctly for an admin user.';
+    return 'This smoke test confirms the root route redirects to the admin workspace and that the main navigation and working-user header render correctly for a Medido Admin user.';
   }
 
   if (title.includes('blocks protected routes')) {

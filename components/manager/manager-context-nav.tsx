@@ -19,7 +19,7 @@ export default function ManagerContextNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="context-bar" aria-label="Onboarding Manager Workspace">
+    <nav className="context-bar" aria-label="Medido Onboarding Manager Workspace">
       <div className="context-links">
         {links.map((item) => {
           const active = item.activeWhen(pathname);

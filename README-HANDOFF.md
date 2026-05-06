@@ -76,11 +76,11 @@ Why this design:
 - `/admin/phases/[phase_template_id]` Phase detail/patch/delete + step add/reuse/reorder
 - `/admin/steps` Step template catalog + patch/delete
 - `/account-manager` Placeholder role workspace
-- `/account-manager/profile` Account manager profile + logout
-- `/onboarding-manager` Onboarding manager workspace
-- `/onboarding-manager/profile` Onboarding manager profile + logout
-- `/viewers` Viewer workspace
-- `/viewers/profile` Viewer profile + logout
+- `/account-manager/profile` Client Admin profile + logout
+- `/onboarding-manager` Medido Onboarding Manager workspace
+- `/onboarding-manager/profile` Medido Onboarding Manager profile + logout
+- `/viewers` Client Member workspace
+- `/viewers/profile` Client Member profile + logout
 - `/client` Client dashboard resolver from working user to client ID
 - `/client/[client_id]` Client-safe onboarding dashboard
 
@@ -167,10 +167,10 @@ Error model:
 - Backend sets an HttpOnly session cookie and the frontend restores identity with `/api/backend/auth/me`.
 - `ProtectedGate` blocks unauthenticated users and redirects forbidden role access to `/access-denied`.
 - Workspace selection is role-based:
-  - `admin` -> `/admin`
-  - `account_manager` -> `/account-manager`
-  - `onboarding_manager` -> `/onboarding-manager`
-  - `viewer` -> `/viewers`
+  - `medido_admin` -> `/admin`
+  - `client_admin` -> `/account-manager`
+  - `medido_onboarding_manager` -> `/onboarding-manager`
+  - `client_member` -> `/viewers`
 - Profile pages own the logout action and require confirmation before redirecting to `/login`.
 - In dev-only mode, the localStorage key `dev_user_id_header` can still override identity, but only when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 
@@ -276,14 +276,14 @@ Required Playwright env:
 PLAYWRIGHT_BASE_URL=http://localhost:3000
 PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
 PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
-PW_ADMIN_EMAIL=seed.admin@local.dev
-PW_ADMIN_PASSWORD=SeedUser123!
-PW_ACCOUNT_MANAGER_EMAIL=seed.account.manager@local.dev
-PW_ACCOUNT_MANAGER_PASSWORD=SeedUser123!
-PW_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
-PW_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
-PW_VIEWER_EMAIL=seed.viewer@local.dev
-PW_VIEWER_PASSWORD=SeedUser123!
+PW_MEDIDO_ADMIN_EMAIL=seed.admin@local.dev
+PW_MEDIDO_ADMIN_PASSWORD=SeedUser123!
+PW_CLIENT_ADMIN_EMAIL=seed.account.manager@local.dev
+PW_CLIENT_ADMIN_PASSWORD=SeedUser123!
+PW_MEDIDO_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
+PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
+PW_CLIENT_MEMBER_EMAIL=seed.viewer@local.dev
+PW_CLIENT_MEMBER_PASSWORD=SeedUser123!
 ```
 
 Notes:

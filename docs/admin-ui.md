@@ -15,7 +15,7 @@ Current onboarding lifecycle behavior:
 - Onboarding instances are client-specific live copies created from a published template.
 - A client can start onboarding when it does not currently have a live instance (`active` or `not_started`).
 - Replacing a current onboarding flow is done by deleting the current instance first, then assigning a new published template.
-- Admin users can add client-specific phases, add client-specific steps, assign task owners, update step statuses, complete phases, and override-complete phases when needed.
+- Medido Admin users can add client-specific phases, add client-specific steps, assign task owners, update step statuses, complete phases, and override-complete phases when needed.
 - Client users can use the client workspace to view progress, update allowed step statuses, and report blockers.
 
 Template detail workflow:
@@ -97,10 +97,10 @@ Routes:
 - `/access-denied` is used when a signed-in user reaches a route outside their role.
 
 Role routing:
-- `admin` -> `/admin`
-- `account_manager` -> `/account-manager`
-- `onboarding_manager` -> `/onboarding-manager`
-- `viewer` -> `/viewers`
+- `medido_admin` -> `/admin`
+- `client_admin` -> `/account-manager`
+- `medido_onboarding_manager` -> `/onboarding-manager`
+- `client_member` -> `/viewers`
 
 Dev-only auth fallback:
 - `X-User-Id` is only forwarded when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.

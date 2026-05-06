@@ -7,20 +7,20 @@
 - Browser-side tests should not call the backend directly. UI requests should always flow through the proxy so they exercise the same headers and error handling as production UI code.
 - Protected requests use the backend session cookie in normal runs.
 - Playwright auth setup should prefer seeded role credentials:
-  - `PW_ADMIN_EMAIL`
-  - `PW_ADMIN_PASSWORD`
-  - `PW_ACCOUNT_MANAGER_EMAIL`
-  - `PW_ACCOUNT_MANAGER_PASSWORD`
-  - `PW_ONBOARDING_MANAGER_EMAIL`
-  - `PW_ONBOARDING_MANAGER_PASSWORD`
-  - `PW_VIEWER_EMAIL`
-  - `PW_VIEWER_PASSWORD`
+  - `PW_MEDIDO_ADMIN_EMAIL`
+  - `PW_MEDIDO_ADMIN_PASSWORD`
+  - `PW_CLIENT_ADMIN_EMAIL`
+  - `PW_CLIENT_ADMIN_PASSWORD`
+  - `PW_MEDIDO_ONBOARDING_MANAGER_EMAIL`
+  - `PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD`
+  - `PW_CLIENT_MEMBER_EMAIL`
+  - `PW_CLIENT_MEMBER_PASSWORD`
 - Dev-only `X-User-Id` fallback remains available when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.
 - If the email/password variables are missing, `tests/fixtures/auth.ts` can still fall back to:
-  - `PW_ADMIN_USER_ID`
-  - `PW_ACCOUNT_MANAGER_USER_ID`
-  - `PW_ONBOARDING_MANAGER_USER_ID`
-  - `PW_VIEWER_USER_ID`
+  - `PW_MEDIDO_ADMIN_USER_ID`
+  - `PW_CLIENT_ADMIN_USER_ID`
+  - `PW_MEDIDO_ONBOARDING_MANAGER_USER_ID`
+  - `PW_CLIENT_MEMBER_USER_ID`
 - Test teardown also requires `PLAYWRIGHT_DATABASE_URL`, pointed at the same PostgreSQL database the backend is using for the test run.
 - The shared `api` fixture assigns a unique prefix per test and uses that prefix for disposable records created through UI forms and API helpers.
 - If the frontend dev server is already running, `PLAYWRIGHT_SKIP_WEBSERVER=1` tells Playwright to reuse it instead of starting `npm run dev`.
@@ -173,8 +173,8 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 - `401`: sign-in required or expired session
 - `403`: user lacks required role for the route/action
-- Roles allowed for client and onboarding instance management: `admin`, `account_manager`, `onboarding_manager`
-- Roles allowed for template, phase-template, and step-template management: `admin`, `onboarding_manager`
+- Roles allowed for client and onboarding instance management: `medido_admin`, `client_admin`, `medido_onboarding_manager`
+- Roles allowed for template, phase-template, and step-template management: `medido_admin`, `medido_onboarding_manager`
 
 ### Validation And Conflict Rules
 
@@ -211,9 +211,9 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 ### Smoke And Platform
 
 - Protected gate when no stored user ID exists
-- Admin shell boot with a valid admin user ID
+- Admin shell boot with a valid Medido Admin user ID
 - Root redirect to `/admin`
-- Viewer-session `403` surfacing through the existing toast path
+- Client Member session `403` surfacing through the existing toast path
 
 ### Implemented Admin Flows
 
@@ -227,7 +227,7 @@ PERFORMANCE_REPORT_PATH=tmp/performance-report.html npm run test:e2e
 
 ### RBAC And Negative Cases
 
-- Viewer receives forbidden behavior on an admin-only page
+- Client Member receives forbidden behavior on an admin-only page
 - Missing user ID produces the local protected-gate block
 - Invalid role input surfaces validation feedback during user creation
 
@@ -279,19 +279,19 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Verifies the root redirect lands on `/login`
 - Confirms the login page renders
 
-#### `surfaces forbidden backend responses for a viewer session`
+#### `surfaces forbidden backend responses for a Client Member session`
 
-- Seeds the viewer user ID
+- Seeds the Client Member user ID
 - Opens `/admin/users`
 - Verifies the page shell loads but the backend response is surfaced as an authorization error toast
-- Confirms the viewer role is not treated as an admin-capable actor
+- Confirms the client_member role is not treated as an medido_medido_admin-capable actor
 
 ### `tests/e2e/users.spec.ts`
 
 #### `creates a user, supports search, and shows duplicate conflict feedback`
 
 - Opens `/admin/users` as an admin
-- Creates a unique user with `viewer,onboarding_manager` roles
+- Creates a unique user with `client_member,medido_onboarding_manager` roles
 - Verifies the success toast
 - Searches the directory by the created email and confirms the new row is present
 - Re-submits the same email and verifies duplicate-user conflict handling
@@ -404,7 +404,7 @@ This section maps the current Playwright files to the exact behaviors each test 
 - Loads the same pipeline again by instance ID
 - Creates a client-specific phase with its first step
 - Adds another client-specific step inside that new phase
-- Assigns a step owner using the admin user ID
+- Assigns a step owner using the Medido Admin user ID
 - Edits the client-specific phase through the current prompt-driven UI
 - Deletes the client-specific phase
 - Verifies each mutation shows success feedback

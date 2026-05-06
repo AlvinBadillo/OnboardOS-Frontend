@@ -12,15 +12,15 @@ export default function ViewersLayout({ children }: { children: ReactNode }) {
           <div className="inline-actions spread">
             <div>
               <p className="eyebrow">Workspace</p>
-              <h2>Viewer</h2>
-              <p className="muted">Read-only workspace placeholder for viewer accounts.</p>
+              <h2>Client Member</h2>
+              <p className="muted">Read-only workspace placeholder for Client Member accounts.</p>
             </div>
             <DevUserHeader profileHref="/viewers/profile" />
           </div>
         </article>
         <ProtectedGate
-          allowedRoles={['admin', 'viewer']}
-          title="This workspace is reserved for viewer accounts."
+          allowedRoles={['medido_admin', 'client_member']}
+          title="This workspace is reserved for Client Member accounts."
           description="Use the workspace assigned to your account to continue."
         >
           {children}

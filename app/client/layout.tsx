@@ -19,7 +19,8 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
           </div>
         </article>
         <ProtectedGate
-          allowedRoles={['admin', 'client']}
+          allowedRoles={['medido_admin']}
+          allowClientLinkedUser
           title="This client workspace is restricted to client users."
           description="Use the workspace assigned to your account to continue."
           autoRedirectToLogin

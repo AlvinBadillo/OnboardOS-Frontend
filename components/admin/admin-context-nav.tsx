@@ -126,12 +126,12 @@ const CONTEXT_BY_SECTION: Record<'dashboard' | 'users' | 'clients' | 'templates'
     title: 'Role Workspaces',
     items: [
       {
-        label: 'Onboarding Manager',
+        label: 'Medido Onboarding Manager',
         href: '/onboarding-manager',
         activeWhen: (pathname) => pathname.startsWith('/onboarding-manager'),
       },
       {
-        label: 'Account Manager',
+        label: 'Client Admin',
         href: '/account-manager',
         activeWhen: (pathname) => pathname.startsWith('/account-manager'),
       },

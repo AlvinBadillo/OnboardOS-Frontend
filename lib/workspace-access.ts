@@ -1,14 +1,18 @@
 import type { AuthUser } from '../types';
 
-const ADMIN_ROLES = ['admin'];
-const ACCOUNT_MANAGER_ROLES = ['admin', 'account_manager'];
-const ONBOARDING_MANAGER_ROLES = ['admin', 'onboarding_manager'];
-const VIEWER_ROLES = ['admin', 'viewer'];
-const CLIENT_ROLES = ['admin', 'client'];
+const ADMIN_ROLES = ['medido_admin'];
+const ACCOUNT_MANAGER_ROLES = ['medido_admin', 'client_admin'];
+const ONBOARDING_MANAGER_ROLES = ['medido_admin', 'medido_onboarding_manager'];
+const VIEWER_ROLES = ['medido_admin', 'client_member'];
+const CLIENT_ROLES = ['medido_admin'];
 
-export function canAccessWorkspace(user: AuthUser | null, allowedRoles: string[]) {
+export function canAccessWorkspace(
+  user: AuthUser | null,
+  allowedRoles: string[],
+  options: { allowClientLinkedUser?: boolean } = {},
+) {
   if (!user) return false;
-  if (allowedRoles.includes('client') && Boolean((user.client_id || '').trim())) {
+  if (options.allowClientLinkedUser && Boolean((user.client_id || '').trim())) {
     return true;
   }
   const roleSet = new Set(user.roles || []);
@@ -24,25 +28,30 @@ export function workspaceForUser(user: AuthUser | null) {
   }
 
   const roleSet = new Set(user.roles || []);
-  if (roleSet.has('client')) {
-    return { href: '/client', label: 'Client workspace' };
+  if (roleSet.has('medido_admin')) {
+    return { href: '/admin', label: 'Medido Admin workspace' };
   }
-  if (roleSet.has('admin')) {
-    return { href: '/admin', label: 'Admin workspace' };
+  if (roleSet.has('client_admin')) {
+    return { href: '/account-manager', label: 'Client Admin workspace' };
   }
-  if (roleSet.has('account_manager')) {
-    return { href: '/account-manager', label: 'Account manager workspace' };
+  if (roleSet.has('medido_onboarding_manager')) {
+    return { href: '/onboarding-manager', label: 'Medido Onboarding Manager workspace' };
   }
-  if (roleSet.has('onboarding_manager')) {
-    return { href: '/onboarding-manager', label: 'Onboarding manager workspace' };
-  }
-  if (roleSet.has('viewer')) {
-    return { href: '/viewers', label: 'Viewer workspace' };
+  if (roleSet.has('client_member')) {
+    return { href: '/viewers', label: 'Client Member workspace' };
   }
   return null;
 }
 
+const ROLE_LABELS: Record<string, string> = {
+  medido_admin: 'Medido Admin',
+  medido_onboarding_manager: 'Medido Onboarding Manager',
+  client_admin: 'Client Admin',
+  client_member: 'Client Member',
+};
+
 export function formatRoleLabel(role: string) {
+  if (ROLE_LABELS[role]) return ROLE_LABELS[role];
   return role
     .split('_')
     .filter(Boolean)
@@ -51,9 +60,9 @@ export function formatRoleLabel(role: string) {
 }
 
 export const workspaceAccess = {
-  admin: ADMIN_ROLES,
-  accountManager: ACCOUNT_MANAGER_ROLES,
-  onboardingManager: ONBOARDING_MANAGER_ROLES,
-  viewer: VIEWER_ROLES,
+  medidoAdmin: ADMIN_ROLES,
+  clientAdmin: ACCOUNT_MANAGER_ROLES,
+  medidoOnboardingManager: ONBOARDING_MANAGER_ROLES,
+  clientMember: VIEWER_ROLES,
   client: CLIENT_ROLES,
 };

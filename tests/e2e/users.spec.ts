@@ -60,7 +60,7 @@ test.describe('users workspace', () => {
 
     await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
     await createUserCard.getByLabel('Email *').fill(email);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('viewer, onboarding_manager');
+    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member, medido_onboarding_manager');
     await createUserCard.getByRole('button', { name: 'Create User' }).click();
 
     await expect(page.getByRole('status')).toContainText('User created');
@@ -71,7 +71,7 @@ test.describe('users workspace', () => {
     await page.getByRole('button', { name: 'New User' }).click();
     await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
     await createUserCard.getByLabel('Email *').fill(email);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('viewer');
+    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member');
     await createUserCard.getByRole('button', { name: 'Create User' }).click();
 
     await expect(page.getByRole('status')).toContainText('User already exists');
@@ -87,7 +87,7 @@ test.describe('users workspace', () => {
 
     await createUserCard.getByLabel('Name *', { exact: true }).fill(api.uniqueName('broken-user'));
     await createUserCard.getByLabel('Email *').fill(`${api.uniqueName('broken-user')}@local.dev`);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('viewer, not_a_real_role');
+    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member, not_a_real_role');
     await createUserCard.getByRole('button', { name: 'Create User' }).click();
 
     await expect(page.getByRole('status')).toContainText('Validation failed');
@@ -98,13 +98,13 @@ test.describe('users workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const email = `${api.uniqueName('role-edit-user')}@local.dev`;
     const managedUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('role-edit-user'),
         email,
-        roles: ['viewer'],
+        roles: ['client_member'],
         is_active: true,
       },
       expectedStatus: 201,
@@ -115,16 +115,16 @@ test.describe('users workspace', () => {
     await page.getByPlaceholder('Search users by name or email').fill(email);
 
     const row = directory.locator('.list-row').filter({ hasText: email }).first();
-    await expect(row).toContainText('roles: viewer');
+    await expect(row).toContainText('roles: client_member');
 
     await row.getByRole('button', { name: 'Edit Roles' }).click();
     const editDialog = page.getByRole('dialog').filter({
       has: page.getByRole('heading', { name: 'Edit Roles' }),
     });
-    await editDialog.getByLabel('Roles (comma-separated)').fill('viewer, onboarding_manager');
+    await editDialog.getByLabel('Roles (comma-separated)').fill('client_member, medido_onboarding_manager');
     await editDialog.getByRole('button', { name: 'Save Roles' }).click();
     await expect(page.getByRole('status')).toContainText('Roles updated');
-    await expect(row).toContainText('onboarding_manager');
+    await expect(row).toContainText('medido_onboarding_manager');
 
     await row.getByRole('button', { name: 'Deactivate' }).click();
     await expect(page.getByRole('status')).toContainText('User deactivated');
@@ -136,7 +136,7 @@ test.describe('users workspace', () => {
 
     const refreshed = await adminApi.get<User>(`/users/${managedUser.user_id}`);
     expect(refreshed.is_active).toBe(true);
-    expect(refreshed.roles).toContain('onboarding_manager');
+    expect(refreshed.roles).toContain('medido_onboarding_manager');
   });
 
   test('requires ownership transfer before deactivating a user with active work', async ({
@@ -144,12 +144,12 @@ test.describe('users workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const sourceUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('transfer-source'),
         email: `${api.uniqueName('transfer-source')}@local.dev`,
-        roles: ['viewer'],
+        roles: ['client_member'],
         is_active: true,
       },
       expectedStatus: 201,
@@ -158,7 +158,7 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('transfer-target'),
         email: `${api.uniqueName('transfer-target')}@local.dev`,
-        roles: ['viewer'],
+        roles: ['client_member'],
         is_active: true,
       },
       expectedStatus: 201,
@@ -233,14 +233,14 @@ test.describe('users workspace', () => {
   });
 
   test('blocks inactive users from logging in', async ({ page, api }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const password = 'InactiveUser123!';
     const inactiveUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('inactive-login-user'),
         email: `${api.uniqueName('inactive-login-user')}@local.dev`,
         password,
-        roles: ['viewer'],
+        roles: ['client_member'],
         is_active: true,
       },
       expectedStatus: 201,

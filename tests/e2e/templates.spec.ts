@@ -48,10 +48,10 @@ test.describe('template, phase, and step management', () => {
   test('edits published template metadata by cloning into a new draft version', async ({
     page,
     adminSession,
-    onboardingManagerSession,
+    medidoOnboardingManagerSession,
     api,
   }) => {
-    const managerApi = await api.forRole('onboarding_manager');
+    const managerApi = await api.forRole('medido_onboarding_manager');
     const publishedTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('published-metadata-template'),
@@ -99,10 +99,10 @@ test.describe('template, phase, and step management', () => {
   test('shows a clear validation error when template metadata is invalid', async ({
     page,
     adminSession,
-    onboardingManagerSession,
+    medidoOnboardingManagerSession,
     api,
   }) => {
-    const managerApi = await api.forRole('onboarding_manager');
+    const managerApi = await api.forRole('medido_onboarding_manager');
     const draftTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('draft-metadata-template'),
@@ -144,10 +144,10 @@ test.describe('template, phase, and step management', () => {
   test('adds a phase, reuses a phase, creates a step, and reorders phases from template detail', async ({
     page,
     adminSession,
-    onboardingManagerSession,
+    medidoOnboardingManagerSession,
     api,
   }) => {
-    const managerApi = await api.forRole('onboarding_manager');
+    const managerApi = await api.forRole('medido_onboarding_manager');
     const sourceTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('source-template'),
@@ -243,7 +243,7 @@ test.describe('template, phase, and step management', () => {
     adminSession,
     api,
   }) => {
-    const managerApi = await api.forRole('onboarding_manager');
+    const managerApi = await api.forRole('medido_onboarding_manager');
     const catalogTemplateName = api.uniqueName('catalog-template');
     const catalogSourceName = api.uniqueName('catalog-source');
     const catalogPhaseName = api.uniqueName('catalog-phase');

@@ -31,7 +31,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('published-template'),
@@ -121,7 +121,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const firstTemplate = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('replacement-template-a'),
@@ -198,7 +198,7 @@ test.describe('client onboarding workspace', () => {
     adminSession,
     api,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
         name: api.uniqueName('status-template'),

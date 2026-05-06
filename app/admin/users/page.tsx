@@ -22,7 +22,7 @@ import {
 } from '../../../types';
 
 const PAGE_SIZE = 10;
-const defaultRoles = 'viewer';
+const defaultRoles = 'client_member';
 
 const defaultForm: CreateUserPayload & { roles_input: string } = {
   name: '',
@@ -30,7 +30,7 @@ const defaultForm: CreateUserPayload & { roles_input: string } = {
   password: '',
   is_active: true,
   roles_input: defaultRoles,
-  roles: ['viewer'],
+  roles: ['client_member'],
 };
 
 function parseRoles(input: string): string[] {
@@ -372,7 +372,7 @@ export default function UsersPage() {
               <input
                 value={form.roles_input}
                 onChange={(event) => setForm((prev) => ({ ...prev, roles_input: event.target.value }))}
-                placeholder="viewer, onboarding_manager"
+                placeholder="client_member, medido_onboarding_manager"
               />
             </label>
             <label className="checkbox-inline modal-checkbox">
@@ -406,7 +406,7 @@ export default function UsersPage() {
               required
               value={editRolesInput}
               onChange={(event) => setEditRolesInput(event.target.value)}
-              placeholder="viewer, onboarding_manager"
+              placeholder="client_member, medido_onboarding_manager"
             />
           </label>
           <div className="inline-actions modal-actions">

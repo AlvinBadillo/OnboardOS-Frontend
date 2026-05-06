@@ -8,14 +8,14 @@ type Client = {
   client_id: string;
 };
 
-test.describe('onboarding manager workspace controls', () => {
+test.describe('Medido Onboarding Manager workspace controls', () => {
   test('manages step owner, status, and blockers from the manager client workspace', async ({
     page,
     api,
-    onboardingManagerSession,
+    medidoOnboardingManagerSession,
   }) => {
-    const adminApi = await api.forRole('admin');
-    const managerApi = await api.forRole('onboarding_manager');
+    const adminApi = await api.forRole('medido_admin');
+    const managerApi = await api.forRole('medido_onboarding_manager');
 
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
@@ -57,7 +57,7 @@ test.describe('onboarding manager workspace controls', () => {
       expectedStatus: 201,
     });
 
-    await onboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
+    await medidoOnboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
     await expect(page.getByRole('heading', { name: /onboarding manager/i })).toBeVisible();
 
     const stepRow = page.locator('.list-row').filter({ has: page.getByRole('button', { name: 'Assign Owner' }) }).first();
@@ -75,7 +75,7 @@ test.describe('onboarding manager workspace controls', () => {
     await expect(page.getByRole('status')).toContainText('Blocker added');
 
     await page.locator('select').filter({ has: page.locator('option[value=\"resolved\"]') }).last().selectOption('resolved');
-    await page.getByPlaceholder('resolution notes').first().fill('Resolved by onboarding manager');
+    await page.getByPlaceholder('resolution notes').first().fill('Resolved by Medido Onboarding Manager');
     await page.getByRole('button', { name: 'Update Blocker' }).first().click();
     await expect(page.getByRole('status')).toContainText('Blocker status updated');
   });
@@ -83,9 +83,9 @@ test.describe('onboarding manager workspace controls', () => {
   test('surfaces backend 403 clearly for manager mutations', async ({
     page,
     api,
-    onboardingManagerSession,
+    medidoOnboardingManagerSession,
   }) => {
-    const adminApi = await api.forRole('admin');
+    const adminApi = await api.forRole('medido_admin');
 
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
@@ -122,7 +122,7 @@ test.describe('onboarding manager workspace controls', () => {
       expectedStatus: 201,
     });
 
-    await onboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
+    await medidoOnboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
     await page.route('**/api/backend/step-instances/*/status', async (route) => {
       await route.fulfill({
         status: 403,

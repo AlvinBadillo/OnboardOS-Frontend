@@ -12,15 +12,15 @@ export default function AccountManagerLayout({ children }: { children: ReactNode
           <div className="inline-actions spread">
             <div>
               <p className="eyebrow">Workspace</p>
-              <h2>Account Manager</h2>
-              <p className="muted">Reserved for account-level client operations.</p>
+              <h2>Client Admin</h2>
+              <p className="muted">Reserved for client-side administrative operations.</p>
             </div>
             <DevUserHeader profileHref="/account-manager/profile" />
           </div>
         </article>
         <ProtectedGate
-          allowedRoles={['admin', 'account_manager']}
-          title="This workspace is reserved for account managers."
+          allowedRoles={['medido_admin', 'client_admin']}
+          title="This workspace is reserved for Client Admin users."
           description="Use the workspace assigned to your account to continue."
         >
           {children}

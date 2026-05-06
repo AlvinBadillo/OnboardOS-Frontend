@@ -6,9 +6,9 @@ This document maps the current frontend repository after the auth/session and ro
 
 - Login and access control: `/login`, `/access-denied`
 - Admin workspace: `/admin`, `/admin/profile`
-- Account manager workspace: `/account-manager`, `/account-manager/profile`
-- Onboarding manager workspace: `/onboarding-manager`, `/onboarding-manager/profile`
-- Viewer workspace: `/viewers`, `/viewers/profile`
+- Client Admin workspace: `/account-manager`, `/account-manager/profile`
+- Medido Onboarding Manager workspace: `/onboarding-manager`, `/onboarding-manager/profile`
+- Client Member workspace: `/viewers`, `/viewers/profile`
 - Client directory and detail: `/admin/clients`, `/admin/clients/[client_id]`
 - Client-safe workspace: `/client`, `/client/[client_id]`
 - User management: `/admin/users`
@@ -66,12 +66,12 @@ This document maps the current frontend repository after the auth/session and ro
 - `app/client/layout.tsx`: client workspace shell, dev user provider, toast provider, protected gate.
 - `app/client/page.tsx`: working-user-to-client resolver with manual client ID fallback.
 - `app/client/[client_id]/page.tsx`: client-safe onboarding dashboard with progress, phase previews, step status updates, and blocker reporting.
-- `app/account-manager/page.tsx`: placeholder account manager workspace.
-- `app/account-manager/profile/page.tsx`: account manager profile and logout confirmation route.
-- `app/onboarding-manager/page.tsx`: onboarding manager workspace.
-- `app/onboarding-manager/profile/page.tsx`: onboarding manager profile and logout confirmation route.
-- `app/viewers/page.tsx`: placeholder viewer workspace.
-- `app/viewers/profile/page.tsx`: viewer profile and logout confirmation route.
+- `app/account-manager/page.tsx`: placeholder Client Admin workspace.
+- `app/account-manager/profile/page.tsx`: Client Admin profile and logout confirmation route.
+- `app/onboarding-manager/page.tsx`: Medido Onboarding Manager workspace.
+- `app/onboarding-manager/profile/page.tsx`: Medido Onboarding Manager profile and logout confirmation route.
+- `app/viewers/page.tsx`: placeholder Client Member workspace.
+- `app/viewers/profile/page.tsx`: Client Member profile and logout confirmation route.
 
 ## Components
 

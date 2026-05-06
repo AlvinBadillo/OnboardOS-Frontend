@@ -10,7 +10,7 @@ This repository provides a Docker-based Next.js setup for local frontend develop
 - Docker-based local development with hot reload via volumes
 - Same-origin backend proxy through `/api/backend/*`
 - Local email/password login backed by HttpOnly session cookies
-- Role-routed workspaces for `admin`, `account_manager`, `onboarding_manager`, and `viewer`
+- Role-routed workspaces for Medido-side `medido_admin` and `medido_onboarding_manager`, plus client-side `client_admin` and `client_member`
 - Per-workspace profile pages with logout confirmation
 - Dev-only `X-User-Id` fallback, isolated behind `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`
 - Admin UI for clients, users, onboarding templates, phase templates, step templates, onboarding instances, step owners, and blockers
@@ -26,10 +26,12 @@ This repository provides a Docker-based Next.js setup for local frontend develop
 - Login posts credentials to `/api/backend/auth/login` and restores session state through `/api/backend/auth/me`.
 - Protected routes use the authenticated backend identity, not a client-provided user ID in production.
 - Workspace routing is role-aware:
-  - `admin` -> `/admin`
-  - `account_manager` -> `/account-manager`
-  - `onboarding_manager` -> `/onboarding-manager`
-  - `viewer` -> `/viewers`
+  - `medido_admin` -> `/admin`
+  - `client_admin` -> `/account-manager`
+  - `medido_onboarding_manager` -> `/onboarding-manager`
+  - `client_member` -> `/viewers`
+- Medido-side roles are `medido_admin` and `medido_onboarding_manager`.
+- Client-side roles are `client_admin` and `client_member`; client-side users should be scoped by `client_id`.
 - Each workspace exposes a profile route for account details and logout:
   - `/admin/profile`
   - `/account-manager/profile`
@@ -257,17 +259,19 @@ Add these vars to `.env.local` before running browser tests:
 PLAYWRIGHT_BASE_URL=http://localhost:3000
 PLAYWRIGHT_API_BASE_URL=http://localhost:3000/api/backend
 PLAYWRIGHT_DATABASE_URL=postgres://onboarding:onboarding@localhost:5432/onboarding?sslmode=disable
-PW_ADMIN_EMAIL=seed.admin@local.dev
-PW_ADMIN_PASSWORD=SeedUser123!
-PW_ACCOUNT_MANAGER_EMAIL=seed.account.manager@local.dev
-PW_ACCOUNT_MANAGER_PASSWORD=SeedUser123!
-PW_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
-PW_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
-PW_VIEWER_EMAIL=seed.viewer@local.dev
-PW_VIEWER_PASSWORD=SeedUser123!
+PW_MEDIDO_ADMIN_EMAIL=seed.admin@local.dev
+PW_MEDIDO_ADMIN_PASSWORD=SeedUser123!
+PW_CLIENT_ADMIN_EMAIL=seed.account.manager@local.dev
+PW_CLIENT_ADMIN_PASSWORD=SeedUser123!
+PW_MEDIDO_ONBOARDING_MANAGER_EMAIL=seed.onboarding.manager@local.dev
+PW_MEDIDO_ONBOARDING_MANAGER_PASSWORD=SeedUser123!
+PW_CLIENT_MEMBER_EMAIL=seed.viewer@local.dev
+PW_CLIENT_MEMBER_PASSWORD=SeedUser123!
 ```
 
 Notes:
+
+- Legacy `PW_ADMIN_*`, `PW_ACCOUNT_MANAGER_*`, `PW_ONBOARDING_MANAGER_*`, and `PW_VIEWER_*` variables still work as Playwright fallbacks.
 
 - Email/password role credentials are preferred for browser tests.
 - `PW_*_USER_ID` values remain available only as a dev-auth fallback when `NEXT_PUBLIC_DEV_AUTH_ENABLED=true`.

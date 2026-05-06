@@ -705,13 +705,13 @@ export default function OnboardingManagerPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading onboarding manager workspace..." />;
+  if (loading) return <LoadingState label="Loading Medido Onboarding Manager workspace..." />;
 
   return (
     <section className="stack">
       <AdminPageIntro
         label="Role Workspace"
-        title="Onboarding Manager"
+        title="Medido Onboarding Manager"
         description="Monitor every client onboarding status and reassign live task ownership from one queue."
         pulse
         actions={(

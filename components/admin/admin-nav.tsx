@@ -11,13 +11,13 @@ const links: Array<{
   description: string;
   roles?: string[];
 }> = [
-  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['admin', 'account_manager', 'onboarding_manager'] },
-  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['admin', 'account_manager', 'onboarding_manager'] },
-  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['admin', 'account_manager', 'onboarding_manager'] },
-  { href: '/onboarding-manager', label: 'Onboarding Manager', description: 'Cross-client status and assignments', roles: ['admin', 'account_manager', 'onboarding_manager'] },
-  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['admin', 'onboarding_manager'] },
-  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['admin', 'onboarding_manager'] },
-  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['admin', 'onboarding_manager'] },
+  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager', label: 'Medido Onboarding Manager', description: 'Cross-client status and assignments', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
 ];
 
 export default function AdminNav() {
@@ -36,7 +36,7 @@ export default function AdminNav() {
     <aside className="sidebar">
       <div className="sidebar-brand">
         <p className="sidebar-brand-eyebrow">Workspace</p>
-        <p className="sidebar-brand-title">Onboarding Admin</p>
+        <p className="sidebar-brand-title">Medido Admin</p>
       </div>
       <p className="sidebar-title">Navigation</p>
       <nav className="sidebar-nav">

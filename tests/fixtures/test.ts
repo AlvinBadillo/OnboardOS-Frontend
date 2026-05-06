@@ -4,18 +4,18 @@ import { ApiHelper } from './api';
 import { PlaywrightDataCleaner } from './cleanup';
 import {
   type RoleSession,
-  createAccountManagerSession,
   createAdminSession,
-  createOnboardingManagerSession,
-  createViewerSession,
+  createClientAdminSession,
+  createClientMemberSession,
+  createMedidoOnboardingManagerSession,
 } from './auth';
 
 type Fixtures = {
   api: ApiHelper;
   adminSession: RoleSession;
-  accountManagerSession: RoleSession;
-  onboardingManagerSession: RoleSession;
-  viewerSession: RoleSession;
+  clientAdminSession: RoleSession;
+  medidoOnboardingManagerSession: RoleSession;
+  clientMemberSession: RoleSession;
 };
 
 export const test = base.extend<Fixtures>({
@@ -42,14 +42,14 @@ export const test = base.extend<Fixtures>({
   adminSession: async ({}, use) => {
     await use(createAdminSession());
   },
-  accountManagerSession: async ({}, use) => {
-    await use(createAccountManagerSession());
+  clientAdminSession: async ({}, use) => {
+    await use(createClientAdminSession());
   },
-  onboardingManagerSession: async ({}, use) => {
-    await use(createOnboardingManagerSession());
+  medidoOnboardingManagerSession: async ({}, use) => {
+    await use(createMedidoOnboardingManagerSession());
   },
-  viewerSession: async ({}, use) => {
-    await use(createViewerSession());
+  clientMemberSession: async ({}, use) => {
+    await use(createClientMemberSession());
   },
 });
 

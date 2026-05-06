@@ -2,10 +2,10 @@ import { expect, test } from '../fixtures/test';
 
 const authUser = {
   user_id: '11111111-1111-1111-1111-111111111111',
-  name: 'Admin User',
+  name: 'Medido Admin User',
   email: 'admin@example.com',
   is_active: true,
-  roles: ['admin'],
+  roles: ['medido_admin'],
   client_id: null,
 };
 
@@ -73,13 +73,13 @@ test.describe('login and session flow', () => {
     await page.getByRole('button', { name: /log in/i }).click();
 
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { name: 'Onboarding Admin' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Medido Admin' })).toBeVisible();
     await expect(page.getByText('admin@example.com')).toBeVisible();
-    await expect(page.getByRole('link', { name: /admin user/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Medido Admin user/i })).toBeVisible();
 
-    await page.getByRole('link', { name: /admin user/i }).click();
+    await page.getByRole('link', { name: /Medido Admin user/i }).click();
     await expect(page).toHaveURL(/\/admin\/profile$/);
-    await expect(page.getByRole('heading', { name: 'Admin User' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Medido Admin User' })).toBeVisible();
 
     await page.getByRole('button', { name: /^log out$/i }).click();
     await expect(page.getByRole('heading', { name: 'Confirm logout' })).toBeVisible();

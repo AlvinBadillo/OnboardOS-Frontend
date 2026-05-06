@@ -12,6 +12,7 @@ type ProtectedGateProps = {
   allowedRoles: string[];
   title: string;
   description: string;
+  allowClientLinkedUser?: boolean;
   autoRedirectToLogin?: boolean;
 };
 
@@ -20,12 +21,13 @@ export default function ProtectedGate({
   allowedRoles,
   title,
   description,
+  allowClientLinkedUser = false,
   autoRedirectToLogin = false,
 }: ProtectedGateProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { initialized, isAuthenticated, user, logout } = useAuth();
-  const allowed = canAccessWorkspace(user, allowedRoles);
+  const allowed = canAccessWorkspace(user, allowedRoles, { allowClientLinkedUser });
 
   useEffect(() => {
     if (!initialized || !isAuthenticated || allowed || pathname === '/access-denied') return;
