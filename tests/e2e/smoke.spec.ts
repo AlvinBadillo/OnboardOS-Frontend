@@ -36,6 +36,9 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/account-manager$/);
     await expect(page.getByRole('heading', { name: 'Client Admin' }).first()).toBeVisible();
+    await expect(page.getByText('Client Workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboarding Instance' })).toBeVisible();
+    await expect(page.getByText('Placeholder workspace for Client Admin accounts')).toHaveCount(0);
   });
 
   test('loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user', async ({

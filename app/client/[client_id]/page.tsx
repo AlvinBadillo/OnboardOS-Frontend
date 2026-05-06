@@ -74,8 +74,7 @@ function isActionableStepStatus(value: string) {
   return ['not_started', 'in_progress', 'completed'].includes(value);
 }
 
-export default function ClientDashboardPage() {
-  const { client_id } = useParams<{ client_id: string }>();
+export function ClientDashboard({ clientId }: { clientId: string }) {
   const { userId } = useDevUser();
   const { notify } = useToast();
 
@@ -217,7 +216,7 @@ export default function ClientDashboardPage() {
       try {
         let row: Client | null = null;
         try {
-          row = await apiRequest<Client>({ path: `/clients/${client_id}`, userId });
+          row = await apiRequest<Client>({ path: `/clients/${clientId}`, userId });
         } catch {
           row = null;
         }
@@ -233,10 +232,10 @@ export default function ClientDashboardPage() {
           instances = [];
         }
 
-        const fallbackClientFromInstance = instances.find((item) => item.client_id === client_id);
+        const fallbackClientFromInstance = instances.find((item) => item.client_id === clientId);
         const resolvedClient: Client | null = row || (fallbackClientFromInstance ? {
-          client_id,
-          name: fallbackClientFromInstance.client_name || `Client ${client_id.slice(0, 8)}`,
+          client_id: clientId,
+          name: fallbackClientFromInstance.client_name || `Client ${clientId.slice(0, 8)}`,
           status: 'active',
         } : null);
 
@@ -245,7 +244,7 @@ export default function ClientDashboardPage() {
 
         const assignedInstances = instances.filter(
           (item) =>
-            item.client_id === client_id ||
+            item.client_id === clientId ||
             Boolean(resolvedClient?.name) && (item.client_name || '').toLowerCase() === (resolvedClient?.name || '').toLowerCase(),
         );
 
@@ -276,7 +275,7 @@ export default function ClientDashboardPage() {
     }
 
     load();
-  }, [client_id, userId, notify]);
+  }, [clientId, userId, notify]);
 
   async function updateStepStatus(step: StepInstance) {
     const newStatus = statusInputs[step.step_instance_id];
@@ -893,4 +892,9 @@ export default function ClientDashboardPage() {
         )}
     </section>
   );
+}
+
+export default function ClientDashboardPage() {
+  const { client_id } = useParams<{ client_id: string }>();
+  return <ClientDashboard clientId={client_id} />;
 }

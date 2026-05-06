@@ -6,9 +6,74 @@ type OnboardingTemplate = {
 
 type Client = {
   client_id: string;
+  name?: string;
+};
+
+type OnboardingInstance = {
+  instance_id: string;
 };
 
 test.describe('Medido Onboarding Manager workspace controls', () => {
+  test('reveals the latest pipeline from the manager queue', async ({
+    page,
+    api,
+    medidoOnboardingManagerSession,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const clientName = api.uniqueName('mgr-queue-client');
+
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('mgr-queue-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Kickoff',
+            tasks: [{ name: 'Queue Pipeline Step', is_mandatory: true }],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: clientName,
+        business_email: `${api.uniqueName('mgr-queue-client')}@local.dev`,
+        primary_contact_name: 'Queue Contact',
+        primary_contact_email: `${api.uniqueName('mgr-queue-contact')}@local.dev`,
+        phone_number: '+1 787 555 0777',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+
+    await adminApi.post<OnboardingInstance>('/onboarding-instances', {
+      body: {
+        client_id: client.client_id,
+        template_id: template.template_id,
+      },
+      expectedStatus: 201,
+    });
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager');
+    await page.getByPlaceholder('Search client name, ID, or onboarding status').fill(clientName);
+    await page.getByRole('button', { name: 'View Latest Pipeline' }).click();
+
+    const pipelineSection = page.locator('article.card').filter({
+      has: page.getByRole('heading', { name: 'Task Ownership Control' }),
+    });
+    await expect(pipelineSection).toContainText(client.client_id);
+    await expect(pipelineSection).toContainText('Queue Pipeline Step');
+    await expect.poll(async () =>
+      pipelineSection.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return box.top >= 0 && box.top < window.innerHeight * 0.35;
+      }),
+    ).toBe(true);
+  });
+
   test('manages step owner, status, and blockers from the manager client workspace', async ({
     page,
     api,

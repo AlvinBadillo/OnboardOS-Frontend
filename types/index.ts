@@ -100,6 +100,7 @@ export type CreateUserPayload = {
   email: string;
   password?: string;
   is_active?: boolean;
+  client_id?: string;
   roles?: string[];
 };
 

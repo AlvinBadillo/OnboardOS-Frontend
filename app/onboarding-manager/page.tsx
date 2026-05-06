@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../../components/admin/admin-primitives';
 import { useDevUser } from '../../components/providers/dev-user-context';
@@ -90,6 +90,7 @@ function sortInstancesByStartDate(instances: OnboardingInstance[]) {
 export default function OnboardingManagerPage() {
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const pipelineSectionRef = useRef<HTMLElement | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [pipelineLoading, setPipelineLoading] = useState(false);
@@ -250,6 +251,12 @@ export default function OnboardingManagerPage() {
     [clientRows],
   );
 
+  function revealPipelineSection() {
+    window.requestAnimationFrame(() => {
+      pipelineSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   async function loadInstanceDetail(instanceLookup: string, options?: { silent?: boolean }) {
     const lookup = instanceLookup.trim();
     if (!lookup) {
@@ -274,6 +281,11 @@ export default function OnboardingManagerPage() {
     } finally {
       setPipelineLoading(false);
     }
+  }
+
+  async function viewLatestPipeline(instance: OnboardingInstance) {
+    await loadInstanceDetail(onboardingLookupValue(instance));
+    revealPipelineSection();
   }
 
   async function load() {
@@ -849,7 +861,7 @@ export default function OnboardingManagerPage() {
                 <button
                   className="button button-secondary"
                   type="button"
-                  onClick={() => loadInstanceDetail(onboardingLookupValue(latestInstance))}
+                  onClick={() => viewLatestPipeline(latestInstance)}
                 >
                   View Latest Pipeline
                 </button>
@@ -866,7 +878,7 @@ export default function OnboardingManagerPage() {
         <Pagination offset={offset} limit={DIRECTORY_PAGE_SIZE} hasNextPage={hasNextPage} onChangeOffset={setOffset} />
       </article>
 
-      <article className="card workspace-section">
+      <article ref={pipelineSectionRef} className="card workspace-section">
         <div className="inline-actions spread">
           <div>
             <h3>Task Ownership Control</h3>

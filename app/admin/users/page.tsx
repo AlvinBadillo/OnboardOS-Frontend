@@ -12,6 +12,7 @@ import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
 import {
   ApiError,
+  Client,
   CreateUserPayload,
   SetUserActivePayload,
   TransferUserWorkPayload,
@@ -28,12 +29,14 @@ const userTypeOptions = [
   { value: 'client_admin', label: 'Client Admin' },
   { value: 'client_member', label: 'Client Member' },
 ];
+const clientLinkedRoles = new Set(['client_admin', 'client_member']);
 
 const defaultForm: CreateUserPayload & { role: string } = {
   name: '',
   email: '',
   password: '',
   is_active: true,
+  client_id: '',
   role: 'client_member',
   roles: ['client_member'],
 };
@@ -44,6 +47,7 @@ export default function UsersPage() {
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<User[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState(defaultForm);
@@ -59,6 +63,7 @@ export default function UsersPage() {
 
   const hasNextPage = rows.length === PAGE_SIZE;
   const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
+  const selectedCreateRoleRequiresClient = clientLinkedRoles.has(form.role);
   const isAdminUser = useMemo(() => (user?.roles || []).includes('medido_admin'), [user?.roles]);
   const createRoleOptions = useMemo(() => {
     const roles = new Set(user?.roles || []);
@@ -74,6 +79,31 @@ export default function UsersPage() {
     const fallback = createRoleOptions[0]?.value || 'client_member';
     setForm((prev) => ({ ...prev, role: fallback, roles: [fallback] }));
   }, [createRoleOptions, form.role]);
+
+  useEffect(() => {
+    async function loadClients() {
+      try {
+        const result = await apiRequest<Client[]>({
+          path: '/clients',
+          userId,
+          query: { limit: 200, offset: 0 },
+        });
+        setClients(result);
+        setForm((prev) => {
+          if (!clientLinkedRoles.has(prev.role) || prev.client_id || result.length === 0) return prev;
+          return { ...prev, client_id: result[0].client_id };
+        });
+      } catch {
+        setClients([]);
+      }
+    }
+
+    if (!userId) {
+      setClients([]);
+      return;
+    }
+    loadClients();
+  }, [userId]);
 
   async function load() {
     setLoading(true);
@@ -107,9 +137,16 @@ export default function UsersPage() {
       is_active: form.is_active,
       roles: [selectedRole],
     };
+    if (clientLinkedRoles.has(selectedRole)) {
+      payload.client_id = (form.client_id || '').trim();
+    }
 
     if (!payload.name || !payload.email || !selectedRole) {
       notify({ kind: 'info', title: 'Missing fields', description: 'Name, email, and user type are required.' });
+      return;
+    }
+    if (clientLinkedRoles.has(selectedRole) && !payload.client_id) {
+      notify({ kind: 'info', title: 'Missing client', description: 'Client Admin and Client Member users must be assigned to a client.' });
       return;
     }
 
@@ -125,7 +162,7 @@ export default function UsersPage() {
         title: 'User created',
         description: `${created.name} (${created.email})`,
       });
-      setForm(defaultForm);
+      setForm({ ...defaultForm, role: createRoleOptions[0]?.value || defaultForm.role, roles: [createRoleOptions[0]?.value || defaultForm.role], client_id: clients[0]?.client_id || '' });
       setCreateOpen(false);
       await load();
     } catch (error) {
@@ -356,7 +393,7 @@ export default function UsersPage() {
         description="Keep the operator directory clean and role-aware without sacrificing the page layout."
         onClose={() => {
           setCreateOpen(false);
-          setForm(defaultForm);
+          setForm({ ...defaultForm, role: createRoleOptions[0]?.value || defaultForm.role, roles: [createRoleOptions[0]?.value || defaultForm.role], client_id: clients[0]?.client_id || '' });
         }}
       >
         <form className="stack" onSubmit={createUser}>
@@ -384,13 +421,36 @@ export default function UsersPage() {
               <select
                 required
                 value={form.role}
-                onChange={(event) => setForm((prev) => ({ ...prev, role: event.target.value, roles: [event.target.value] }))}
+                onChange={(event) => {
+                  const role = event.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    role,
+                    roles: [role],
+                    client_id: clientLinkedRoles.has(role) ? (prev.client_id || clients[0]?.client_id || '') : '',
+                  }));
+                }}
               >
                 {createRoleOptions.map((item) => (
                   <option key={item.value} value={item.value}>{item.label}</option>
                 ))}
               </select>
             </label>
+            {selectedCreateRoleRequiresClient ? (
+              <label className="field">
+                <span>Client *</span>
+                <select
+                  required
+                  value={form.client_id || ''}
+                  onChange={(event) => setForm((prev) => ({ ...prev, client_id: event.target.value }))}
+                >
+                  <option value="" disabled>Select client</option>
+                  {clients.map((client) => (
+                    <option key={client.client_id} value={client.client_id}>{client.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <label className="checkbox-inline modal-checkbox">
               <input
                 type="checkbox"

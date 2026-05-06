@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -8,7 +7,7 @@ import { AdminPageIntro } from '../../components/admin/admin-primitives';
 import { useDevUser } from '../../components/providers/dev-user-context';
 import { EmptyState, LoadingState } from '../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../lib/api';
-import { OnboardingInstance, User } from '../../types';
+import { User } from '../../types';
 
 type UserWithClientRelation = User & {
   client?: { client_id?: string | null } | null;
@@ -32,7 +31,6 @@ export default function ClientLandingPage() {
   const [loading, setLoading] = useState(false);
   const [resolvedClientId, setResolvedClientId] = useState('');
   const [lookupError, setLookupError] = useState('');
-  const [manualClientId, setManualClientId] = useState('');
   const [autoNavigatedClientId, setAutoNavigatedClientId] = useState('');
 
   const isReadyForOpen = useMemo(() => resolvedClientId.length > 0, [resolvedClientId]);
@@ -81,10 +79,10 @@ export default function ClientLandingPage() {
             userId,
             query: { search: userId, limit: 20, offset: 0 },
           });
-          const match = rows.find((row) => row.user_id === userId) || rows[0];
-          const fallbackClientID = extractClientID(match);
-          if (fallbackClientID) {
-            setResolvedClientId(fallbackClientID);
+          const match = rows.find((row) => row.user_id === userId);
+          const directoryClientID = extractClientID(match);
+          if (directoryClientID) {
+            setResolvedClientId(directoryClientID);
             return;
           }
         } catch (error) {
@@ -92,28 +90,12 @@ export default function ClientLandingPage() {
         }
 
         if (primaryLookupError || directoryLookupError) {
-          // Role-safe fallback for client users: infer client_id from accessible onboarding instances.
-          try {
-            const instances = await apiRequest<OnboardingInstance[]>({
-              path: '/onboarding-instances',
-              userId,
-              query: { limit: 10, offset: 0 },
-            });
-            const firstClientID = (instances[0]?.client_id || '').trim();
-            if (firstClientID) {
-              setResolvedClientId(firstClientID);
-              return;
-            }
-          } catch {
-            // Keep the original auth/lookup error below if this also fails.
-          }
-
           const msg = normalizeErrorMessage(primaryLookupError || directoryLookupError);
           setLookupError(msg.description || msg.title);
           return;
         }
 
-        setLookupError('This user is not linked to a client record yet.');
+        setLookupError('This client user is invalid because it is not linked to a client record.');
       } catch (error) {
         const msg = normalizeErrorMessage(error);
         setLookupError(msg.description || msg.title);
@@ -132,24 +114,14 @@ export default function ClientLandingPage() {
         title="Client Login"
         description="Use the Working User input above. We resolve the client relation from that user and open the client dashboard."
         actions={(
-          <>
-            <button
-              className="button button-primary"
-              type="button"
-              disabled={!isReadyForOpen}
-              onClick={() => router.push(`/client/${resolvedClientId}`)}
-            >
-              Open My Dashboard
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={!manualClientId.trim()}
-              onClick={() => router.push(`/client/${manualClientId.trim()}`)}
-            >
-              Open By Client ID
-            </button>
-          </>
+          <button
+            className="button button-primary"
+            type="button"
+            disabled={!isReadyForOpen}
+            onClick={() => router.push(`/client/${resolvedClientId}`)}
+          >
+            Open My Dashboard
+          </button>
         )}
       />
 
@@ -167,9 +139,6 @@ export default function ClientLandingPage() {
               <button className="button button-primary" type="button" onClick={() => router.push(`/client/${resolvedClientId}`)}>
                 Continue To Dashboard
               </button>
-              <Link href={`/client/${resolvedClientId}`} className="button button-secondary">
-                Open In New Navigation
-              </Link>
             </div>
           </div>
         ) : null}
@@ -181,31 +150,10 @@ export default function ClientLandingPage() {
             </p>
           </article>
         ) : null}
-        <div className="panel subtle stack-sm">
-          <p className="row-title">Manual fallback</p>
-          <p className="muted">If relation lookup fails, paste a client_id and open directly.</p>
-          <div className="inline-actions">
-            <input
-              className="search-input"
-              style={{ minWidth: 300 }}
-              placeholder="client_id"
-              value={manualClientId}
-              onChange={(event) => setManualClientId(event.target.value)}
-            />
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={!manualClientId.trim()}
-              onClick={() => router.push(`/client/${manualClientId.trim()}`)}
-            >
-              Open Client Route
-            </button>
-          </div>
-        </div>
       </article>
 
       <article className="card workspace-section">
-        <EmptyState label="Need direct access? Use /client/&lt;client_id&gt; for manual route entry." />
+        <EmptyState label="Client users must have a client_id assignment before the workspace can open." />
       </article>
     </section>
   );
