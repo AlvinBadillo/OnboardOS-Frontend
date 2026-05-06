@@ -13,6 +13,7 @@ const links: Array<{
   roles?: string[];
 }> = [
   { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/users', label: 'Users', description: 'Create non-admin operators', roles: ['medido_admin', 'medido_onboarding_manager'] },
 ];
 
 export default function ManagerNav() {
@@ -23,7 +24,7 @@ export default function ManagerNav() {
   const visibleLinks = links.filter((item) => !item.roles || item.roles.some((role) => roleSet.has(role)));
 
   function isActive(href: string) {
-    if (href === '/onboarding-manager') return pathname === href || pathname.startsWith('/onboarding-manager/');
+    if (href === '/onboarding-manager') return pathname === href;
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 

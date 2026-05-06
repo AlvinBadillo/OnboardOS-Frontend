@@ -1995,6 +1995,7 @@ export default function ClientDetailPage() {
                           <div className="inline-actions">
                             <CopyIdButton value={step.step_instance_id} />
                             <select
+                              className="client-step-status-select"
                               value={statusInputs[step.step_instance_id] ?? step.status}
                               onChange={(event) =>
                                 setStatusInputs((prev) => ({

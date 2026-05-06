@@ -7,6 +7,7 @@ import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
 import CopyIdButton from '../../../components/ui/copy-id-button';
+import Modal from '../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
 import { StepTemplate } from '../../../types';
@@ -24,6 +25,22 @@ export default function StepCatalogPage() {
   const [editMandatory, setEditMandatory] = useState(true);
   const [editRequiresApproval, setEditRequiresApproval] = useState(false);
   const [editRequiresAttachment, setEditRequiresAttachment] = useState(false);
+
+  function closeEditor() {
+    setEditingId('');
+    setEditName('');
+    setEditMandatory(true);
+    setEditRequiresApproval(false);
+    setEditRequiresAttachment(false);
+  }
+
+  function openEditor(item: StepTemplate) {
+    setEditingId(item.step_template_id);
+    setEditName(item.name);
+    setEditMandatory(item.is_mandatory);
+    setEditRequiresApproval(item.requires_approval);
+    setEditRequiresAttachment(item.requires_attachment);
+  }
 
   async function load() {
     setLoading(true);
@@ -46,6 +63,11 @@ export default function StepCatalogPage() {
   async function saveEdit(event: FormEvent) {
     event.preventDefault();
     if (!editingId) return;
+    const name = editName.trim();
+    if (!name) {
+      notify({ kind: 'info', title: 'Name required', description: 'Enter a step template name before saving.' });
+      return;
+    }
 
     try {
       await apiRequest({
@@ -53,15 +75,15 @@ export default function StepCatalogPage() {
         method: 'PATCH',
         userId,
         body: {
-          name: editName,
+          name,
           is_mandatory: editMandatory,
           requires_approval: editRequiresApproval,
           requires_attachment: editRequiresAttachment,
         },
       });
       notify({ kind: 'success', title: 'Step template updated' });
-      setEditingId('');
-      load();
+      closeEditor();
+      await load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -133,43 +155,32 @@ export default function StepCatalogPage() {
             <div className="inline-actions">
               <CopyIdButton value={item.step_template_id} />
               <Link href={`/admin/phases/${item.phase_template_id}`} className="button button-ghost">Jump to Phase</Link>
-              <button className="button button-ghost" type="button" onClick={() => {
-                setEditingId(item.step_template_id);
-                setEditName(item.name);
-                setEditMandatory(item.is_mandatory);
-                setEditRequiresApproval(item.requires_approval);
-                setEditRequiresAttachment(item.requires_attachment);
-              }}>Edit</button>
+              <button className="button button-ghost" type="button" onClick={() => openEditor(item)}>Edit</button>
               <button className="button button-ghost" type="button" onClick={() => deleteStep(item.step_template_id)}>Delete</button>
             </div>
           </div>
         ))}
       </article>
 
-      {editingId ? (
-        <article className="card workspace-section">
-          <div className="workspace-section-header">
-            <div className="workspace-section-heading">
-              <h3>Edit Step Template</h3>
-              <p className="workspace-section-copy">
-                Adjust the reusable step metadata here and the phase catalog will reflect it immediately.
-              </p>
-            </div>
+      <Modal
+        open={Boolean(editingId)}
+        title="Edit Step Template"
+        description="Adjust the reusable step metadata and the phase catalog will reflect it immediately."
+        onClose={closeEditor}
+      >
+        <form className="stack" onSubmit={saveEdit}>
+          <label className="field"><span>Name</span><input required value={editName} onChange={(e) => setEditName(e.target.value)} /></label>
+          <div className="checkbox-row">
+            <label><input type="checkbox" checked={editMandatory} onChange={(e) => setEditMandatory(e.target.checked)} /> Mandatory</label>
+            <label><input type="checkbox" checked={editRequiresApproval} onChange={(e) => setEditRequiresApproval(e.target.checked)} /> Requires Approval</label>
+            <label><input type="checkbox" checked={editRequiresAttachment} onChange={(e) => setEditRequiresAttachment(e.target.checked)} /> Requires Attachment</label>
           </div>
-          <form className="stack" onSubmit={saveEdit}>
-            <label className="field"><span>Name</span><input value={editName} onChange={(e) => setEditName(e.target.value)} /></label>
-            <div className="checkbox-row">
-              <label><input type="checkbox" checked={editMandatory} onChange={(e) => setEditMandatory(e.target.checked)} /> Mandatory</label>
-              <label><input type="checkbox" checked={editRequiresApproval} onChange={(e) => setEditRequiresApproval(e.target.checked)} /> Requires Approval</label>
-              <label><input type="checkbox" checked={editRequiresAttachment} onChange={(e) => setEditRequiresAttachment(e.target.checked)} /> Requires Attachment</label>
-            </div>
-            <div className="inline-actions">
-              <button className="button button-primary" type="submit">Save</button>
-              <button className="button button-secondary" type="button" onClick={() => setEditingId('')}>Cancel</button>
-            </div>
-          </form>
-        </article>
-      ) : null}
+          <div className="inline-actions">
+            <button className="button button-primary" type="submit">Save</button>
+            <button className="button button-secondary" type="button" onClick={closeEditor}>Cancel</button>
+          </div>
+        </form>
+      </Modal>
     </section>
   );
 }

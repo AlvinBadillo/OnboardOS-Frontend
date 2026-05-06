@@ -325,12 +325,14 @@ test.describe('template, phase, and step management', () => {
     await page.goto('/admin/steps');
     await page.getByPlaceholder('Search step/template/phase').fill(stepOneName);
     await page.getByRole('button', { name: 'Edit' }).first().click();
-    const editStepCard = page
-      .locator('article.card')
-      .filter({ has: page.getByRole('heading', { name: 'Edit Step Template' }) });
-    await editStepCard.getByLabel('Name', { exact: true }).fill(editedStepName);
-    await editStepCard.getByRole('button', { name: 'Save' }).click();
+    const editStepDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Edit Step Template' }),
+    });
+    await expect(editStepDialog).toBeVisible();
+    await editStepDialog.getByLabel('Name', { exact: true }).fill(editedStepName);
+    await editStepDialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status')).toContainText('Step template updated');
+    await expect(editStepDialog).toBeHidden();
 
     await page.getByPlaceholder('Search step/template/phase').fill(editedStepName);
     await page.getByRole('link', { name: 'Jump to Phase' }).first().click();

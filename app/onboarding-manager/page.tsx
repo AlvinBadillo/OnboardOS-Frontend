@@ -959,6 +959,7 @@ export default function OnboardingManagerPage() {
                   <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                     <CopyIdButton value={step.step_instance_id} />
                     <select
+                      className="client-step-status-select"
                       value={statusInputs[step.step_instance_id] ?? step.status}
                       onChange={(event) =>
                         setStatusInputs((prev) => ({
