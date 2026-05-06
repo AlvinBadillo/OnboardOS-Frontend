@@ -20,6 +20,7 @@ type OnboardingInstance = {
 
 test.describe('Medido Onboarding Manager workspace controls', () => {
   test('preserves template descriptions as instance instructions while notes persist separately', async ({
+    browser,
     page,
     api,
     adminSession,
@@ -68,35 +69,39 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
       expectedStatus: 201,
     });
 
-    await adminSession.goto(page, '/admin/clients');
+    await page.goto('/admin/clients');
     await page.getByLabel('Published template').selectOption(template!.template_id);
     await page.getByPlaceholder('Search clients by name').fill(clientName);
     const clientRow = page.locator('.list-row').filter({ hasText: clientName }).first();
     await clientRow.getByRole('button', { name: 'Start Onboarding' }).click();
     await expect(page.getByRole('status')).toContainText('Onboarding started');
 
-    await page.context().clearCookies();
-    await medidoOnboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
-    const stepRow = page.locator('.list-row').filter({ hasText: stepName }).first();
-    await expect(stepRow).toContainText(stepDescription);
+    const managerPage = await browser.newPage();
+    try {
+      await medidoOnboardingManagerSession.goto(managerPage, `/onboarding-manager/clients/${client.client_id}`);
+      const stepRow = managerPage.locator('.list-row').filter({ hasText: stepName }).first();
+      await expect(stepRow).toContainText(stepDescription);
 
-    await stepRow.getByLabel('Task Notes').fill(runtimeNotes);
-    await stepRow.getByRole('button', { name: 'Save Notes' }).click();
-    await expect(page.getByRole('status')).toContainText('Task notes saved');
-    await expect(stepRow).toContainText(stepDescription);
-    await expect(stepRow).toContainText(runtimeNotes);
+      await stepRow.getByLabel('Task Notes').fill(runtimeNotes);
+      await stepRow.getByRole('button', { name: 'Save Notes' }).click();
+      await expect(managerPage.getByRole('status')).toContainText('Task notes saved');
+      await expect(stepRow).toContainText(stepDescription);
+      await expect(stepRow).toContainText(runtimeNotes);
 
-    await page.reload();
-    const reloadedStepRow = page.locator('.list-row').filter({ hasText: stepName }).first();
-    await expect(reloadedStepRow).toContainText(stepDescription);
-    await expect(reloadedStepRow).toContainText(runtimeNotes);
-    await expect(reloadedStepRow).not.toContainText(`Description: ${runtimeNotes}`);
+      await managerPage.reload();
+      const reloadedStepRow = managerPage.locator('.list-row').filter({ hasText: stepName }).first();
+      await expect(reloadedStepRow).toContainText(stepDescription);
+      await expect(reloadedStepRow).toContainText(runtimeNotes);
+      await expect(reloadedStepRow).not.toContainText(`Description: ${runtimeNotes}`);
 
-    await reloadedStepRow.locator('select').first().selectOption('in_progress');
-    await reloadedStepRow.getByRole('button', { name: 'Update Status' }).click();
-    await expect(page.getByRole('status')).toContainText('Task status updated');
-    await expect(reloadedStepRow).toContainText(stepDescription);
-    await expect(reloadedStepRow).toContainText(runtimeNotes);
+      await reloadedStepRow.locator('select').first().selectOption('in_progress');
+      await reloadedStepRow.getByRole('button', { name: 'Update Status' }).click();
+      await expect(managerPage.getByRole('status')).toContainText('Task status updated');
+      await expect(reloadedStepRow).toContainText(stepDescription);
+      await expect(reloadedStepRow).toContainText(runtimeNotes);
+    } finally {
+      await managerPage.close();
+    }
   });
 
   test('reveals the latest pipeline from the manager queue', async ({

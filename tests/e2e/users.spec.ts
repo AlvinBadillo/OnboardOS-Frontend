@@ -48,13 +48,21 @@ function createUserDialog(page: import('@playwright/test').Page) {
 
 async function createUserFromDialog(
   page: import('@playwright/test').Page,
-  input: { name: string; email: string; userType: string },
+  input: { name: string; email: string; userType: string; expectClose?: boolean },
 ) {
   const dialog = createUserDialog(page);
   await dialog.getByLabel('Name *', { exact: true }).fill(input.name);
   await dialog.getByLabel('Email *').fill(input.email);
   await dialog.getByLabel('User Type').selectOption(input.userType);
+  const clientSelect = dialog.getByLabel('Client *');
+  if (await clientSelect.isVisible().catch(() => false)) {
+    await expect.poll(() => clientSelect.locator('option').count()).toBeGreaterThan(1);
+    await clientSelect.selectOption({ index: 1 });
+  }
   await dialog.getByRole('button', { name: 'Create User' }).click();
+  if (input.expectClose !== false) {
+    await expect(dialog).toBeHidden();
+  }
 }
 
 test.describe('users workspace', () => {
@@ -79,7 +87,7 @@ test.describe('users workspace', () => {
     await expect(userDirectoryCard.locator('.list-row').filter({ hasText: email }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'New User' }).click();
-    await createUserFromDialog(page, { name, email, userType: 'client_member' });
+    await createUserFromDialog(page, { name, email, userType: 'client_member', expectClose: false });
 
     await expect(page.getByRole('status')).toContainText('User already exists');
   });
@@ -177,12 +185,25 @@ test.describe('users workspace', () => {
   }) => {
     const adminApi = await api.forRole('medido_admin');
     const email = `${api.uniqueName('role-edit-user')}@local.dev`;
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('role-edit-client'),
+        business_email: `${api.uniqueName('role-edit-client')}@local.dev`,
+        primary_contact_name: 'Role Edit Contact',
+        primary_contact_email: `${api.uniqueName('role-edit-contact')}@local.dev`,
+        phone_number: '+1 787 555 0333',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
     const managedUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('role-edit-user'),
         email,
         password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -230,12 +251,25 @@ test.describe('users workspace', () => {
     api,
   }) => {
     const adminApi = await api.forRole('medido_admin');
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('transfer-client'),
+        business_email: `${api.uniqueName('transfer-client')}@local.dev`,
+        primary_contact_name: 'Transfer Contact',
+        primary_contact_email: `${api.uniqueName('transfer-contact')}@local.dev`,
+        phone_number: '+1 787 555 0888',
+        country_region: 'PR',
+        status: 'draft',
+      },
+      expectedStatus: 201,
+    });
     const sourceUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('transfer-source'),
         email: `${api.uniqueName('transfer-source')}@local.dev`,
         password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -246,6 +280,7 @@ test.describe('users workspace', () => {
         email: `${api.uniqueName('transfer-target')}@local.dev`,
         password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -260,18 +295,6 @@ test.describe('users workspace', () => {
             tasks: [{ name: 'Owned Transfer Task', is_mandatory: true }],
           },
         ],
-      },
-      expectedStatus: 201,
-    });
-    const client = await adminApi.post<Client>('/clients', {
-      body: {
-        name: api.uniqueName('transfer-client'),
-        business_email: `${api.uniqueName('transfer-client')}@local.dev`,
-        primary_contact_name: 'Transfer Contact',
-        primary_contact_email: `${api.uniqueName('transfer-contact')}@local.dev`,
-        phone_number: '+1 787 555 0888',
-        country_region: 'PR',
-        status: 'draft',
       },
       expectedStatus: 201,
     });
@@ -322,12 +345,25 @@ test.describe('users workspace', () => {
   test('blocks inactive users from logging in', async ({ page, api }) => {
     const adminApi = await api.forRole('medido_admin');
     const password = 'InactiveUser123!';
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('inactive-login-client'),
+        business_email: `${api.uniqueName('inactive-login-client')}@local.dev`,
+        primary_contact_name: 'Inactive Contact',
+        primary_contact_email: `${api.uniqueName('inactive-login-contact')}@local.dev`,
+        phone_number: '+1 787 555 0990',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
     const inactiveUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('inactive-login-user'),
         email: `${api.uniqueName('inactive-login-user')}@local.dev`,
         password,
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,

@@ -250,6 +250,7 @@ test.describe('template, phase, and step management', () => {
     const updatedCatalogPhaseName = api.uniqueName('catalog-phase-updated');
     const stepOneName = api.uniqueName('step-one');
     const editedStepName = api.uniqueName('step-one-edited');
+    const editedStepDescription = `Updated reusable instructions for ${editedStepName}.`;
     const stepTwoName = api.uniqueName('step-two');
     const addedStepName = api.uniqueName('added-catalog-step');
     const reusableStepName = api.uniqueName('reusable-step');
@@ -330,12 +331,16 @@ test.describe('template, phase, and step management', () => {
     });
     await expect(editStepDialog).toBeVisible();
     await editStepDialog.getByLabel('Name', { exact: true }).fill(editedStepName);
+    await editStepDialog.getByLabel('Description').fill(editedStepDescription);
     await editStepDialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status')).toContainText('Step template updated');
     await expect(editStepDialog).toBeHidden();
 
     await page.getByPlaceholder('Search step/template/phase').fill(editedStepName);
+    const editedStepRow = page.locator('.list-row').filter({ hasText: editedStepName }).first();
+    await expect(editedStepRow).toContainText(editedStepDescription);
     await page.getByRole('link', { name: 'Jump to Phase' }).first().click();
     await expect(page).toHaveURL(new RegExp(`/admin/phases/${phaseId}$`));
+    await expect(page.locator('.list-row').filter({ hasText: editedStepName }).first()).toContainText(editedStepDescription);
   });
 });
