@@ -23,6 +23,7 @@ export class ApiError extends Error {
 
 export type PaginatedQuery = {
   search?: string;
+  client_id?: string;
   limit?: number;
   offset?: number;
 };

@@ -33,6 +33,7 @@ import {
   UpdateClientPhasePayload,
   UpdateStepStatusResponse,
   UpdateStepBlockerStatusPayload,
+  User,
 } from '../../../../types';
 
 type CreateClientPhaseFormState = {
@@ -157,6 +158,7 @@ export default function ClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<Client | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
+  const [clientUsers, setClientUsers] = useState<User[]>([]);
   const [clientInstances, setClientInstances] = useState<OnboardingInstance[]>([]);
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
@@ -231,7 +233,6 @@ export default function ClientDetailPage() {
     [clientInstances, selectedInstanceId],
   );
   const deletableInstance = selectedInstance || currentOpenInstance;
-
   function primeEditClientForm(nextClient: Client) {
     setEditClientForm({
       name: nextClient.name || '',
@@ -445,12 +446,17 @@ export default function ClientDetailPage() {
     async function load() {
       setLoading(true);
       try {
-        const [row, availableTemplates] = await Promise.all([
+        const [row, availableTemplates, assignedUsers] = await Promise.all([
           apiRequest<Client>({ path: `/clients/${client_id}`, userId }),
           apiRequest<OnboardingTemplate[]>({
             path: '/onboarding-templates',
             userId,
             query: { limit: 200, offset: 0 },
+          }),
+          apiRequest<User[]>({
+            path: '/users',
+            userId,
+            query: { client_id, limit: 200, offset: 0 },
           }),
         ]);
         let instances: OnboardingInstance[] = [];
@@ -467,6 +473,7 @@ export default function ClientDetailPage() {
         setClient(row);
         primeEditClientForm(row);
         setTemplates(availableTemplates);
+        setClientUsers(assignedUsers);
         setSelectedPhaseInstanceId(null);
         setSelectedTemplateLookup(
           (current) =>
@@ -501,6 +508,7 @@ export default function ClientDetailPage() {
         notify({ kind: 'error', title: msg.title, description: msg.description });
         setClient(null);
         setTemplates([]);
+        setClientUsers([]);
         setClientInstances([]);
         setSelectedInstanceId('');
         setOnboardingDetail(null);
@@ -1112,7 +1120,7 @@ export default function ClientDetailPage() {
     const form = ownerInputs[step.step_instance_id] || { owner_user_id: step.owner_user_id || '', reason: '' };
     const ownerUserID = form.owner_user_id.trim();
     if (!ownerUserID) {
-      notify({ kind: 'info', title: 'Owner required', description: 'Enter an owner user ID first.' });
+      notify({ kind: 'info', title: 'Owner required', description: 'Select a client user first.' });
       return;
     }
 
@@ -2010,10 +2018,9 @@ export default function ClientDetailPage() {
                             >
                               Update Status
                             </button>
-                            <input
+                            <select
                               className="search-input"
                               style={{ minWidth: 190 }}
-                              placeholder="owner_user_id"
                               value={stepInput.owner_user_id}
                               onChange={(event) =>
                                 setOwnerInputs((prev) => ({
@@ -2024,7 +2031,14 @@ export default function ClientDetailPage() {
                                   },
                                 }))
                               }
-                            />
+                            >
+                              <option value="">Select client user</option>
+                              {clientUsers.map((item) => (
+                                <option key={item.user_id} value={item.user_id}>
+                                  {item.name || item.email} ({item.email})
+                                </option>
+                              ))}
+                            </select>
                             <input
                               className="search-input"
                               style={{ minWidth: 190 }}

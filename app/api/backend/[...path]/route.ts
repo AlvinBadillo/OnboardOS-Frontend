@@ -52,6 +52,9 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   if (upstreamContentType) {
     responseHeaders.set('content-type', upstreamContentType);
   }
+  if (upstreamContentDisposition) {
+    responseHeaders.set('content-disposition', upstreamContentDisposition);
+  }
   const setCookie = upstream.headers.get('set-cookie');
   if (setCookie) {
     responseHeaders.set('set-cookie', setCookie);
