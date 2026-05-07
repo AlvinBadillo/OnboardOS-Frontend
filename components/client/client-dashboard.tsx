@@ -14,6 +14,7 @@ import { formatDate } from '../../lib/format';
 import {
   AssignStepOwnerPayload,
   Client,
+  CloseStepBlockerPayload,
   CreateStepBlockerPayload,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
@@ -21,6 +22,7 @@ import {
   StepAttachment,
   StepBlocker,
   StepInstance,
+  UpdateStepBlockerStatusPayload,
   UpdateStepStatusResponse,
   User,
 } from '../../types';
@@ -29,6 +31,7 @@ type StatusInputState = Record<string, string>;
 type NotesInputState = Record<string, string>;
 type OwnerInputState = Record<string, { owner_user_id: string; reason: string }>;
 type BlockerFormState = Record<string, { title: string; description: string }>;
+type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
 type AttachmentState = Record<string, StepAttachment[]>;
 type AttachmentLoadingState = Record<string, boolean>;
 type BlockerViewFilter = 'active' | 'resolved' | 'all';
@@ -113,6 +116,7 @@ export function ClientDashboard({
   const [noteInputs, setNoteInputs] = useState<NotesInputState>({});
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [blockerForms, setBlockerForms] = useState<BlockerFormState>({});
+  const [blockerActionForms, setBlockerActionForms] = useState<BlockerActionFormState>({});
   const [attachmentsByStep, setAttachmentsByStep] = useState<AttachmentState>({});
   const [attachmentLoading, setAttachmentLoading] = useState<AttachmentLoadingState>({});
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
@@ -218,6 +222,14 @@ export function ClientDashboard({
     return blockerForms[stepInstanceID] || {
       title: '',
       description: '',
+    };
+  }
+
+  function getBlockerActionForm(blocker: StepBlocker) {
+    return blockerActionForms[blocker.blocker_id] || {
+      status: (blocker.status || 'open').toLowerCase(),
+      resolution_notes: blocker.resolution_notes || '',
+      reason: '',
     };
   }
 
@@ -627,6 +639,94 @@ export function ClientDashboard({
       setBlockerForms((prev) => ({
         ...prev,
         [step.step_instance_id]: { title: '', description: '' },
+      }));
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function updateStepBlockerStatus(blocker: StepBlocker) {
+    const form = getBlockerActionForm(blocker);
+    const status = form.status.trim().toLowerCase();
+    const allowedStatuses = ['open', 'in_progress', 'resolved'];
+    if (!allowedStatuses.includes(status)) {
+      notify({ kind: 'info', title: 'Invalid blocker status', description: 'Use open, in_progress, or resolved.' });
+      return;
+    }
+    if (status === 'resolved' && !form.resolution_notes.trim()) {
+      notify({ kind: 'info', title: 'Resolution notes required', description: 'resolution_notes is required when resolving a blocker.' });
+      return;
+    }
+
+    const payload: UpdateStepBlockerStatusPayload = {
+      status,
+      resolution_notes: optionalString(form.resolution_notes),
+      reason: optionalString(form.reason),
+    };
+
+    setPipelineLoading(true);
+    try {
+      const updated = await apiRequest<StepBlocker>({
+        path: `/step-blockers/${blocker.blocker_id}/status`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Blocker status updated' });
+      setBlockerActionForms((prev) => ({
+        ...prev,
+        [blocker.blocker_id]: {
+          status: (updated.status || status).toLowerCase(),
+          resolution_notes: updated.resolution_notes || '',
+          reason: '',
+        },
+      }));
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
+  async function closeStepBlocker(blocker: StepBlocker) {
+    const form = getBlockerActionForm(blocker);
+    const resolutionNotes = form.resolution_notes.trim();
+    if (!resolutionNotes) {
+      notify({ kind: 'info', title: 'Resolution notes required', description: 'Add resolution notes before closing a blocker.' });
+      return;
+    }
+
+    const payload: CloseStepBlockerPayload = {
+      resolution_notes: resolutionNotes,
+      reason: optionalString(form.reason),
+    };
+
+    setPipelineLoading(true);
+    try {
+      const updated = await apiRequest<StepBlocker>({
+        path: `/step-blockers/${blocker.blocker_id}/close`,
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Blocker closed' });
+      setBlockerActionForms((prev) => ({
+        ...prev,
+        [blocker.blocker_id]: {
+          status: (updated.status || 'resolved').toLowerCase(),
+          resolution_notes: updated.resolution_notes || resolutionNotes,
+          reason: '',
+        },
       }));
       if (onboardingDetail) {
         await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
@@ -1281,11 +1381,17 @@ export function ClientDashboard({
                     </div>
                   ) : (
                     <div className="template-phase-step-list">
-                      {filteredStepBlockers.map((blocker: StepBlocker) => (
-                        <div key={blocker.blocker_id} className="list-row">
-                          <div className="inline-actions spread">
+                      {filteredStepBlockers.map((blocker: StepBlocker) => {
+                        const blockerForm = getBlockerActionForm(blocker);
+                        const normalizedStatus = (blocker.status || '').toLowerCase();
+
+                        return (
+                          <div key={blocker.blocker_id} className="list-row">
                             <div>
-                              <p className="row-title">{blocker.title}</p>
+                              <div className="inline-actions">
+                                <p className="row-title">{blocker.title}</p>
+                                <AdminStatusPill value={blocker.status} />
+                              </div>
                               {blocker.description ? <p className="muted">{blocker.description}</p> : null}
                               <p className="muted">
                                 status: {blocker.status} · age: {formatBlockerAge(blocker.age_seconds)} · created: {blocker.created_at ? formatDate(blocker.created_at) : '-'}
@@ -1295,12 +1401,69 @@ export function ClientDashboard({
                                 <p className="muted">resolution notes: {blocker.resolution_notes}</p>
                               ) : null}
                             </div>
-                            <div className="inline-actions">
-                              <AdminStatusPill value={blocker.status} />
+                            <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              <select
+                                value={blockerForm.status}
+                                onChange={(event) =>
+                                  setBlockerActionForms((prev) => ({
+                                    ...prev,
+                                    [blocker.blocker_id]: {
+                                      ...blockerForm,
+                                      status: event.target.value,
+                                    },
+                                  }))
+                                }
+                              >
+                                <option value="open">open</option>
+                                <option value="in_progress">in_progress</option>
+                                <option value="resolved">resolved</option>
+                              </select>
+                              <input
+                                className="search-input"
+                                style={{ minWidth: 220 }}
+                                placeholder="resolution notes"
+                                value={blockerForm.resolution_notes}
+                                onChange={(event) =>
+                                  setBlockerActionForms((prev) => ({
+                                    ...prev,
+                                    [blocker.blocker_id]: {
+                                      ...blockerForm,
+                                      resolution_notes: event.target.value,
+                                    },
+                                  }))
+                                }
+                              />
+                              <input
+                                className="search-input"
+                                style={{ minWidth: 190 }}
+                                placeholder="reason (optional)"
+                                value={blockerForm.reason}
+                                onChange={(event) =>
+                                  setBlockerActionForms((prev) => ({
+                                    ...prev,
+                                    [blocker.blocker_id]: {
+                                      ...blockerForm,
+                                      reason: event.target.value,
+                                    },
+                                  }))
+                                }
+                              />
+                              <button className="button button-secondary" type="button" onClick={() => updateStepBlockerStatus(blocker)}>
+                                Update Blocker
+                              </button>
+                              <button
+                                className="button button-secondary"
+                                type="button"
+                                disabled={normalizedStatus === 'resolved'}
+                                onClick={() => closeStepBlocker(blocker)}
+                              >
+                                {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
+                              </button>
+                              <CopyIdButton value={blocker.blocker_id} />
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

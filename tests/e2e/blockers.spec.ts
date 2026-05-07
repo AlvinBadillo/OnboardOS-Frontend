@@ -10,6 +10,11 @@ type OnboardingTemplate = {
   name: string;
 };
 
+type User = {
+  user_id: string;
+  email: string;
+};
+
 test.describe('blocker workflow', () => {
   test('creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution', async ({
     page,
@@ -18,6 +23,7 @@ test.describe('blocker workflow', () => {
   }) => {
     const adminApi = await api.forRole('medido_admin');
     const templateStepName = 'Collect legal docs';
+    const followUpStepName = 'Configure launch settings';
     const firstBlockerTitle = 'Waiting on contract signature';
     const secondBlockerTitle = 'Client IT access pending';
 
@@ -28,7 +34,10 @@ test.describe('blocker workflow', () => {
         phases: [
           {
             name: 'Kickoff',
-            tasks: [{ name: templateStepName, is_mandatory: true }],
+            tasks: [
+              { name: templateStepName, is_mandatory: true },
+              { name: followUpStepName, is_mandatory: true },
+            ],
           },
         ],
       },
@@ -54,6 +63,7 @@ test.describe('blocker workflow', () => {
 
     const phasePanel = page.locator('.panel.subtle').filter({ hasText: 'Kickoff' }).first();
     const stepRow = phasePanel.locator('.list-row').filter({ hasText: templateStepName }).first();
+    const followUpStepRow = phasePanel.locator('.list-row').filter({ hasText: followUpStepName }).first();
 
     await stepRow.getByRole('button', { name: /View Blockers/ }).click();
     await expect(page.getByRole('dialog')).toContainText('Blockers');
@@ -63,6 +73,16 @@ test.describe('blocker workflow', () => {
     await page.getByRole('button', { name: 'Create Blocker' }).click();
     await expect(page.getByRole('status')).toContainText('Blocker added');
     await expect(page.getByText(firstBlockerTitle).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await expect(stepRow).toContainText('status: blocked');
+    await expect(followUpStepRow).toContainText('status: not_started');
+    await followUpStepRow.locator('select').first().selectOption('in_progress');
+    await followUpStepRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('Task status updated');
+    await expect(followUpStepRow).toContainText('status: in_progress');
+
+    await stepRow.getByRole('button', { name: /View Blockers/ }).click();
 
     await page.getByPlaceholder('resolution notes').first().fill('Received signed contract and validated documents');
     await page.getByPlaceholder('reason (optional)').first().fill('Issue resolved by client legal team');
@@ -83,5 +103,80 @@ test.describe('blocker workflow', () => {
 
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(stepRow.getByText('active blockers: 1')).toBeVisible();
+  });
+
+  test('allows a client admin to resolve and update blockers from the client workspace', async ({
+    page,
+    api,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const blockerTitle = api.uniqueName('client-admin-blocker');
+    const clientAdminEmail = `${api.uniqueName('client-admin-blockers')}@local.dev`;
+    const clientAdminPassword = 'PlaywrightUser123!';
+
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('client-admin-blocker-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Client Admin Phase',
+            tasks: [{ name: 'Client Admin Step', is_mandatory: true }],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('client-admin-blocker-client'),
+        business_email: `${api.uniqueName('client-admin-blocker-client')}@local.dev`,
+        primary_contact_name: 'Client Admin Blocker Contact',
+        primary_contact_email: `${api.uniqueName('client-admin-blocker-contact')}@local.dev`,
+        phone_number: '+1 787 555 0888',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+    await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('client-admin-blocker-user'),
+        email: clientAdminEmail,
+        password: clientAdminPassword,
+        client_id: client.client_id,
+        roles: ['client_admin'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+    await adminApi.post('/onboarding-instances', {
+      body: {
+        client_id: client.client_id,
+        template_id: template.template_id,
+      },
+      expectedStatus: 201,
+    });
+
+    await page.goto('/login');
+    await page.getByLabel('Email').fill(clientAdminEmail);
+    await page.getByLabel('Password').fill(clientAdminPassword);
+    await page.getByRole('button', { name: /log in/i }).click();
+    await page.goto(`/client/${client.client_id}`);
+
+    const stepRow = page.locator('.list-row').filter({ hasText: 'Client Admin Step' }).first();
+    await stepRow.getByRole('button', { name: /Blockers/ }).click();
+
+    await page.getByPlaceholder('blocker title').fill(blockerTitle);
+    await page.getByRole('button', { name: 'Create Blocker' }).click();
+    await expect(page.getByRole('status')).toContainText('Blocker added');
+
+    await page.locator('select').filter({ has: page.locator('option[value="resolved"]') }).last().selectOption('resolved');
+    await page.getByPlaceholder('resolution notes').first().fill('Resolved by client admin');
+    await page.getByRole('button', { name: 'Update Blocker' }).first().click();
+    await expect(page.getByRole('status')).toContainText('Blocker status updated');
+
+    await page.getByRole('button', { name: /Closed \(\d+\)/ }).click();
+    await expect(page.getByText(blockerTitle).first()).toBeVisible();
   });
 });
