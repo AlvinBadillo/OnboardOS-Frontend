@@ -82,6 +82,37 @@ export default function PhaseDetailPage() {
     }
   }
 
+  function findDraftPhaseAfterPublishedMutation(phases: PhaseTemplate[]) {
+    if (!phaseMeta || !phaseDetail || (templateDetail?.status || '').toLowerCase() !== 'published') {
+      return null;
+    }
+
+    const currentVersion = phaseMeta.template_version || 0;
+    const candidates = phases
+      .filter((item) => (
+        item.phase_template_id !== phase_template_id
+        && item.template_name === phaseMeta.template_name
+        && item.name === phaseDetail.name
+        && item.phase_order === phaseDetail.phase_order
+        && (item.template_version || 0) > currentVersion
+      ))
+      .sort((a, b) => (b.template_version || 0) - (a.template_version || 0));
+
+    return candidates[0] || null;
+  }
+
+  async function reloadAfterStepTemplateMutation() {
+    const phases = await apiRequest<PhaseTemplate[]>({ path: '/phase-templates', userId });
+    const draftPhase = findDraftPhaseAfterPublishedMutation(phases);
+
+    if (draftPhase) {
+      router.replace(`/admin/phases/${encodeURIComponent(draftPhase.phase_template_id)}`);
+      return;
+    }
+
+    await load();
+  }
+
   useEffect(() => {
     load();
   }, [phase_template_id, userId]);
@@ -190,7 +221,7 @@ export default function PhaseDetailPage() {
     try {
       await apiRequest({ path: `/step-templates/${encodeURIComponent(stepTemplateId)}`, method: 'DELETE', userId });
       notify({ kind: 'success', title: 'Step template deleted' });
-      await load();
+      await reloadAfterStepTemplateMutation();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });

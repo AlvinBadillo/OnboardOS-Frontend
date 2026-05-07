@@ -389,6 +389,7 @@ export type PhaseTemplate = {
   phase_template_id: string;
   template_id: string;
   template_name: string;
+  template_version?: number;
   phase_order: number;
   name: string;
   description?: string | null;

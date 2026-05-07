@@ -349,6 +349,14 @@ test.describe('template, phase, and step management', () => {
     await reuseStepSection.getByRole('button', { name: 'Reuse Step' }).click();
     await expect(page.getByRole('status')).toContainText('Step reused');
 
+    const phaseStepRows = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Steps in Phase' }) }).locator('.list-row');
+    const addedStepRow = phaseStepRows.filter({ hasText: addedStepName }).first();
+    await expect(addedStepRow).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await addedStepRow.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(phaseStepRows.filter({ hasText: addedStepName })).toHaveCount(0);
+
     await page.getByRole('button', { name: 'Up' }).nth(1).click();
     await page.getByRole('button', { name: 'Save Step Order' }).click();
     await expect(page.getByRole('status')).toContainText('Step order updated');
@@ -372,5 +380,53 @@ test.describe('template, phase, and step management', () => {
     await page.getByRole('link', { name: 'Jump to Phase' }).first().click();
     await expect(page).toHaveURL(new RegExp(`/admin/phases/${phaseId}$`));
     await expect(page.locator('.list-row').filter({ hasText: editedStepName }).first()).toContainText(editedStepDescription);
+  });
+
+  test('deletes a step from a published phase by following the editable draft phase', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const publishedTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('published-phase-delete-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Published Phase',
+            tasks: [
+              {
+                name: 'Published Step One',
+                is_mandatory: true,
+              },
+              {
+                name: 'Published Step Two',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const originalPhaseId = publishedTemplate.phases[0].phase_template_id;
+    await adminSession.goto(page, `/admin/phases/${originalPhaseId}`);
+    await expect(page.getByRole('heading', { name: 'Published Phase' })).toBeVisible();
+
+    const stepsCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Steps in Phase' }) });
+    const stepToDelete = stepsCard.locator('.list-row').filter({ hasText: 'Published Step One' }).first();
+    await expect(stepToDelete).toBeVisible();
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await stepToDelete.getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(page).not.toHaveURL(new RegExp(`/admin/phases/${originalPhaseId}$`));
+    await expect(stepsCard.locator('.list-row').filter({ hasText: 'Published Step One' })).toHaveCount(0);
+    await expect(stepsCard.locator('.list-row').filter({ hasText: 'Published Step Two' })).toBeVisible();
   });
 });
