@@ -80,7 +80,7 @@ function formatBlockerAge(ageSeconds?: number) {
 }
 
 function isActionableStepStatus(value: string) {
-  return ['not_started', 'in_progress', 'completed'].includes(value);
+  return ['not_started', 'in_progress', 'submitted', 'completed'].includes(value);
 }
 
 function optionalString(value?: string): string | undefined {
@@ -102,7 +102,7 @@ export function ClientDashboard({
   clientId: string;
   canAssignClientMembers?: boolean;
 }) {
-  const { userId } = useDevUser();
+  const { user, userId } = useDevUser();
   const { notify } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -154,9 +154,19 @@ export function ClientDashboard({
     return next;
   }, [clientUsers]);
 
+  const isClientMemberOnly = useMemo(() => {
+    const roles = new Set(user?.roles || []);
+    return roles.has('client_member') && !roles.has('client_admin') && !roles.has('medido_admin') && !roles.has('medido_onboarding_manager');
+  }, [user?.roles]);
+
   function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
     if (!ownerUserId) return fallback;
     return clientUsersById.get(ownerUserId)?.name || ownerUserId;
+  }
+
+  function canUpdateStepStatus(step: StepInstance) {
+    if (!isClientMemberOnly) return true;
+    return (step.owner_user_id || '').trim() === userId;
   }
 
   const selectedPreviewPhase = useMemo(
@@ -539,7 +549,7 @@ export function ClientDashboard({
     }
 
     if (!isActionableStepStatus(newStatus)) {
-      notify({ kind: 'info', title: 'Status not allowed', description: 'Use not_started, in_progress, or completed.' });
+      notify({ kind: 'info', title: 'Status not allowed', description: 'Use not_started, in_progress, submitted, or completed.' });
       return;
     }
 
@@ -1061,6 +1071,7 @@ export function ClientDashboard({
                           <select
                             className="client-step-status-select"
                             value={selectedStatus}
+                            disabled={!canUpdateStepStatus(step)}
                             onChange={(event) =>
                               setStatusInputs((prev) => ({
                                 ...prev,
@@ -1070,13 +1081,14 @@ export function ClientDashboard({
                           >
                             <option value="not_started">not_started</option>
                             <option value="in_progress">in_progress</option>
+                            {step.requires_approval ? <option value="submitted">submitted</option> : null}
                             <option value="completed" disabled={step.status === 'blocked'}>completed</option>
                           </select>
                           <button
                             className="button button-secondary"
                             type="button"
                             onClick={() => updateStepStatus(step)}
-                            disabled={selectedStatus === step.status}
+                            disabled={selectedStatus === step.status || !canUpdateStepStatus(step)}
                           >
                             Update Status
                           </button>
