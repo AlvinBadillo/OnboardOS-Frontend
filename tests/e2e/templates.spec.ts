@@ -283,6 +283,11 @@ test.describe('template, phase, and step management', () => {
     const editedStepDescription = `Updated reusable instructions for ${editedStepName}.`;
     const stepTwoName = api.uniqueName('step-two');
     const addedStepName = api.uniqueName('added-catalog-step');
+    const directPhaseName = api.uniqueName('direct-catalog-phase');
+    const directPhaseDescription = `Created directly from the phase catalog for ${directPhaseName}.`;
+    const directPhaseSeedStepName = api.uniqueName('direct-catalog-seed-step');
+    const directStepName = api.uniqueName('direct-catalog-step');
+    const directStepDescription = `Created directly from the step catalog for ${directStepName}.`;
     const reusableStepName = api.uniqueName('reusable-step');
     const template = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
@@ -329,6 +334,38 @@ test.describe('template, phase, and step management', () => {
 
     const phaseId = template.phases[0].phase_template_id;
     const reusableStepId = source.phases[0].tasks[0].step_template_id;
+
+    await adminSession.goto(page, '/admin/phases');
+    await page.getByRole('button', { name: 'Create Phase' }).click();
+    const createPhaseDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Create Phase' }),
+    });
+    await expect(createPhaseDialog).toBeVisible();
+    await createPhaseDialog.getByLabel('Template *').selectOption(template.template_id);
+    await createPhaseDialog.getByLabel('Name *', { exact: true }).fill(directPhaseName);
+    await createPhaseDialog.getByLabel('Description', { exact: true }).fill(directPhaseDescription);
+    await createPhaseDialog.getByLabel('Task Name').fill(directPhaseSeedStepName);
+    await createPhaseDialog.getByRole('button', { name: 'Add Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase added');
+    await expect(createPhaseDialog).toBeHidden();
+    await page.getByPlaceholder('Search phase/template').fill(directPhaseName);
+    await expect(page.locator('.list-row').filter({ hasText: directPhaseName }).first()).toContainText(directPhaseDescription);
+
+    await page.goto('/admin/steps');
+    await page.getByRole('button', { name: 'Create Step' }).click();
+    const createStepDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Create Step' }),
+    });
+    await expect(createStepDialog).toBeVisible();
+    await createStepDialog.getByLabel('Phase *').selectOption(phaseId);
+    await createStepDialog.getByLabel('Step Name *').fill(directStepName);
+    await createStepDialog.getByLabel('Step Description').fill(directStepDescription);
+    await createStepDialog.getByRole('button', { name: 'Add Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step added');
+    await expect(createStepDialog).toBeHidden();
+    await page.getByPlaceholder('Search step/template/phase').fill(directStepName);
+    await expect(page.locator('.list-row').filter({ hasText: directStepName }).first()).toContainText(directStepDescription);
+
     await adminSession.goto(page, `/admin/phases/${phaseId}`);
     await expect(page.getByRole('heading', { name: catalogPhaseName })).toBeVisible();
 
