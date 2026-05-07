@@ -8,6 +8,7 @@ type OnboardingTemplate = {
   phases: Array<{
     phase_template_id: string;
     name: string;
+    description?: string | null;
     tasks: Array<{
       step_template_id: string;
       name: string;
@@ -190,7 +191,7 @@ test.describe('template, phase, and step management', () => {
     await page.getByPlaceholder('Search templates by name').fill(targetTemplate.name);
     const targetRow = page.locator('.list-row').filter({ has: page.getByText(targetTemplate.name) }).first();
     await expect(targetRow).toBeVisible();
-    await targetRow.getByRole('link', { name: 'Details' }).click();
+    await targetRow.click();
     await expect(page).toHaveURL(new RegExp(`/admin/templates/${targetTemplate.template_id}$`));
 
     await page.getByRole('heading', { name: targetTemplate.name }).waitFor();
@@ -200,10 +201,13 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByRole('dialog')).toContainText('Initial Step');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
-    const addPhaseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Add Phase' }) });
-    await addPhaseSection.getByLabel('Name *', { exact: true }).fill('Added Phase');
-    await addPhaseSection.getByLabel('Task Name').fill('Added Step');
-    await addPhaseSection.getByRole('button', { name: 'Add Phase' }).click();
+    await phasesCard.getByRole('button', { name: 'Create Phase' }).click();
+    const createPhaseModal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Phase' }) });
+    await expect(createPhaseModal).toBeVisible();
+    await createPhaseModal.getByLabel('Name *', { exact: true }).fill('Added Phase');
+    await createPhaseModal.getByLabel('Description', { exact: true }).fill('Phase description created from template detail');
+    await createPhaseModal.getByLabel('Task Name').fill('Added Step');
+    await createPhaseModal.getByRole('button', { name: 'Add Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase added');
 
     const reuseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Phase' }) });
@@ -211,7 +215,12 @@ test.describe('template, phase, and step management', () => {
     await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase reused');
 
+    await phasesCard.getByRole('button', { name: 'Create Step' }).click();
+    await expect(page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Step' }) })).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
     await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Phase description created from template detail');
     await page.getByRole('button', { name: 'Add Step Here' }).click();
 
     const createStepModal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Step' }) });
@@ -222,6 +231,27 @@ test.describe('template, phase, and step management', () => {
 
     await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
     await expect(page.getByRole('dialog')).toContainText(addedFromDetailName);
+    await page
+      .getByRole('dialog')
+      .locator('.list-row')
+      .filter({ hasText: addedFromDetailName })
+      .getByRole('link', { name: 'Details' })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/steps\/[^/]+$/);
+    await expect(page.getByRole('heading', { name: addedFromDetailName })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: targetTemplate.name })).toBeVisible();
+
+    await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page
+      .getByRole('dialog')
+      .locator('.list-row')
+      .filter({ hasText: addedFromDetailName })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(page.getByRole('dialog')).not.toContainText(addedFromDetailName);
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     const phasePanels = phasesCard.locator('[data-phase-id]');

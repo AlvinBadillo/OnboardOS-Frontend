@@ -24,6 +24,7 @@ export default function PhaseDetailPage() {
   const [templateDetail, setTemplateDetail] = useState<OnboardingTemplate | null>(null);
 
   const [newName, setNewName] = useState('');
+  const [newDescription, setNewDescription] = useState('');
   const [newPhaseOrder, setNewPhaseOrder] = useState('');
 
   const [stepOrderIds, setStepOrderIds] = useState<string[]>([]);
@@ -88,6 +89,7 @@ export default function PhaseDetailPage() {
   useEffect(() => {
     if (!phaseDetail) return;
     setNewName(phaseDetail.name);
+    setNewDescription(phaseDetail.description || '');
     setNewPhaseOrder(String(phaseDetail.phase_order));
     setStepOrderIds(phaseDetail.tasks.map((task) => task.step_template_id));
   }, [phaseDetail]);
@@ -111,6 +113,7 @@ export default function PhaseDetailPage() {
         userId,
         body: {
           name: newName || undefined,
+          description: newDescription,
           phase_order: newPhaseOrder ? Number(newPhaseOrder) : undefined,
         },
       });
@@ -181,6 +184,19 @@ export default function PhaseDetailPage() {
     }
   }
 
+  async function deleteStepFromPhase(stepTemplateId: string, stepName: string) {
+    if (!window.confirm(`Delete step "${stepName}" from this phase template?`)) return;
+
+    try {
+      await apiRequest({ path: `/step-templates/${encodeURIComponent(stepTemplateId)}`, method: 'DELETE', userId });
+      notify({ kind: 'success', title: 'Step template deleted' });
+      await load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
   async function reuseStep(event: FormEvent) {
     event.preventDefault();
     try {
@@ -218,7 +234,7 @@ export default function PhaseDetailPage() {
       <AdminPageIntro
         label="Phase Detail"
         title={phaseDetail.name}
-        description={`Template: ${phaseMeta.template_name}`}
+        description={phaseDetail.description ? `${phaseDetail.description} · Template: ${phaseMeta.template_name}` : `Template: ${phaseMeta.template_name}`}
         actions={(
           <>
             <CopyIdButton value={phase_template_id} />
@@ -253,6 +269,7 @@ export default function PhaseDetailPage() {
         <form className="grid-2" onSubmit={updatePhase}>
           <label className="field"><span>Name</span><input value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
           <label className="field"><span>phase_order</span><input type="number" min={1} value={newPhaseOrder} onChange={(e) => setNewPhaseOrder(e.target.value)} /></label>
+          <label className="field span-2"><span>Description</span><textarea rows={3} value={newDescription} onChange={(e) => setNewDescription(e.target.value)} /></label>
           <div className="inline-actions span-2">
             <button className="button button-primary" type="submit">Save Phase</button>
             <button className="button button-ghost" type="button" onClick={deletePhase}>Delete Phase</button>
@@ -274,7 +291,7 @@ export default function PhaseDetailPage() {
           <div key={step.step_template_id} className="list-row">
             <div>
               <div className="inline-actions">
-                <p className="row-title">{index + 1}. {step.name}</p>
+              <p className="row-title">{index + 1}. {step.name}</p>
                 {step.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
                 {step.requires_approval ? <AdminStatusPill value="approval" /> : null}
                 {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
@@ -285,7 +302,8 @@ export default function PhaseDetailPage() {
             <div className="inline-actions">
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, -1)}>Up</button>
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, 1)}>Down</button>
-              <CopyIdButton value={step.step_template_id} />
+              <Link href={`/admin/steps/${encodeURIComponent(step.step_template_id)}`} className="button button-ghost">Details</Link>
+              <button className="button button-ghost" type="button" onClick={() => deleteStepFromPhase(step.step_template_id, step.name)}>Delete</button>
             </div>
           </div>
         ))}

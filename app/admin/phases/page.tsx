@@ -74,6 +74,7 @@ export default function PhaseCatalogPage() {
           <div key={item.phase_template_id} className="list-row">
             <div>
               <p className="row-title">{item.template_name} · {item.phase_order}. {item.name}</p>
+              {item.description ? <p className="muted">{item.description}</p> : null}
               <p className="muted">Steps: {item.step_count}</p>
             </div>
             <div className="inline-actions">

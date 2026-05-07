@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { KeyboardEvent, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
@@ -16,6 +17,7 @@ import { OnboardingTemplate, TemplatePublishValidationIssue } from '../../../typ
 const PAGE_SIZE = 10;
 
 export default function TemplatesPage() {
+  const router = useRouter();
   const { userId } = useDevUser();
   const { notify } = useToast();
 
@@ -79,6 +81,16 @@ export default function TemplatesPage() {
     }
   }
 
+  function openTemplateDetails(templateID: string) {
+    router.push(`/admin/templates/${encodeURIComponent(templateID)}`);
+  }
+
+  function handleTemplateRowKeyDown(event: KeyboardEvent<HTMLDivElement>, templateID: string) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    openTemplateDetails(templateID);
+  }
+
   return (
     <section className="stack">
       <AdminPageIntro
@@ -127,7 +139,14 @@ export default function TemplatesPage() {
         {!loading && rows.map((item) => {
           const validationIssues = publishValidationErrors[item.template_id] || [];
           return (
-            <div key={item.template_id} className="list-row">
+            <div
+              key={item.template_id}
+              className="list-row clickable-row"
+              role="link"
+              tabIndex={0}
+              onClick={() => openTemplateDetails(item.template_id)}
+              onKeyDown={(event) => handleTemplateRowKeyDown(event, item.template_id)}
+            >
               <div>
                 <div className="inline-actions">
                   <p className="row-title">{item.name}</p>
@@ -147,7 +166,7 @@ export default function TemplatesPage() {
                   </div>
                 ) : null}
               </div>
-              <div className="inline-actions">
+              <div className="inline-actions" onClick={(event) => event.stopPropagation()}>
                 <CopyIdButton value={item.template_id} />
                 <button
                   type="button"

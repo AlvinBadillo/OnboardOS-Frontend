@@ -97,7 +97,9 @@ export default function TemplateDetailPage() {
   const [publishValidationErrors, setPublishValidationErrors] = useState<TemplatePublishValidationIssue[]>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
 
+  const [phaseComposerOpen, setPhaseComposerOpen] = useState(false);
   const [newPhaseName, setNewPhaseName] = useState('');
+  const [newPhaseDescription, setNewPhaseDescription] = useState('');
   const [newPhaseOrder, setNewPhaseOrder] = useState('');
   const [newPhaseTasks, setNewPhaseTasks] = useState<CreateTemplateTaskPayload[]>(
     defaultPhaseTasks(),
@@ -338,6 +340,14 @@ export default function TemplateDetailPage() {
     setStepComposerOpen(true);
   }
 
+  function closePhaseComposer() {
+    setPhaseComposerOpen(false);
+    setNewPhaseName('');
+    setNewPhaseDescription('');
+    setNewPhaseOrder('');
+    setNewPhaseTasks(defaultPhaseTasks());
+  }
+
   async function savePhaseOrder() {
     const mutationLookup = encodeURIComponent(template?.template_id || templateLookup);
     try {
@@ -348,7 +358,7 @@ export default function TemplateDetailPage() {
         body: { phase_template_ids: phaseOrderIds },
       });
       notify({ kind: 'success', title: 'Phase order updated' });
-      loadTemplate();
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -366,15 +376,14 @@ export default function TemplateDetailPage() {
         userId,
         body: {
           name: newPhaseName,
+          description: newPhaseDescription,
           phase_order: newPhaseOrder ? Number(newPhaseOrder) : undefined,
           tasks: newPhaseTasks,
         },
       });
       notify({ kind: 'success', title: 'Phase added' });
-      setNewPhaseName('');
-      setNewPhaseOrder('');
-      setNewPhaseTasks(defaultPhaseTasks());
-      loadTemplate();
+      closePhaseComposer();
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -397,7 +406,7 @@ export default function TemplateDetailPage() {
       });
       notify({ kind: 'success', title: 'Phase reused' });
       setReusePhaseOrder('');
-      loadTemplate();
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -429,6 +438,23 @@ export default function TemplateDetailPage() {
       });
       setStepComposerOpen(false);
       resetStepComposer(stepPhaseId);
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function deleteStepFromTemplateDetail(stepTemplateId: string, stepName: string) {
+    if (!window.confirm(`Delete step "${stepName}" from this phase template?`)) return;
+
+    try {
+      await apiRequest({
+        path: `/step-templates/${encodeURIComponent(stepTemplateId)}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Step template deleted' });
       await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -637,6 +663,13 @@ export default function TemplateDetailPage() {
               <button
                 type="button"
                 className="button button-secondary"
+                onClick={() => setPhaseComposerOpen(true)}
+              >
+                Create Phase
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
                 onClick={() => openStepComposer()}
                 disabled={orderedPhases.length === 0}
               >
@@ -686,6 +719,9 @@ export default function TemplateDetailPage() {
                             <div className="template-flow-node-copy">
                               <p className="template-flow-node-kicker">Flow Segment {index + 1}</p>
                               <h4 className="template-flow-node-title">{phase.name}</h4>
+                              {phase.description ? (
+                                <p className="template-flow-node-description">{phase.description}</p>
+                              ) : null}
                               <p className="template-flow-node-description">
                                 {summary.totalSteps} steps · {summary.mandatorySteps} mandatory · {summary.approvalSteps} approvals · {summary.attachmentSteps} attachments
                               </p>
@@ -778,25 +814,6 @@ export default function TemplateDetailPage() {
         <article className="card workspace-section">
           <div className="workspace-section-header">
             <div className="workspace-section-heading">
-              <h3>Add Phase</h3>
-              <p className="workspace-section-copy">
-                Create a new phase block with its initial task set directly inside this template.
-              </p>
-            </div>
-          </div>
-          <form className="stack" onSubmit={addPhase}>
-            <div className="grid-2">
-              <label className="field"><span>Name *</span><input required value={newPhaseName} onChange={(e) => setNewPhaseName(e.target.value)} /></label>
-              <label className="field"><span>phase_order (optional)</span><input type="number" min={1} value={newPhaseOrder} onChange={(e) => setNewPhaseOrder(e.target.value)} /></label>
-            </div>
-            <TemplateTaskEditor tasks={newPhaseTasks} onChange={setNewPhaseTasks} prefix="add-phase" />
-            <button className="button button-primary" type="submit">Add Phase</button>
-          </form>
-        </article>
-
-        <article className="card workspace-section">
-          <div className="workspace-section-header">
-            <div className="workspace-section-heading">
               <h3>Reuse Phase</h3>
               <p className="workspace-section-copy">
                 Pull proven phases from the catalog instead of rebuilding the same structure from scratch.
@@ -825,6 +842,7 @@ export default function TemplateDetailPage() {
       >
         {selectedPhase && selectedPhaseSummary ? (
           <div className="stack-sm">
+            {selectedPhase.description ? <p className="muted">{selectedPhase.description}</p> : null}
             <div className="template-phase-modal-grid">
               <div className="workspace-metric-chip">
                 <span>flow position</span>
@@ -867,7 +885,22 @@ export default function TemplateDetailPage() {
                         Mandatory {String(task.is_mandatory)} · Approval {String(task.requires_approval)} · Attachment {String(task.requires_attachment)}
                       </p>
                     </div>
-                    <CopyIdButton value={task.step_template_id} />
+                    <div className="inline-actions">
+                      <Link
+                        href={`/admin/steps/${encodeURIComponent(task.step_template_id)}`}
+                        className="button button-ghost"
+                        onClick={() => setSelectedPhaseId(null)}
+                      >
+                        Details
+                      </Link>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        onClick={() => deleteStepFromTemplateDetail(task.step_template_id, task.name)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -896,6 +929,41 @@ export default function TemplateDetailPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={phaseComposerOpen}
+        title="Create Phase"
+        description="Create a new reusable phase block with its initial task set inside this template."
+        onClose={closePhaseComposer}
+      >
+        <form className="stack" onSubmit={addPhase}>
+          <div className="grid-2">
+            <label className="field">
+              <span>Name *</span>
+              <input required value={newPhaseName} onChange={(event) => setNewPhaseName(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>phase_order (optional)</span>
+              <input type="number" min={1} value={newPhaseOrder} onChange={(event) => setNewPhaseOrder(event.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Description</span>
+            <textarea
+              rows={3}
+              value={newPhaseDescription}
+              onChange={(event) => setNewPhaseDescription(event.target.value)}
+            />
+          </label>
+          <TemplateTaskEditor tasks={newPhaseTasks} onChange={setNewPhaseTasks} prefix="add-phase" />
+          <div className="inline-actions modal-actions">
+            <button className="button button-secondary" type="button" onClick={closePhaseComposer}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit">Add Phase</button>
+          </div>
+        </form>
       </Modal>
 
       <Modal

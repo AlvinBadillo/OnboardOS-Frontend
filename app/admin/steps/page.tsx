@@ -6,7 +6,6 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Modal from '../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
@@ -158,7 +157,7 @@ export default function StepCatalogPage() {
               <p className="muted">Mandatory {String(item.is_mandatory)} · Approval {String(item.requires_approval)} · Attachment {String(item.requires_attachment)}</p>
             </div>
             <div className="inline-actions">
-              <CopyIdButton value={item.step_template_id} />
+              <Link href={`/admin/steps/${encodeURIComponent(item.step_template_id)}`} className="button button-ghost">Details</Link>
               <Link href={`/admin/phases/${item.phase_template_id}`} className="button button-ghost">Jump to Phase</Link>
               <button className="button button-ghost" type="button" onClick={() => openEditor(item)}>Edit</button>
               <button className="button button-ghost" type="button" onClick={() => deleteStep(item.step_template_id)}>Delete</button>

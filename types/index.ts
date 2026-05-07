@@ -151,6 +151,7 @@ export type TemplatePhase = {
   phase_template_id: string;
   phase_order: number;
   name: string;
+  description?: string | null;
   tasks: TemplateTask[];
 };
 
@@ -175,6 +176,7 @@ export type CreateTemplateTaskPayload = {
 
 export type CreateTemplatePhasePayload = {
   name: string;
+  description?: string;
   phase_order?: number;
   tasks: CreateTemplateTaskPayload[];
 };
@@ -389,6 +391,7 @@ export type PhaseTemplate = {
   template_name: string;
   phase_order: number;
   name: string;
+  description?: string | null;
   step_count: number;
 };
 

@@ -12,6 +12,7 @@ import { CreateOnboardingTemplatePayload, CreateTemplatePhasePayload } from '../
 
 const defaultPhase = (): CreateTemplatePhasePayload => ({
   name: '',
+  description: '',
   tasks: [
     {
       name: '',
@@ -90,6 +91,19 @@ export default function CreateTemplatePage() {
                 </label>
                 {phases.length > 1 ? <button type="button" className="button button-ghost" onClick={() => setPhases(phases.filter((_, idx) => idx !== index))}>Remove Phase</button> : null}
               </div>
+
+              <label className="field">
+                <span>Phase Description</span>
+                <textarea
+                  rows={3}
+                  value={phase.description || ''}
+                  onChange={(event) => {
+                    const copy = [...phases];
+                    copy[index] = { ...phase, description: event.target.value };
+                    setPhases(copy);
+                  }}
+                />
+              </label>
 
               <TemplateTaskEditor
                 tasks={phase.tasks}
