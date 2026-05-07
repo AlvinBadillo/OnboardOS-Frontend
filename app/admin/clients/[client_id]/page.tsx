@@ -1174,6 +1174,29 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function deleteStepAttachment(step: StepInstance, attachment: StepAttachment) {
+    if (!window.confirm(`Remove attachment "${attachment.file_name}"?`)) return;
+
+    setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: true }));
+    try {
+      await apiRequest<Record<string, never>>({
+        path: `/step-attachments/${attachment.attachment_id}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Attachment removed', description: attachment.file_name });
+      await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: false }));
+    }
+  }
+
   async function assignStepOwner(step: StepInstance) {
     const form = ownerInputs[step.step_instance_id] || { owner_user_id: step.owner_user_id || '', reason: '' };
     const ownerUserID = form.owner_user_id.trim();
@@ -2237,9 +2260,19 @@ export default function ClientDetailPage() {
                                         {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
                                       </p>
                                     </div>
-                                    <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
-                                      Download
-                                    </button>
+                                    <div className="inline-actions">
+                                      <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
+                                        Download
+                                      </button>
+                                      <button
+                                        className="button button-ghost"
+                                        type="button"
+                                        onClick={() => deleteStepAttachment(step, attachment)}
+                                        disabled={isAttachmentBusy}
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>

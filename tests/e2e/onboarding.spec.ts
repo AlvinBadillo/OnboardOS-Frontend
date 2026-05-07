@@ -48,6 +48,7 @@ test.describe('client onboarding workspace', () => {
               {
                 name: 'Template Step',
                 is_mandatory: true,
+                requires_attachment: true,
               },
             ],
           },
@@ -90,6 +91,19 @@ test.describe('client onboarding workspace', () => {
     expect(createdInstance).toBeTruthy();
 
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
+
+    const templateStepRow = page.locator('.list-row').filter({ hasText: 'Template Step' }).first();
+    await templateStepRow.locator('input[type="file"]').setInputFiles({
+      name: 'owner-evidence.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('owner evidence'),
+    });
+    await expect(page.getByRole('status')).toContainText('Attachment uploaded');
+    await expect(templateStepRow).toContainText('owner-evidence.txt');
+    page.once('dialog', (dialog) => dialog.accept());
+    await templateStepRow.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('status')).toContainText('Attachment removed');
+    await expect(templateStepRow).not.toContainText('owner-evidence.txt');
 
     await page.getByLabel('Phase name *').fill('Client Specific Phase');
     await page.getByLabel('Initial step name *').fill('Client Initial Step');
