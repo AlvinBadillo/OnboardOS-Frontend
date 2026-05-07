@@ -104,6 +104,11 @@ export default function OnboardingManagerClientDetailPage() {
     return map;
   }, [users]);
 
+  function formatOwnerName(ownerUserId?: string | null, fallback = 'unassigned') {
+    if (!ownerUserId) return fallback;
+    return usersByID.get(ownerUserId)?.name || ownerUserId;
+  }
+
   const orderedInstances = useMemo(
     () => sortInstancesByStartDate(clientInstances),
     [clientInstances],
@@ -793,7 +798,7 @@ export default function OnboardingManagerClientDetailPage() {
 
             {flattenedSteps.map(({ phaseId, phaseName, phaseStatus, step }) => {
               const ownerInput = getOwnerInput(step);
-              const currentOwner = step.owner_user_id ? usersByID.get(step.owner_user_id) : null;
+              const ownerLabel = formatOwnerName(step.owner_user_id);
               const phase = orderedPhases.find((item) => item.phase_instance_id === phaseId) || null;
               const stepBlockers = (step.blockers || [])
                 .filter((blocker) => blocker && blocker.blocker_id)
@@ -813,7 +818,7 @@ export default function OnboardingManagerClientDetailPage() {
                       <AdminStatusPill value={step.status} />
                     </div>
                     <p className="muted">
-                      phase: {phaseStatus} · responsibility: {step.responsibility} · owner: {currentOwner ? `${currentOwner.name} (${currentOwner.user_id})` : (step.owner_user_id || 'unassigned')}
+                      phase: {phaseStatus} · responsibility: {step.responsibility} · owner: {ownerLabel}
                     </p>
                     {step.description ? <p className="muted">Description: {step.description}</p> : null}
                     {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}

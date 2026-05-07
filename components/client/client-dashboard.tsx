@@ -150,6 +150,11 @@ export function ClientDashboard({
     return next;
   }, [clientUsers]);
 
+  function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
+    if (!ownerUserId) return fallback;
+    return clientUsersById.get(ownerUserId)?.name || ownerUserId;
+  }
+
   const selectedPreviewPhase = useMemo(
     () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
     [orderedPipelinePhases, selectedPhaseInstanceId],
@@ -832,7 +837,7 @@ export function ClientDashboard({
                                     <div className="instance-flow-preview-step-copy">
                                       <span className="instance-flow-preview-step-name">{step.name}</span>
                                       <span className="instance-flow-preview-step-meta">
-                                        {step.responsibility} · {step.owner_user_id || 'Unassigned'}
+                                        {step.responsibility} · {formatOwnerName(step.owner_user_id, 'Unassigned')}
                                       </span>
                                     </div>
                                     <AdminStatusPill value={step.status} />
@@ -901,8 +906,7 @@ export function ClientDashboard({
                     const openBlockerCount = stepBlockers.filter((item) => ['open', 'in_progress'].includes((item.status || '').toLowerCase())).length;
                     const selectedStatus = statusInputs[step.step_instance_id] ?? step.status;
                     const ownerInput = getOwnerInput(step);
-                    const currentOwner = step.owner_user_id ? clientUsersById.get(step.owner_user_id) : null;
-                    const ownerLabel = currentOwner ? `${currentOwner.name} (${currentOwner.user_id})` : (step.owner_user_id || '-');
+                    const ownerLabel = formatOwnerName(step.owner_user_id);
                     const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
                     const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
                     const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
@@ -1131,10 +1135,10 @@ export function ClientDashboard({
                             <div className="inline-actions template-phase-step-meta">
                               <AdminStatusPill value={step.status} />
                               <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
-                              {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
+                              {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{formatOwnerName(step.owner_user_id)}</span> : null}
                             </div>
                             <p className="muted">
-                              status: {step.status} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                              status: {step.status} · responsibility: {step.responsibility} · owner: {formatOwnerName(step.owner_user_id)}
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
                           </div>

@@ -121,6 +121,11 @@ export default function OnboardingManagerPage() {
     return map;
   }, [users]);
 
+  function formatOwnerName(ownerUserId?: string | null, fallback = 'unassigned') {
+    if (!ownerUserId) return fallback;
+    return usersById.get(ownerUserId)?.name || ownerUserId;
+  }
+
   const instanceLookupOptions = useMemo(
     () => sortInstancesByStartDate(instances),
     [instances],
@@ -792,21 +797,24 @@ export default function OnboardingManagerPage() {
 
         {!approvalsError && pendingApprovals.length === 0 ? <EmptyState label="No pending approvals right now." /> : null}
 
-        {!approvalsError && pendingApprovals.map((approval) => (
-          <div key={approval.approval_id} className="list-row">
-            <div>
-              <div className="inline-actions">
-                <p className="row-title">{approval.phase_name || "Phase"} · {approval.step_order || "-"}. {approval.step_name || approval.step_instance_id}</p>
-                <AdminStatusPill value={approval.status} />
+        {!approvalsError && pendingApprovals.map((approval) => {
+          const approvalOwnerLabel = formatOwnerName(approval.step_owner_user_id, '-');
+
+          return (
+            <div key={approval.approval_id} className="list-row">
+              <div>
+                <div className="inline-actions">
+                  <p className="row-title">{approval.phase_name || "Phase"} · {approval.step_order || "-"}. {approval.step_name || approval.step_instance_id}</p>
+                  <AdminStatusPill value={approval.status} />
+                </div>
+                <p className="muted">
+                  client: {approval.client_name || approval.client_id || "-"} · onboarding: {approval.instance_name || approval.instance_id || "-"} · owner: {approvalOwnerLabel}
+                </p>
+                <p className="muted">
+                  submitted: {approval.submitted_at ? formatDate(approval.submitted_at) : "-"} · assigned approver: {approval.assigned_approver_user_id || "-"}
+                </p>
               </div>
-              <p className="muted">
-                client: {approval.client_name || approval.client_id || "-"} · onboarding: {approval.instance_name || approval.instance_id || "-"} · owner: {approval.step_owner_user_id || "-"}
-              </p>
-              <p className="muted">
-                submitted: {approval.submitted_at ? formatDate(approval.submitted_at) : "-"} · assigned approver: {approval.assigned_approver_user_id || "-"}
-              </p>
-            </div>
-            <div className="inline-actions" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <div className="inline-actions" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
               {approval.client_id ? (
                 <Link
                   className="button button-secondary"
@@ -833,9 +841,10 @@ export default function OnboardingManagerPage() {
               <button className="button button-secondary" type="button" disabled={updatingApprovalId === approval.approval_id} onClick={() => updateApproval(approval, "reject")}>
                 Reject
               </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </article>
 
       <article className="card workspace-section workspace-section-dark">
@@ -969,7 +978,7 @@ export default function OnboardingManagerPage() {
 
             {flattenedSteps.map(({ phaseId, phaseName, phaseStatus, step }) => {
               const ownerInput = getOwnerInput(step);
-              const currentOwner = step.owner_user_id ? usersById.get(step.owner_user_id) : null;
+              const ownerLabel = formatOwnerName(step.owner_user_id);
               const phase = orderedPhases.find((item) => item.phase_instance_id === phaseId) || null;
               const stepBlockers = (step.blockers || [])
                 .filter((blocker) => blocker && blocker.blocker_id)
@@ -989,7 +998,7 @@ export default function OnboardingManagerPage() {
                       <AdminStatusPill value={step.status} />
                     </div>
                     <p className="muted">
-                      phase: {phaseStatus} · responsibility: {step.responsibility} · owner: {currentOwner ? `${currentOwner.name} (${currentOwner.user_id})` : (step.owner_user_id || 'unassigned')}
+                      phase: {phaseStatus} · responsibility: {step.responsibility} · owner: {ownerLabel}
                     </p>
                     {step.description ? <p className="muted">Description: {step.description}</p> : null}
                     {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}

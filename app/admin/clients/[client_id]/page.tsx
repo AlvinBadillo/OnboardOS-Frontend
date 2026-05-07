@@ -217,6 +217,17 @@ export default function ClientDetailPage() {
       orderedPipelinePhases.filter((phase) => phase.status === 'in_progress' || phase.status === 'blocked').length,
     [orderedPipelinePhases],
   );
+  const clientUsersById = useMemo(() => {
+    const next = new Map<string, User>();
+    for (const item of clientUsers) next.set(item.user_id, item);
+    return next;
+  }, [clientUsers]);
+
+  function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
+    if (!ownerUserId) return fallback;
+    return clientUsersById.get(ownerUserId)?.name || ownerUserId;
+  }
+
   const selectedPreviewPhase = useMemo(
     () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
     [orderedPipelinePhases, selectedPhaseInstanceId],
@@ -1663,7 +1674,7 @@ export default function ClientDetailPage() {
                                     <div className="instance-flow-preview-step-copy">
                                       <span className="instance-flow-preview-step-name">{step.name}</span>
                                       <span className="instance-flow-preview-step-meta">
-                                        {step.responsibility} · {step.owner_user_id || 'Unassigned'}
+                                        {step.responsibility} · {formatOwnerName(step.owner_user_id, 'Unassigned')}
                                       </span>
                                     </div>
                                     <AdminStatusPill value={step.status} />
@@ -2062,6 +2073,7 @@ export default function ClientDetailPage() {
                       const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
                       const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
                       const noteValue = noteInputs[step.step_instance_id] ?? step.notes ?? '';
+                      const ownerLabel = formatOwnerName(step.owner_user_id);
 
                       return (
                         <div
@@ -2081,7 +2093,7 @@ export default function ClientDetailPage() {
                               {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
                             </div>
                             <p className="muted">
-                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {ownerLabel}
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
                             {step.description ? <p className="muted">Description: {step.description}</p> : null}
@@ -2286,10 +2298,10 @@ export default function ClientDetailPage() {
                             <AdminStatusPill value={step.status} />
                               {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
                             <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
-                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
+                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{formatOwnerName(step.owner_user_id)}</span> : null}
                           </div>
                           <p className="muted">
-                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {formatOwnerName(step.owner_user_id)}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
                           {step.description ? <p className="muted">Description: {step.description}</p> : null}

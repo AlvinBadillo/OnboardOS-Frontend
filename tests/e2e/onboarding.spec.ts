@@ -27,6 +27,7 @@ type OnboardingListItem = {
 
 type User = {
   user_id: string;
+  name: string;
 };
 
 test.describe('client onboarding workspace', () => {
@@ -110,6 +111,9 @@ test.describe('client onboarding workspace', () => {
     await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Playwright assignment');
     await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
+    const assignedOwnerRow = clientSpecificPanel.locator('.list-row').filter({ hasText: 'owner:' }).first();
+    await expect(assignedOwnerRow).toContainText(`owner: ${clientOwner.name}`);
+    await expect(assignedOwnerRow).not.toContainText(clientOwner.user_id);
 
     const promptResponses = [
       'Client Specific Phase Updated',
