@@ -46,6 +46,116 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByText(/status: published/i)).toBeVisible();
   });
 
+  test('creates a template from scratch with a reused phase and a reused step', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const reusablePhaseName = api.uniqueName('reusable-phase');
+    const reusablePhaseStepName = api.uniqueName('reusable-phase-step');
+    const reusableStepName = api.uniqueName('reusable-step');
+    const templateName = api.uniqueName('template-with-reuse');
+    const firstNewPhaseName = api.uniqueName('new-phase-one');
+    const secondNewPhaseName = api.uniqueName('new-phase-two');
+    const firstNewTaskName = api.uniqueName('new-task-one');
+    const secondNewTaskName = api.uniqueName('new-task-two');
+
+    const sourceTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('reuse-source-template'),
+        status: 'draft',
+        phases: [
+          {
+            name: reusablePhaseName,
+            description: 'Reusable phase description',
+            tasks: [
+              {
+                name: reusablePhaseStepName,
+                description: 'Reusable phase task description',
+                is_mandatory: true,
+              },
+            ],
+          },
+          {
+            name: 'Reusable Step Source Phase',
+            tasks: [
+              {
+                name: reusableStepName,
+                description: 'Reusable step description',
+                is_mandatory: true,
+                requires_attachment: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const reusablePhaseId = sourceTemplate.phases[0].phase_template_id;
+    const reusableStepId = sourceTemplate.phases[1].tasks[0].step_template_id;
+    const createTemplateCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('button', { name: 'Create Template' }) });
+
+    await adminSession.goto(page, '/admin/templates/new');
+
+    await createTemplateCard.getByLabel('Name *', { exact: true }).fill(templateName);
+    await createTemplateCard.getByLabel('Status').selectOption('draft');
+
+    const phasePanels = createTemplateCard.locator('.panel').filter({
+      has: page.getByLabel('Phase Name *', { exact: true }),
+    });
+    const firstPhasePanel = phasePanels.first();
+    await firstPhasePanel.getByLabel('Phase Name *', { exact: true }).fill(firstNewPhaseName);
+    await firstPhasePanel.getByLabel('Phase Description').fill('First new phase description');
+    await firstPhasePanel.getByLabel('Task Name').fill(firstNewTaskName);
+    await firstPhasePanel.getByLabel('Task Description').fill('First new task description');
+    await firstPhasePanel.getByLabel('Reuse Existing Step').selectOption(reusableStepId);
+    await firstPhasePanel.getByRole('button', { name: 'Reuse Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step reused');
+    await expect(firstPhasePanel).toContainText(reusableStepName);
+
+    await createTemplateCard.getByRole('button', { name: 'Add Phase' }).click();
+    const secondPhasePanel = phasePanels.nth(1);
+    await secondPhasePanel.getByLabel('Phase Name *', { exact: true }).fill(secondNewPhaseName);
+    await secondPhasePanel.getByLabel('Phase Description').fill('Second new phase description');
+    await secondPhasePanel.getByLabel('Task Name').fill(secondNewTaskName);
+
+    await createTemplateCard.getByLabel('Reuse Existing Phase').selectOption(reusablePhaseId);
+    await createTemplateCard.getByRole('button', { name: 'Reuse Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase reused');
+
+    await createTemplateCard.getByRole('button', { name: 'Create Template' }).click();
+    await expect(page.getByRole('status')).toContainText('Template created');
+
+    await page.goto('/admin/templates');
+    await page.getByPlaceholder('Search templates by name').fill(templateName);
+    const createdRow = page.locator('.list-row').filter({ has: page.getByText(templateName, { exact: true }) }).first();
+    await expect(createdRow).toBeVisible();
+    await createdRow.click();
+
+    const phasesCard = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Phases and Tasks' }) });
+    await expect(phasesCard.locator('[data-phase-id]')).toHaveCount(3);
+
+    const reusedPhasePanel = phasesCard.locator('[data-phase-id]').filter({
+      has: page.getByText(reusablePhaseName, { exact: true }),
+    });
+    await expect(reusedPhasePanel).toBeVisible();
+    await reusedPhasePanel.getByRole('button', { name: `Preview phase ${reusablePhaseName}` }).click();
+    await expect(page.getByRole('dialog')).toContainText(reusablePhaseStepName);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    const firstNewPhasePanel = phasesCard.locator('[data-phase-id]').filter({
+      has: page.getByText(firstNewPhaseName, { exact: true }),
+    });
+    await firstNewPhasePanel.getByRole('button', { name: `Preview phase ${firstNewPhaseName}` }).click();
+    await expect(page.getByRole('dialog')).toContainText(firstNewTaskName);
+    await expect(page.getByRole('dialog')).toContainText(reusableStepName);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+  });
+
   test('edits published template metadata by cloning into a new draft version', async ({
     page,
     adminSession,
