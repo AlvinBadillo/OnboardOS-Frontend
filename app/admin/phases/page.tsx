@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { AdminPageIntro } from '../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../components/admin/template-task-editor';
@@ -24,8 +25,10 @@ const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
 ];
 
 export default function PhaseCatalogPage() {
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<PhaseTemplate[]>([]);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
@@ -154,7 +157,7 @@ export default function PhaseCatalogPage() {
             </div>
             <div className="inline-actions">
               <CopyIdButton value={item.phase_template_id} />
-              <Link href={`/admin/phases/${item.phase_template_id}`} className="button button-ghost">Details</Link>
+              <Link href={`${workspaceBase}/phases/${item.phase_template_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>
         ))}

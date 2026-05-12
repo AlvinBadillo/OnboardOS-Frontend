@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { KeyboardEvent, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
@@ -18,8 +18,10 @@ const PAGE_SIZE = 10;
 
 export default function TemplatesPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<OnboardingTemplate[]>([]);
@@ -82,7 +84,7 @@ export default function TemplatesPage() {
   }
 
   function openTemplateDetails(templateID: string) {
-    router.push(`/admin/templates/${encodeURIComponent(templateID)}`);
+    router.push(`${workspaceBase}/templates/${encodeURIComponent(templateID)}`);
   }
 
   function handleTemplateRowKeyDown(event: KeyboardEvent<HTMLDivElement>, templateID: string) {
@@ -97,7 +99,7 @@ export default function TemplatesPage() {
         label="Template Workspace"
         title="Onboarding Templates"
         description="Browse, publish, and manage onboarding templates."
-        actions={<Link href="/admin/templates/new" className="button button-primary">Create Template</Link>}
+        actions={<Link href={`${workspaceBase}/templates/new`} className="button button-primary">Create Template</Link>}
         pulse
         metrics={(
           <>
@@ -180,7 +182,7 @@ export default function TemplatesPage() {
                       ? 'Published'
                       : 'Publish'}
                 </button>
-                <Link href={`/admin/templates/${encodeURIComponent(item.template_id)}`} className="button button-ghost">Details</Link>
+                <Link href={`${workspaceBase}/templates/${encodeURIComponent(item.template_id)}`} className="button button-ghost">Details</Link>
               </div>
             </div>
           );

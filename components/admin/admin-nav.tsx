@@ -11,12 +11,12 @@ const links: Array<{
   description: string;
   roles?: string[];
 }> = [
-  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['medido_admin'] },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['medido_admin'] },
+  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin'] },
+  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['medido_admin'] },
+  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['medido_admin'] },
+  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['medido_admin'] },
 ];
 
 export default function AdminNav() {

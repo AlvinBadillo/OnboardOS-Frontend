@@ -46,6 +46,33 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByText(/status: published/i)).toBeVisible();
   });
 
+  test('allows onboarding managers to create templates from the template workspace', async ({
+    page,
+    medidoOnboardingManagerSession,
+    api,
+  }) => {
+    const templateName = api.uniqueName('manager-template');
+    const createTemplateCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('button', { name: 'Create Template' }) });
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager/templates/new');
+
+    await expect(page.locator('.sidebar').getByRole('link', { name: /Templates/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Dashboard/i })).toHaveCount(0);
+    await createTemplateCard.getByLabel('Name *', { exact: true }).fill(templateName);
+    await createTemplateCard.getByLabel('Status').selectOption('draft');
+    await createTemplateCard.getByLabel('Phase Name *').fill('Manager Kickoff');
+    await createTemplateCard.getByLabel('Task Name').fill('Manager-created task');
+    await createTemplateCard.getByRole('button', { name: 'Create Template' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Template created');
+
+    await page.goto('/onboarding-manager/templates');
+    await page.getByPlaceholder('Search templates by name').fill(templateName);
+    await expect(page.getByText(templateName, { exact: true })).toBeVisible();
+  });
+
   test('creates a template from scratch with a reused phase and a reused step', async ({
     page,
     adminSession,

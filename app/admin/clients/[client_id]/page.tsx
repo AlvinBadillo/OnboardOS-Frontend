@@ -2140,7 +2140,7 @@ export default function ClientDetailPage() {
                               <option value="not_started">not_started</option>
                               <option value="in_progress">in_progress</option>
                               {step.requires_approval ? <option value="submitted">submitted</option> : null}
-                              <option value="completed" disabled={step.status === 'blocked'}>completed</option>
+                              {!step.requires_approval ? <option value="completed" disabled={step.status === 'blocked'}>completed</option> : null}
                               <option value="skipped">skipped</option>
                               <option value="blocked">blocked</option>
                             </select>

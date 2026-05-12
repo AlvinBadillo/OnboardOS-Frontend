@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { AdminPageIntro } from '../../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../../components/admin/template-task-editor';
@@ -70,8 +71,10 @@ function clonePhase(phase: {
 }
 
 export default function CreateTemplatePage() {
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'draft' | 'published'>('draft');
@@ -200,7 +203,7 @@ export default function CreateTemplatePage() {
         label="Template Builder"
         title="Create Onboarding Template"
         description="Compose the draft or published template structure here, then expand it later from the template workspace."
-        actions={<Link href="/admin/templates" className="button button-secondary">Back</Link>}
+        actions={<Link href={`${workspaceBase}/templates`} className="button button-secondary">Back</Link>}
       />
 
       <article className="card workspace-section">

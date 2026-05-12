@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
@@ -15,8 +15,10 @@ import { OnboardingTemplate, PhaseTemplate, StepTemplate } from '../../../../typ
 export default function PhaseDetailPage() {
   const { phase_template_id } = useParams<{ phase_template_id: string }>();
   const router = useRouter();
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [phaseCatalog, setPhaseCatalog] = useState<PhaseTemplate[]>([]);
@@ -106,7 +108,7 @@ export default function PhaseDetailPage() {
     const draftPhase = findDraftPhaseAfterPublishedMutation(phases);
 
     if (draftPhase) {
-      router.replace(`/admin/phases/${encodeURIComponent(draftPhase.phase_template_id)}`);
+      router.replace(`${workspaceBase}/phases/${encodeURIComponent(draftPhase.phase_template_id)}`);
       return;
     }
 
@@ -162,7 +164,7 @@ export default function PhaseDetailPage() {
     try {
       await apiRequest({ path: `/phase-templates/${phase_template_id}`, method: 'DELETE', userId });
       notify({ kind: 'success', title: 'Phase template deleted' });
-      router.push('/admin/phases');
+      router.push(`${workspaceBase}/phases`);
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -269,7 +271,7 @@ export default function PhaseDetailPage() {
         actions={(
           <>
             <CopyIdButton value={phase_template_id} />
-            <Link href="/admin/phases" className="button button-secondary">Back</Link>
+            <Link href={`${workspaceBase}/phases`} className="button button-secondary">Back</Link>
           </>
         )}
         metrics={(
@@ -333,7 +335,7 @@ export default function PhaseDetailPage() {
             <div className="inline-actions">
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, -1)}>Up</button>
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, 1)}>Down</button>
-              <Link href={`/admin/steps/${encodeURIComponent(step.step_template_id)}`} className="button button-ghost">Details</Link>
+              <Link href={`${workspaceBase}/steps/${encodeURIComponent(step.step_template_id)}`} className="button button-ghost">Details</Link>
               <button className="button button-ghost" type="button" onClick={() => deleteStepFromPhase(step.step_template_id, step.name)}>Delete</button>
             </div>
           </div>

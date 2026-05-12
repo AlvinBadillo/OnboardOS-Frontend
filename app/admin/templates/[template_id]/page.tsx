@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { DragEvent, FormEvent, Fragment, useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../../components/admin/template-task-editor';
@@ -81,10 +81,12 @@ function summarizePhase(phase: TemplatePhase) {
 
 export default function TemplateDetailPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { template_id } = useParams<{ template_id: string }>();
   const templateLookup = decodeURIComponent(template_id);
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [template, setTemplate] = useState<OnboardingTemplate | null>(null);
@@ -183,7 +185,7 @@ export default function TemplateDetailPage() {
       if (detail.status === 'fulfilled') {
         syncTemplate(detail.value.detail);
         if (detail.value.canonicalLookup !== templateLookup) {
-          router.replace(`/admin/templates/${encodeURIComponent(detail.value.canonicalLookup)}`);
+          router.replace(`${workspaceBase}/templates/${encodeURIComponent(detail.value.canonicalLookup)}`);
         }
       } else {
         const msg = normalizeErrorMessage(detail.reason);
@@ -413,6 +415,24 @@ export default function TemplateDetailPage() {
     }
   }
 
+  async function deletePhaseFromTemplateDetail(phaseTemplateId: string, phaseName: string) {
+    if (!window.confirm(`Delete phase "${phaseName}" from this template? This also removes its child step templates.`)) return;
+
+    try {
+      await apiRequest({
+        path: `/phase-templates/${encodeURIComponent(phaseTemplateId)}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Phase template deleted' });
+      setSelectedPhaseId(null);
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
   async function addStepFromTemplateDetail(event: FormEvent) {
     event.preventDefault();
 
@@ -486,7 +506,7 @@ export default function TemplateDetailPage() {
 
       const clonedIntoDraft = updated.template_id !== originalTemplateID;
       if (clonedIntoDraft) {
-        router.replace(`/admin/templates/${encodeURIComponent(updated.template_id)}`);
+        router.replace(`${workspaceBase}/templates/${encodeURIComponent(updated.template_id)}`);
       }
 
       notify({
@@ -575,7 +595,7 @@ export default function TemplateDetailPage() {
                   ? 'Published'
                   : 'Publish'}
             </button>
-            <Link href="/admin/templates" className="button button-secondary">Back</Link>
+            <Link href={`${workspaceBase}/templates`} className="button button-secondary">Back</Link>
           </>
         )}
         metrics={(
@@ -778,9 +798,16 @@ export default function TemplateDetailPage() {
                             </div>
                             <div className="inline-actions">
                               <CopyIdButton value={phase.phase_template_id} />
-                              <Link href={`/admin/phases/${phase.phase_template_id}`} className="button button-ghost">
+                              <Link href={`${workspaceBase}/phases/${phase.phase_template_id}`} className="button button-ghost">
                                 Open Phase
                               </Link>
+                              <button
+                                type="button"
+                                className="button button-ghost"
+                                onClick={() => deletePhaseFromTemplateDetail(phase.phase_template_id, phase.name)}
+                              >
+                                Delete
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -887,7 +914,7 @@ export default function TemplateDetailPage() {
                     </div>
                     <div className="inline-actions">
                       <Link
-                        href={`/admin/steps/${encodeURIComponent(task.step_template_id)}`}
+                        href={`${workspaceBase}/steps/${encodeURIComponent(task.step_template_id)}`}
                         className="button button-ghost"
                         onClick={() => setSelectedPhaseId(null)}
                       >
@@ -919,8 +946,15 @@ export default function TemplateDetailPage() {
                 Add Step Here
               </button>
               <CopyIdButton value={selectedPhase.phase_template_id} />
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => deletePhaseFromTemplateDetail(selectedPhase.phase_template_id, selectedPhase.name)}
+              >
+                Delete Phase
+              </button>
               <Link
-                href={`/admin/phases/${selectedPhase.phase_template_id}`}
+                href={`${workspaceBase}/phases/${selectedPhase.phase_template_id}`}
                 className="button button-primary"
                 onClick={() => setSelectedPhaseId(null)}
               >

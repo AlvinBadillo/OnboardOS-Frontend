@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
@@ -20,8 +21,10 @@ const defaultStepDraft = (): CreateStepPayload => ({
 });
 
 export default function StepCatalogPage() {
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<StepTemplate[]>([]);
@@ -225,8 +228,8 @@ export default function StepCatalogPage() {
               <p className="muted">Mandatory {String(item.is_mandatory)} · Approval {String(item.requires_approval)} · Attachment {String(item.requires_attachment)}</p>
             </div>
             <div className="inline-actions">
-              <Link href={`/admin/steps/${encodeURIComponent(item.step_template_id)}`} className="button button-ghost">Details</Link>
-              <Link href={`/admin/phases/${item.phase_template_id}`} className="button button-ghost">Jump to Phase</Link>
+              <Link href={`${workspaceBase}/steps/${encodeURIComponent(item.step_template_id)}`} className="button button-ghost">Details</Link>
+              <Link href={`${workspaceBase}/phases/${item.phase_template_id}`} className="button button-ghost">Jump to Phase</Link>
               <button className="button button-ghost" type="button" onClick={() => openEditor(item)}>Edit</button>
               <button className="button button-ghost" type="button" onClick={() => deleteStep(item.step_template_id)}>Delete</button>
             </div>

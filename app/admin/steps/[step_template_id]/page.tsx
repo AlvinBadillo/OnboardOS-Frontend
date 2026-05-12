@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
@@ -13,8 +13,10 @@ import { StepTemplate } from '../../../../types';
 
 export default function StepDetailPage() {
   const { step_template_id } = useParams<{ step_template_id: string }>();
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState<StepTemplate | null>(null);
 
@@ -58,10 +60,10 @@ export default function StepDetailPage() {
         description={`${step.template_name} · ${step.phase_name} · step ${step.step_order}`}
         actions={(
           <>
-            <Link href={`/admin/phases/${encodeURIComponent(step.phase_template_id)}`} className="button button-secondary">
+            <Link href={`${workspaceBase}/phases/${encodeURIComponent(step.phase_template_id)}`} className="button button-secondary">
               Back to Phase
             </Link>
-            <Link href="/admin/steps" className="button button-secondary">Step Catalog</Link>
+            <Link href={`${workspaceBase}/steps`} className="button button-secondary">Step Catalog</Link>
           </>
         )}
         metrics={(

@@ -818,7 +818,7 @@ export default function OnboardingManagerPage() {
               {approval.client_id ? (
                 <Link
                   className="button button-secondary"
-                  href={`/admin/clients/${approval.client_id}?instance=${approval.instance_id || ''}&step=${approval.step_instance_id}`}
+                  href={`/onboarding-manager/clients/${approval.client_id}?instance=${approval.instance_id || ''}&step=${approval.step_instance_id}`}
                 >
                   View Step
                 </Link>
