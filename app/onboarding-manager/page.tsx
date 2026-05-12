@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../components/admin/admin-primitives';
 import { useDevUser } from '../../components/providers/dev-user-context';
 import { useToast } from '../../components/providers/toast-context';
-import CopyIdButton from '../../components/ui/copy-id-button';
 import Pagination from '../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../lib/api';
@@ -823,7 +822,6 @@ export default function OnboardingManagerPage() {
                   View Step
                 </Link>
               ) : null}
-              <CopyIdButton value={approval.step_instance_id} />
               <input
                 className="search-input"
                 placeholder="notes (optional)"
@@ -888,7 +886,6 @@ export default function OnboardingManagerPage() {
               </p>
             </div>
             <div className="inline-actions">
-              <CopyIdButton value={client.client_id} />
               {latestInstance ? (
                 <button
                   className="button button-secondary"
@@ -958,7 +955,6 @@ export default function OnboardingManagerPage() {
                 </div>
                 <div className="inline-actions">
                   <AdminStatusPill value={selectedInstanceDetail.status} />
-                  <CopyIdButton value={selectedInstanceDetail.instance_id} />
                   <button
                     className="button button-secondary"
                     type="button"
@@ -1004,7 +1000,6 @@ export default function OnboardingManagerPage() {
                     {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                   </div>
                   <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <CopyIdButton value={step.step_instance_id} />
                     <select
                       className="client-step-status-select"
                       value={statusInputs[step.step_instance_id] ?? step.status}
@@ -1287,7 +1282,6 @@ export default function OnboardingManagerPage() {
                     >
                       {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
                     </button>
-                    <CopyIdButton value={blocker.blocker_id} />
                   </div>
                 </div>
               );

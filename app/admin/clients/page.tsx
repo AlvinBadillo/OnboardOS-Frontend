@@ -6,7 +6,6 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Modal from '../../../components/ui/modal';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
@@ -335,7 +334,6 @@ export default function ClientsPage() {
               <p className="muted">{item.status} · {formatDate(item.created_at)}</p>
             </div>
             <div className="inline-actions">
-              <CopyIdButton value={item.client_id} />
               <button
                 className="button button-secondary"
                 type="button"

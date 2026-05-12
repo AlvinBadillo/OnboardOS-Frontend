@@ -95,7 +95,6 @@ This document maps the current frontend repository after the auth/session and ro
 ### UI Components
 
 - `components/ui/modal.tsx`: portal modal with mounted guard, scroll handling, Escape close, backdrop dismiss, and modal body wrapper.
-- `components/ui/copy-id-button.tsx`: clipboard copy button for UUIDs.
 - `components/ui/page-states.tsx`: loading and empty state panels.
 - `components/ui/pagination.tsx`: reusable pagination control.
 

@@ -6,7 +6,6 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } fro
 import { AdminPageIntro, AdminStatusPill } from '../admin/admin-primitives';
 import { useDevUser } from '../providers/dev-user-context';
 import { useToast } from '../providers/toast-context';
-import CopyIdButton from '../ui/copy-id-button';
 import Modal from '../ui/modal';
 import { EmptyState, LoadingState } from '../ui/page-states';
 import { apiBlobRequest, apiFormRequest, apiRequest, normalizeErrorMessage } from '../../lib/api';
@@ -835,11 +834,6 @@ export function ClientDashboard({
           label="Client Workspace"
           title={client.name}
           description="Track onboarding progress, update your active tasks, and flag blockers when you need support."
-          actions={(
-            <>
-              <CopyIdButton value={client.client_id} />
-            </>
-          )}
           pulse
           metrics={(
             <>
@@ -891,7 +885,6 @@ export function ClientDashboard({
                   </div>
                   <p className="muted">{item.email}</p>
                 </div>
-                <CopyIdButton value={item.user_id} />
               </div>
             ))}
           </article>
@@ -1566,7 +1559,6 @@ export function ClientDashboard({
                               >
                                 {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
                               </button>
-                              <CopyIdButton value={blocker.blocker_id} />
                             </div>
                           </div>
                         );

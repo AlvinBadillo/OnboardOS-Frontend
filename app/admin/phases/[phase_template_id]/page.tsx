@@ -7,7 +7,6 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { OnboardingTemplate, PhaseTemplate, StepTemplate } from '../../../../types';
@@ -270,7 +269,6 @@ export default function PhaseDetailPage() {
         description={phaseDetail.description ? `${phaseDetail.description} · Template: ${phaseMeta.template_name}` : `Template: ${phaseMeta.template_name}`}
         actions={(
           <>
-            <CopyIdButton value={phase_template_id} />
             <Link href={`${workspaceBase}/phases`} className="button button-secondary">Back</Link>
           </>
         )}

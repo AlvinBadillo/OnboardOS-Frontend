@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useDevUser } from '../../components/providers/dev-user-context';
 import { useToast } from '../../components/providers/toast-context';
-import CopyIdButton from '../../components/ui/copy-id-button';
 import { LoadingState } from '../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -336,7 +335,6 @@ export default function AdminDashboardPage() {
                       ) : null}
                     </div>
                     <div className="inline-actions dashboard-entity-actions">
-                      <CopyIdButton value={item.client_id} />
                       <Link href={`/admin/clients/${item.client_id}`} className="button button-ghost">
                         Details
                       </Link>
@@ -374,7 +372,6 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
                     <div className="inline-actions dashboard-entity-actions">
-                      <CopyIdButton value={item.template_id} />
                       <Link
                         href={`/admin/templates/${encodeURIComponent(item.template_id)}`}
                         className="button button-ghost"

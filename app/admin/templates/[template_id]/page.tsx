@@ -8,7 +8,6 @@ import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/ad
 import TemplateTaskEditor from '../../../../components/admin/template-task-editor';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, getTemplatePublishValidationIssues, normalizeErrorMessage } from '../../../../lib/api';
@@ -582,7 +581,6 @@ export default function TemplateDetailPage() {
         )}
         actions={(
           <>
-            <CopyIdButton value={template.template_id} />
             <button
               type="button"
               className="button button-secondary"
@@ -794,7 +792,6 @@ export default function TemplateDetailPage() {
                               </button>
                             </div>
                             <div className="inline-actions">
-                              <CopyIdButton value={phase.phase_template_id} />
                               <Link href={`${workspaceBase}/phases/${phase.phase_template_id}`} className="button button-ghost">
                                 Open Phase
                               </Link>
@@ -935,7 +932,6 @@ export default function TemplateDetailPage() {
               >
                 Add Step Here
               </button>
-              <CopyIdButton value={selectedPhase.phase_template_id} />
               <button
                 type="button"
                 className="button button-ghost"

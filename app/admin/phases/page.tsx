@@ -8,7 +8,6 @@ import { AdminPageIntro } from '../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../components/admin/template-task-editor';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Modal from '../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
@@ -153,7 +152,6 @@ export default function PhaseCatalogPage() {
               <p className="muted">Steps: {item.step_count}</p>
             </div>
             <div className="inline-actions">
-              <CopyIdButton value={item.phase_template_id} />
               <Link href={`${workspaceBase}/phases/${item.phase_template_id}`} className="button button-ghost">Details</Link>
             </div>
           </div>

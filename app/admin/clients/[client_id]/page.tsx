@@ -7,7 +7,6 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiBlobRequest, apiFormRequest, apiRequest, normalizeErrorMessage } from '../../../../lib/api';
@@ -1370,7 +1369,6 @@ export default function ClientDetailPage() {
         description={`Status: ${client.status}`}
         actions={(
           <>
-            <CopyIdButton value={client.client_id} />
             <button
               className="button button-ghost"
               type="button"
@@ -1568,7 +1566,6 @@ export default function ClientDetailPage() {
                 </p>
               </div>
               <div className="inline-actions">
-                <CopyIdButton value={onboardingDetail.onboarding_instance.instance_id} />
                 <button
                   className="button button-secondary"
                   type="button"
@@ -1710,7 +1707,6 @@ export default function ClientDetailPage() {
                             </button>
 
                             <div className="template-flow-node-footer">
-                              <CopyIdButton value={phase.phase_instance_id} />
                               <Link href="#instance-workspace" className="button button-ghost">
                                 More Info
                               </Link>
@@ -1882,7 +1878,6 @@ export default function ClientDetailPage() {
                         </p>
                       </div>
                       <div className="inline-actions">
-                        <CopyIdButton value={phase.phase_instance_id} />
                         {canComplete && phaseTasksDone ? (
                           <button
                             className="button button-primary"
@@ -2119,7 +2114,6 @@ export default function ClientDetailPage() {
                             ) : null}
                           </div>
                           <div className="inline-actions">
-                            <CopyIdButton value={step.step_instance_id} />
                             <select
                               className="client-step-status-select"
                               value={statusInputs[step.step_instance_id] ?? step.status}
@@ -2333,14 +2327,12 @@ export default function ClientDetailPage() {
                           {step.description ? <p className="muted">Description: {step.description}</p> : null}
                           {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                         </div>
-                        <CopyIdButton value={step.step_instance_id} />
                       </div>
                     ))}
                   </div>
                 )}
 
                 <div className="inline-actions modal-actions">
-                  <CopyIdButton value={selectedPreviewPhase.phase_instance_id} />
                   <Link href="#instance-workspace" className="button button-primary" onClick={() => setSelectedPhaseInstanceId(null)}>
                     More Info
                   </Link>
@@ -2514,7 +2506,6 @@ export default function ClientDetailPage() {
                             >
                               {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
                             </button>
-                            <CopyIdButton value={blocker.blocker_id} />
                           </div>
                         </div>
                       );

@@ -7,7 +7,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, getTemplatePublishValidationIssues, normalizeErrorMessage } from '../../../lib/api';
@@ -169,7 +168,6 @@ export default function TemplatesPage() {
                 ) : null}
               </div>
               <div className="inline-actions" onClick={(event) => event.stopPropagation()}>
-                <CopyIdButton value={item.template_id} />
                 <button
                   type="button"
                   className="button button-secondary"

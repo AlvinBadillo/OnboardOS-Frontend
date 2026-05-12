@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { formatDate } from '../../../../lib/format';
@@ -704,7 +703,6 @@ export default function OnboardingManagerClientDetailPage() {
             >
               {launching ? 'Starting...' : 'Start Onboarding'}
             </button>
-            <CopyIdButton value={client.client_id} />
           </div>
         </div>
 
@@ -723,7 +721,6 @@ export default function OnboardingManagerClientDetailPage() {
               </p>
             </div>
             <div className="inline-actions">
-              <CopyIdButton value={instance.instance_id} />
               <button
                 className="button button-secondary"
                 type="button"
@@ -824,7 +821,6 @@ export default function OnboardingManagerClientDetailPage() {
                     {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                   </div>
                   <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <CopyIdButton value={step.step_instance_id} />
                     <select
                       value={statusInputs[step.step_instance_id] ?? step.status}
                       onChange={(event) =>
@@ -1106,7 +1102,6 @@ export default function OnboardingManagerClientDetailPage() {
                     >
                       {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
                     </button>
-                    <CopyIdButton value={blocker.blocker_id} />
                   </div>
                 </div>
               );
