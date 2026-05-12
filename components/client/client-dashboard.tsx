@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChangeEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../admin/admin-primitives';
 import { useDevUser } from '../providers/dev-user-context';
@@ -15,6 +15,7 @@ import {
   AssignStepOwnerPayload,
   Client,
   CloseStepBlockerPayload,
+  CreateUserPayload,
   CreateStepBlockerPayload,
   OnboardingInstance,
   OnboardingInstanceDetailResponse,
@@ -35,6 +36,12 @@ type BlockerActionFormState = Record<string, { status: string; resolution_notes:
 type AttachmentState = Record<string, StepAttachment[]>;
 type AttachmentLoadingState = Record<string, boolean>;
 type BlockerViewFilter = 'active' | 'resolved' | 'all';
+type ClientMemberForm = {
+  name: string;
+  email: string;
+  password: string;
+  is_active: boolean;
+};
 
 type PipelineLoadOptions = {
   silent?: boolean;
@@ -88,6 +95,13 @@ function optionalString(value?: string): string | undefined {
   return trimmed || undefined;
 }
 
+const defaultClientMemberForm: ClientMemberForm = {
+  name: '',
+  email: '',
+  password: '',
+  is_active: true,
+};
+
 function formatFileSize(bytes?: number) {
   if (!bytes || bytes < 0) return '-';
   if (bytes < 1024) return `${bytes} B`;
@@ -122,6 +136,9 @@ export function ClientDashboard({
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
   const [selectedStepForBlockersId, setSelectedStepForBlockersId] = useState<string | null>(null);
   const [blockerViewFilter, setBlockerViewFilter] = useState<BlockerViewFilter>('active');
+  const [createMemberOpen, setCreateMemberOpen] = useState(false);
+  const [clientMemberForm, setClientMemberForm] = useState<ClientMemberForm>(defaultClientMemberForm);
+  const [creatingClientMember, setCreatingClientMember] = useState(false);
 
   const orderedPipelinePhases = useMemo(
     () =>
@@ -146,6 +163,11 @@ export function ClientDashboard({
           (item.client_id || '').trim() === clientId,
       ),
     [clientId, clientUsers],
+  );
+
+  const activeClientMemberCount = useMemo(
+    () => assignableClientMembers.length,
+    [assignableClientMembers],
   );
 
   const clientUsersById = useMemo(() => {
@@ -227,6 +249,17 @@ export function ClientDashboard({
   useEffect(() => {
     if (selectedStepForBlockersId) setBlockerViewFilter('active');
   }, [selectedStepForBlockersId]);
+
+  const loadClientUsersForClient = useCallback(async () => {
+    if (!canAssignClientMembers) return [];
+    const assignedClientUsers = await apiRequest<User[]>({
+      path: '/users',
+      userId,
+      query: { client_id: clientId, limit: 200, offset: 0 },
+    });
+    setClientUsers(assignedClientUsers);
+    return assignedClientUsers;
+  }, [canAssignClientMembers, clientId, userId]);
 
   function getBlockerForm(stepInstanceID: string) {
     return blockerForms[stepInstanceID] || {
@@ -363,11 +396,7 @@ export function ClientDashboard({
         let assignedClientUsers: User[] = [];
         if (canAssignClientMembers) {
           try {
-            assignedClientUsers = await apiRequest<User[]>({
-              path: '/users',
-              userId,
-              query: { client_id: clientId, limit: 200, offset: 0 },
-            });
+            assignedClientUsers = await loadClientUsersForClient();
           } catch (error) {
             const msg = normalizeErrorMessage(error);
             notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -421,7 +450,47 @@ export function ClientDashboard({
     }
 
     load();
-  }, [canAssignClientMembers, clientId, userId, notify]);
+  }, [canAssignClientMembers, clientId, userId, notify, loadClientUsersForClient]);
+
+  async function createClientMember(event: FormEvent) {
+    event.preventDefault();
+    const name = clientMemberForm.name.trim();
+    const email = clientMemberForm.email.trim();
+    const password = clientMemberForm.password.trim();
+
+    if (!name || !email) {
+      notify({ kind: 'info', title: 'Missing fields', description: 'Name and email are required.' });
+      return;
+    }
+
+    const payload: CreateUserPayload = {
+      name,
+      email,
+      is_active: clientMemberForm.is_active,
+      client_id: clientId,
+      roles: ['client_member'],
+    };
+    if (password) payload.password = password;
+
+    setCreatingClientMember(true);
+    try {
+      const created = await apiRequest<User>({
+        path: '/users',
+        method: 'POST',
+        userId,
+        body: payload,
+      });
+      notify({ kind: 'success', title: 'Client Member created', description: `${created.name} (${created.email})` });
+      setClientMemberForm(defaultClientMemberForm);
+      setCreateMemberOpen(false);
+      await loadClientUsersForClient();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setCreatingClientMember(false);
+    }
+  }
 
   async function assignStepOwner(step: StepInstance) {
     const form = getOwnerInput(step);
@@ -798,6 +867,35 @@ export function ClientDashboard({
           <p><strong>Created:</strong> {formatDate(client.created_at)}</p>
           <p><strong>Updated:</strong> {formatDate(client.updated_at)}</p>
         </article>
+
+        {canAssignClientMembers ? (
+          <article className="card workspace-section workspace-section-dark stack-sm">
+            <div className="workspace-section-header">
+              <div className="workspace-section-heading">
+                <h3>Client Members</h3>
+                <p className="workspace-section-copy">{clientUsers.length} users linked to this client · {activeClientMemberCount} active Client Members</p>
+              </div>
+              <button className="button button-primary" type="button" onClick={() => setCreateMemberOpen(true)}>
+                New Client Member
+              </button>
+            </div>
+
+            {clientUsers.length === 0 ? <EmptyState label="No client users found yet." /> : null}
+            {clientUsers.map((item) => (
+              <div key={item.user_id} className="list-row">
+                <div>
+                  <div className="inline-actions">
+                    <p className="row-title">{item.name}</p>
+                    <AdminStatusPill value={item.is_active ? 'active' : 'inactive'} />
+                    {(item.roles || []).map((role) => <AdminStatusPill key={role} value={role} />)}
+                  </div>
+                  <p className="muted">{item.email}</p>
+                </div>
+                <CopyIdButton value={item.user_id} />
+              </div>
+            ))}
+          </article>
+        ) : null}
 
         <article className="card workspace-section stack-sm">
           <div className="workspace-section-header">
@@ -1484,6 +1582,61 @@ export function ClientDashboard({
             <EmptyState label="No onboarding instance loaded yet." />
           </article>
         )}
+
+        <Modal
+          open={createMemberOpen}
+          title="Create Client Member"
+          description={`Add a Client Member to ${client.name}.`}
+          onClose={() => {
+            setCreateMemberOpen(false);
+            setClientMemberForm(defaultClientMemberForm);
+          }}
+        >
+          <form className="stack" onSubmit={createClientMember}>
+            <div className="grid-2">
+              <label className="field">
+                <span>Name *</span>
+                <input
+                  required
+                  value={clientMemberForm.name}
+                  onChange={(event) => setClientMemberForm((prev) => ({ ...prev, name: event.target.value }))}
+                />
+              </label>
+              <label className="field">
+                <span>Email *</span>
+                <input
+                  required
+                  type="email"
+                  value={clientMemberForm.email}
+                  onChange={(event) => setClientMemberForm((prev) => ({ ...prev, email: event.target.value }))}
+                />
+              </label>
+              <label className="field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  minLength={8}
+                  value={clientMemberForm.password}
+                  onChange={(event) => setClientMemberForm((prev) => ({ ...prev, password: event.target.value }))}
+                  placeholder="Optional local login password"
+                />
+              </label>
+              <label className="checkbox-inline modal-checkbox">
+                <input
+                  type="checkbox"
+                  checked={clientMemberForm.is_active}
+                  onChange={(event) => setClientMemberForm((prev) => ({ ...prev, is_active: event.target.checked }))}
+                />
+                Active user
+              </label>
+            </div>
+            <div className="inline-actions modal-actions">
+              <button className="button button-primary" type="submit" disabled={creatingClientMember}>
+                {creatingClientMember ? 'Creating...' : 'Create Client Member'}
+              </button>
+            </div>
+          </form>
+        </Modal>
     </section>
   );
 }
