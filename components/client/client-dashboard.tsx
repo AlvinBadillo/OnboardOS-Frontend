@@ -895,9 +895,6 @@ export function ClientDashboard({
               <div className="inline-actions spread template-flow-stage-header">
                 <div className="workspace-section-heading">
                   <h3>Instance Flow</h3>
-                  <p className="workspace-section-copy">
-                    Preview each phase at a glance, then drill into the full step list below when you want to update progress.
-                  </p>
                 </div>
                 <div className="template-flow-overview">
                   <div className="template-flow-overview-pill">

@@ -26,7 +26,7 @@ export default function ProfileView({ workspaceHref, workspaceLabel }: ProfileVi
         <div className="profile-hero-copy">
           <p className="eyebrow">Profile</p>
           <h2>{user?.name || 'Workspace User'}</h2>
-          <p className="muted">Review your account details and end your session from one place.</p>
+          <p className="muted">Review your account details.</p>
         </div>
         <div className="profile-hero-actions">
           <Link className="button button-secondary" href={workspaceHref}>

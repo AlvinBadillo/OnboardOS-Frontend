@@ -660,9 +660,6 @@ export default function TemplateDetailPage() {
         <div className="inline-actions spread template-flow-stage-header">
           <div className="workspace-section-heading">
             <h3>Phases and Tasks</h3>
-            <p className="workspace-section-copy">
-              Follow the onboarding path from left to right. Click any phase to preview its steps, then open the reusable phase page when you need deeper edits.
-            </p>
           </div>
           <div className="template-flow-stage-actions">
             <div className="template-flow-overview">
@@ -829,10 +826,6 @@ export default function TemplateDetailPage() {
                 </div>
               </div>
             </div>
-
-            <p className="workspace-note template-flow-note">
-              Scroll sideways if the flow grows beyond the viewport. Drag any phase card into a new slot, save the order, and use Create Step when you need to expand a phase without leaving this page.
-            </p>
           </>
         )}
       </article>
@@ -842,9 +835,6 @@ export default function TemplateDetailPage() {
           <div className="workspace-section-header">
             <div className="workspace-section-heading">
               <h3>Reuse Phase</h3>
-              <p className="workspace-section-copy">
-                Pull proven phases from the catalog instead of rebuilding the same structure from scratch.
-              </p>
             </div>
           </div>
           <form className="stack" onSubmit={reusePhase}>

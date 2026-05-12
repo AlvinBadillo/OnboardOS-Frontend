@@ -1391,7 +1391,7 @@ export default function ClientDetailPage() {
             <div className="workspace-metric-chip">
               <span>client status</span>
               <strong>{client.status}</strong>
-              <span>ready for onboarding when the backend rules allow it</span>
+              <span>Ready for Onboarding</span>
             </div>
             <div className="workspace-metric-chip">
               <span>published templates</span>
@@ -1420,7 +1420,7 @@ export default function ClientDetailPage() {
           <div className="workspace-section-heading">
             <h3>Start / Load Onboarding</h3>
             <p className="workspace-section-copy">
-              Assign a published template to create a pipeline, or switch between this client&apos;s existing onboarding instances without using raw database IDs.
+              Assign a published template to create a pipeline, or switch between this client&apos;s existing onboarding instances.
             </p>
           </div>
         </div>
@@ -1478,7 +1478,7 @@ export default function ClientDetailPage() {
 
         <p className="workspace-note instance-selection-note">
           {onboardingDetail
-            ? `Viewing ${instanceDisplayName(onboardingDetail.onboarding_instance)}. Select another instance above to switch the live flow.`
+            ? 'Select another instance above to switch the live flow.'
             : clientInstances.length > 0
               ? 'Select one of this client’s existing instances to inspect the live onboarding flow.'
               : 'Once onboarding starts for this client, its instance will appear here automatically.'}
@@ -1564,7 +1564,7 @@ export default function ClientDetailPage() {
               <div>
                 <h3>Onboarding Pipeline</h3>
                 <p className="workspace-section-copy">
-                  instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · status: {onboardingDetail.onboarding_instance.status}
+                  Instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · Status: {onboardingDetail.onboarding_instance.status}
                 </p>
               </div>
               <div className="inline-actions">
@@ -1607,9 +1607,6 @@ export default function ClientDetailPage() {
             <div className="inline-actions spread template-flow-stage-header">
               <div className="workspace-section-heading">
                 <h3>Instance Flow</h3>
-                <p className="workspace-section-copy">
-                  Read the active onboarding instance from left to right, preview phase detail in a modal, and jump into the detailed workspace when you need deeper controls.
-                </p>
               </div>
               <div className="template-flow-stage-actions">
                 <div className="template-flow-overview">
@@ -1724,10 +1721,6 @@ export default function ClientDetailPage() {
                     })}
                   </div>
                 </div>
-
-                <p className="workspace-note template-flow-note">
-                  Scroll sideways when the instance grows. The modal gives a focused phase summary, while the workspace below keeps all editing and status controls.
-                </p>
               </>
             )}
           </article>
