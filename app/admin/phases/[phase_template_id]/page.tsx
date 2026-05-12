@@ -236,7 +236,7 @@ export default function PhaseDetailPage() {
         method: 'POST',
         userId,
         body: {
-          source_step_template_id: sourceStepTemplateId,
+          source_step_definition_id: sourceStepTemplateId,
           step_order: reuseOrder ? Number(reuseOrder) : undefined,
         },
       });

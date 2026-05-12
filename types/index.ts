@@ -133,6 +133,8 @@ export type TransferUserWorkResult = {
 
 export type TemplateTask = {
   step_template_id: string;
+  phase_step_id?: string;
+  step_definition_id?: string;
   step_order: number;
   name: string;
   description?: string | null;
@@ -149,6 +151,8 @@ export type TemplatePublishValidationIssue = {
 
 export type TemplatePhase = {
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   phase_order: number;
   name: string;
   description?: string | null;
@@ -167,18 +171,20 @@ export type OnboardingTemplate = {
 };
 
 export type CreateTemplateTaskPayload = {
-  name: string;
+  name?: string;
   description?: string;
   is_mandatory?: boolean;
   requires_approval?: boolean;
   requires_attachment?: boolean;
+  source_step_definition_id?: string;
 };
 
 export type CreateTemplatePhasePayload = {
-  name: string;
+  name?: string;
   description?: string;
   phase_order?: number;
   tasks: CreateTemplateTaskPayload[];
+  source_phase_definition_id?: string;
 };
 
 export type CreateOnboardingTemplatePayload = {
@@ -387,6 +393,8 @@ export type UpdateStepNotesPayload = {
 
 export type PhaseTemplate = {
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   template_id: string;
   template_name: string;
   template_version?: number;
@@ -394,11 +402,16 @@ export type PhaseTemplate = {
   name: string;
   description?: string | null;
   step_count: number;
+  usage_count?: number;
 };
 
 export type StepTemplate = {
   step_template_id: string;
+  phase_step_id?: string;
+  step_definition_id?: string;
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   template_id: string;
   template_name: string;
   phase_name: string;
@@ -408,6 +421,7 @@ export type StepTemplate = {
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
+  usage_count?: number;
 };
 
 export type CreateStepPayload = {

@@ -400,7 +400,7 @@ export default function TemplateDetailPage() {
         method: 'POST',
         userId,
         body: {
-          source_phase_template_id: sourcePhaseTemplateId,
+          source_phase_definition_id: sourcePhaseTemplateId,
           phase_order: reusePhaseOrder ? Number(reusePhaseOrder) : undefined,
         },
       });

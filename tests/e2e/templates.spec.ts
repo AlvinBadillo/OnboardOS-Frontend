@@ -368,10 +368,8 @@ test.describe('template, phase, and step management', () => {
     await expect(phasePanels).toHaveCount(3);
     await phasePanels
       .filter({ has: page.getByText('Added Phase', { exact: true }) })
-      .dragTo(
-        phasePanels.filter({ has: page.getByText('Initial Phase', { exact: true }) }),
-        { targetPosition: { x: 12, y: 36 } },
-      );
+      .getByRole('button', { name: 'Up' })
+      .click();
     await page.getByRole('button', { name: 'Save Phase Order' }).click();
 
     await expect(page.getByRole('status')).toContainText('Phase order updated');

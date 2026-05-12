@@ -26,7 +26,7 @@ export default function TemplateTaskEditor({ tasks, onChange, prefix }: Template
               <span>Task Name</span>
               <input
                 required
-                value={task.name}
+                value={task.name || ''}
                 onChange={(event) => {
                   const copy = [...tasks];
                   copy[index] = { ...task, name: event.target.value };

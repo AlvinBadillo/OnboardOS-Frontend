@@ -32,6 +32,7 @@ const defaultPhase = (): CreateTemplatePhasePayload => ({
 });
 
 function cloneTask(task: {
+  step_definition_id?: string | null;
   name: string;
   description?: string | null;
   is_mandatory?: boolean;
@@ -44,10 +45,12 @@ function cloneTask(task: {
     is_mandatory: task.is_mandatory ?? true,
     requires_approval: task.requires_approval ?? false,
     requires_attachment: task.requires_attachment ?? false,
+    source_step_definition_id: task.step_definition_id || undefined,
   };
 }
 
 function clonePhase(phase: {
+  phase_definition_id?: string | null;
   name: string;
   description?: string | null;
   tasks: Array<{
@@ -62,6 +65,7 @@ function clonePhase(phase: {
     name: phase.name,
     description: phase.description || '',
     tasks: phase.tasks.map(cloneTask),
+    source_phase_definition_id: phase.phase_definition_id || undefined,
   };
 }
 
@@ -102,7 +106,7 @@ export default function CreateTemplatePage() {
       return;
     }
 
-    const source = phaseCatalog.find((item) => item.phase_template_id === sourcePhaseTemplateId);
+    const source = phaseCatalog.find((item) => item.phase_template_id === sourcePhaseTemplateId || item.phase_definition_id === sourcePhaseTemplateId);
     if (!source) {
       notify({ kind: 'error', title: 'Phase unavailable', description: 'The selected reusable phase was not found.' });
       return;
@@ -113,14 +117,18 @@ export default function CreateTemplatePage() {
         path: `/onboarding-templates/${encodeURIComponent(source.template_id)}`,
         userId,
       });
-      const phase = template.phases.find((item) => item.phase_template_id === sourcePhaseTemplateId);
+      const phase = template.phases.find((item) => (item.phase_definition_id || item.phase_template_id) === sourcePhaseTemplateId || item.phase_template_id === source.template_phase_id);
 
       if (!phase) {
         notify({ kind: 'error', title: 'Phase unavailable', description: 'The selected reusable phase could not be loaded.' });
         return;
       }
 
-      setPhases((current) => [...current, clonePhase(phase)]);
+      const sourcePhaseDefinitionId = source.phase_definition_id || source.phase_template_id;
+      setPhases((current) => [...current, {
+        ...clonePhase({ ...phase, phase_definition_id: sourcePhaseDefinitionId }),
+        source_phase_definition_id: sourcePhaseDefinitionId,
+      }]);
       setSourcePhaseTemplateId('');
       notify({ kind: 'success', title: 'Phase reused', description: `${phase.name} added to the draft.` });
     } catch (error) {
@@ -136,7 +144,7 @@ export default function CreateTemplatePage() {
       return;
     }
 
-    const source = stepCatalog.find((item) => item.step_template_id === sourceStepTemplateId);
+    const source = stepCatalog.find((item) => item.step_template_id === sourceStepTemplateId || item.step_definition_id === sourceStepTemplateId);
     if (!source) {
       notify({ kind: 'error', title: 'Step unavailable', description: 'The selected reusable step was not found.' });
       return;
@@ -147,7 +155,10 @@ export default function CreateTemplatePage() {
       const phase = copy[phaseIndex];
       copy[phaseIndex] = {
         ...phase,
-        tasks: [...phase.tasks, cloneTask(source)],
+        tasks: [...phase.tasks, {
+          ...cloneTask({ ...source, step_definition_id: source.step_definition_id || source.step_template_id }),
+          source_step_definition_id: source.step_definition_id || source.step_template_id,
+        }],
       };
       return copy;
     });
