@@ -2953,6 +2953,10 @@ input[type='checkbox'] {
   width: min(260px, 100%);
 }
 
+.topbar > .dev-user-shell:last-child {
+  grid-column: 3;
+}
+
 .dev-user-heading {
   display: flex;
   align-items: center;
@@ -4067,6 +4071,7 @@ input[type='checkbox'] {
   }
 
   .dev-user-shell {
+    grid-column: 1;
     justify-self: stretch;
     width: 100%;
   }

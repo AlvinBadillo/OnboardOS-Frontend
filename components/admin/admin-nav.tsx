@@ -55,7 +55,6 @@ export default function AdminNav() {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <p className="sidebar-footer-note">Minimalist Modern system applied across the admin workspace.</p>
         <button type="button" className="sidebar-theme-toggle" onClick={toggleTheme}>
           <span className="sidebar-theme-toggle-icon" aria-hidden="true">
             {theme === 'dark' ? '☀' : '☾'}

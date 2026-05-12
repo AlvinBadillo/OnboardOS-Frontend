@@ -139,9 +139,6 @@ export default function PhaseCatalogPage() {
         <div className="inline-actions spread">
           <div className="workspace-section-heading">
             <h3>Phase Templates ({filtered.length})</h3>
-            <p className="workspace-section-copy">
-              Focus on the reusable phases with the richest step structure first.
-            </p>
           </div>
           <input className="search-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search phase/template" />
         </div>
