@@ -56,7 +56,6 @@ export default function ManagerNav() {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <p className="sidebar-footer-note">Focused dashboard for onboarding ownership, status, and assignment control.</p>
         <button type="button" className="sidebar-theme-toggle" onClick={toggleTheme}>
           <span className="sidebar-theme-toggle-icon" aria-hidden="true">
             {theme === 'dark' ? '☀' : '☾'}
