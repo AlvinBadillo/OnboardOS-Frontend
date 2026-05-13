@@ -7,7 +7,6 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiBlobRequest, apiFormRequest, apiRequest, normalizeErrorMessage } from '../../../../lib/api';
@@ -33,6 +32,7 @@ import {
   UpdateClientPhasePayload,
   UpdateStepStatusResponse,
   UpdateStepBlockerStatusPayload,
+  User,
 } from '../../../../types';
 
 type CreateClientPhaseFormState = {
@@ -42,6 +42,8 @@ type CreateClientPhaseFormState = {
   target_duration_days: string;
   internal_notes: string;
   initial_step_name: string;
+  initial_step_description: string;
+  initial_step_notes: string;
   initial_step_order: string;
   initial_step_status: string;
   initial_step_responsibility: string;
@@ -55,6 +57,8 @@ const defaultCreateClientPhaseForm: CreateClientPhaseFormState = {
   target_duration_days: '',
   internal_notes: '',
   initial_step_name: '',
+  initial_step_description: '',
+  initial_step_notes: '',
   initial_step_order: '',
   initial_step_status: '',
   initial_step_responsibility: '',
@@ -67,12 +71,15 @@ type ClientStepFormState = Record<
   string,
   {
     name: string;
+    description: string;
+    notes: string;
     step_order: string;
     status: string;
     responsibility: string;
     owner_user_id: string;
   }
 >;
+type NotesInputState = Record<string, string>;
 type BlockerFormState = Record<string, { title: string; description: string }>;
 type BlockerActionFormState = Record<string, { status: string; resolution_notes: string; reason: string }>;
 type AttachmentState = Record<string, StepAttachment[]>;
@@ -157,6 +164,7 @@ export default function ClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<Client | null>(null);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
+  const [clientUsers, setClientUsers] = useState<User[]>([]);
   const [clientInstances, setClientInstances] = useState<OnboardingInstance[]>([]);
   const [selectedTemplateLookup, setSelectedTemplateLookup] = useState('');
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
@@ -168,6 +176,7 @@ export default function ClientDetailPage() {
   const [createPhaseForm, setCreatePhaseForm] = useState<CreateClientPhaseFormState>(defaultCreateClientPhaseForm);
   const [ownerInputs, setOwnerInputs] = useState<OwnerInputState>({});
   const [statusInputs, setStatusInputs] = useState<StatusInputState>({});
+  const [noteInputs, setNoteInputs] = useState<NotesInputState>({});
   const [clientStepForms, setClientStepForms] = useState<ClientStepFormState>({});
   const [editClientForm, setEditClientForm] = useState<EditClientFormState>({
     name: '',
@@ -207,6 +216,17 @@ export default function ClientDetailPage() {
       orderedPipelinePhases.filter((phase) => phase.status === 'in_progress' || phase.status === 'blocked').length,
     [orderedPipelinePhases],
   );
+  const clientUsersById = useMemo(() => {
+    const next = new Map<string, User>();
+    for (const item of clientUsers) next.set(item.user_id, item);
+    return next;
+  }, [clientUsers]);
+
+  function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
+    if (!ownerUserId) return fallback;
+    return clientUsersById.get(ownerUserId)?.name || 'assigned user';
+  }
+
   const selectedPreviewPhase = useMemo(
     () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
     [orderedPipelinePhases, selectedPhaseInstanceId],
@@ -231,7 +251,6 @@ export default function ClientDetailPage() {
     [clientInstances, selectedInstanceId],
   );
   const deletableInstance = selectedInstance || currentOpenInstance;
-
   function primeEditClientForm(nextClient: Client) {
     setEditClientForm({
       name: nextClient.name || '',
@@ -445,12 +464,17 @@ export default function ClientDetailPage() {
     async function load() {
       setLoading(true);
       try {
-        const [row, availableTemplates] = await Promise.all([
+        const [row, availableTemplates, assignedUsers] = await Promise.all([
           apiRequest<Client>({ path: `/clients/${client_id}`, userId }),
           apiRequest<OnboardingTemplate[]>({
             path: '/onboarding-templates',
             userId,
             query: { limit: 200, offset: 0 },
+          }),
+          apiRequest<User[]>({
+            path: '/users',
+            userId,
+            query: { client_id, limit: 200, offset: 0 },
           }),
         ]);
         let instances: OnboardingInstance[] = [];
@@ -467,6 +491,7 @@ export default function ClientDetailPage() {
         setClient(row);
         primeEditClientForm(row);
         setTemplates(availableTemplates);
+        setClientUsers(assignedUsers);
         setSelectedPhaseInstanceId(null);
         setSelectedTemplateLookup(
           (current) =>
@@ -501,6 +526,7 @@ export default function ClientDetailPage() {
         notify({ kind: 'error', title: msg.title, description: msg.description });
         setClient(null);
         setTemplates([]);
+        setClientUsers([]);
         setClientInstances([]);
         setSelectedInstanceId('');
         setOnboardingDetail(null);
@@ -529,6 +555,8 @@ export default function ClientDetailPage() {
   function getClientStepForm(phaseInstanceID: string) {
     return clientStepForms[phaseInstanceID] || {
       name: '',
+      description: '',
+      notes: '',
       step_order: '',
       status: '',
       responsibility: '',
@@ -742,6 +770,8 @@ export default function ClientDetailPage() {
       });
       const initialStepPayload: CreateClientStepPayload = {
         name: initialStepName,
+        description: optionalString(createPhaseForm.initial_step_description),
+        notes: optionalString(createPhaseForm.initial_step_notes),
         step_order: optionalPositiveInt(createPhaseForm.initial_step_order),
         status: optionalString(createPhaseForm.initial_step_status),
         responsibility: optionalString(createPhaseForm.initial_step_responsibility),
@@ -773,6 +803,8 @@ export default function ClientDetailPage() {
     const form = getClientStepForm(phase.phase_instance_id);
     const payload: CreateClientStepPayload = {
       name: form.name.trim(),
+      description: optionalString(form.description),
+      notes: optionalString(form.notes),
       step_order: optionalPositiveInt(form.step_order),
       status: optionalString(form.status),
       responsibility: optionalString(form.responsibility),
@@ -797,6 +829,8 @@ export default function ClientDetailPage() {
         ...prev,
         [phase.phase_instance_id]: {
           name: '',
+          description: '',
+          notes: '',
           step_order: '',
           status: '',
           responsibility: '',
@@ -853,6 +887,8 @@ export default function ClientDetailPage() {
       for (const step of orderedSteps) {
         const stepPayload: CreateClientStepPayload = {
           name: step.name,
+          description: step.description || undefined,
+          notes: step.notes || undefined,
           step_order: step.step_order,
           status: step.status,
           responsibility: step.responsibility,
@@ -1062,10 +1098,39 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function updateStepNotes(step: StepInstance) {
+    const notes = noteInputs[step.step_instance_id] ?? step.notes ?? '';
+
+    setPipelineLoading(true);
+    try {
+      await apiRequest<StepInstance>({
+        path: `/step-instances/${step.step_instance_id}/notes`,
+        method: 'PATCH',
+        userId,
+        body: { notes },
+      });
+      notify({ kind: 'success', title: 'Task notes saved' });
+
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setPipelineLoading(false);
+    }
+  }
+
   async function uploadStepAttachment(step: StepInstance, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+
+    if (!step.requires_attachment) {
+      notify({ kind: 'info', title: 'Attachment not required', description: 'Uploads are only available for steps that require an attachment.' });
+      return;
+    }
 
     const form = new FormData();
     form.append('file', file);
@@ -1108,11 +1173,34 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function deleteStepAttachment(step: StepInstance, attachment: StepAttachment) {
+    if (!window.confirm(`Remove attachment "${attachment.file_name}"?`)) return;
+
+    setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: true }));
+    try {
+      await apiRequest<Record<string, never>>({
+        path: `/step-attachments/${attachment.attachment_id}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Attachment removed', description: attachment.file_name });
+      await loadAttachmentsForStep(step.step_instance_id, { silent: true });
+      if (onboardingDetail) {
+        await loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance), { suppressMissingLookupNotice: true });
+      }
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setAttachmentLoading((prev) => ({ ...prev, [step.step_instance_id]: false }));
+    }
+  }
+
   async function assignStepOwner(step: StepInstance) {
     const form = ownerInputs[step.step_instance_id] || { owner_user_id: step.owner_user_id || '', reason: '' };
     const ownerUserID = form.owner_user_id.trim();
     if (!ownerUserID) {
-      notify({ kind: 'info', title: 'Owner required', description: 'Enter an owner user ID first.' });
+      notify({ kind: 'info', title: 'Owner required', description: 'Select a client user first.' });
       return;
     }
 
@@ -1281,7 +1369,6 @@ export default function ClientDetailPage() {
         description={`Status: ${client.status}`}
         actions={(
           <>
-            <CopyIdButton value={client.client_id} />
             <button
               className="button button-ghost"
               type="button"
@@ -1302,7 +1389,7 @@ export default function ClientDetailPage() {
             <div className="workspace-metric-chip">
               <span>client status</span>
               <strong>{client.status}</strong>
-              <span>ready for onboarding when the backend rules allow it</span>
+              <span>Ready for Onboarding</span>
             </div>
             <div className="workspace-metric-chip">
               <span>published templates</span>
@@ -1331,7 +1418,7 @@ export default function ClientDetailPage() {
           <div className="workspace-section-heading">
             <h3>Start / Load Onboarding</h3>
             <p className="workspace-section-copy">
-              Assign a published template to create a pipeline, or switch between this client&apos;s existing onboarding instances without using raw database IDs.
+              Assign a published template to create a pipeline, or switch between this client&apos;s existing onboarding instances.
             </p>
           </div>
         </div>
@@ -1389,7 +1476,7 @@ export default function ClientDetailPage() {
 
         <p className="workspace-note instance-selection-note">
           {onboardingDetail
-            ? `Viewing ${instanceDisplayName(onboardingDetail.onboarding_instance)}. Select another instance above to switch the live flow.`
+            ? 'Select another instance above to switch the live flow.'
             : clientInstances.length > 0
               ? 'Select one of this client’s existing instances to inspect the live onboarding flow.'
               : 'Once onboarding starts for this client, its instance will appear here automatically.'}
@@ -1475,11 +1562,10 @@ export default function ClientDetailPage() {
               <div>
                 <h3>Onboarding Pipeline</h3>
                 <p className="workspace-section-copy">
-                  instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · status: {onboardingDetail.onboarding_instance.status}
+                  Instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · Status: {onboardingDetail.onboarding_instance.status}
                 </p>
               </div>
               <div className="inline-actions">
-                <CopyIdButton value={onboardingDetail.onboarding_instance.instance_id} />
                 <button
                   className="button button-secondary"
                   type="button"
@@ -1518,9 +1604,6 @@ export default function ClientDetailPage() {
             <div className="inline-actions spread template-flow-stage-header">
               <div className="workspace-section-heading">
                 <h3>Instance Flow</h3>
-                <p className="workspace-section-copy">
-                  Read the active onboarding instance from left to right, preview phase detail in a modal, and jump into the detailed workspace when you need deeper controls.
-                </p>
               </div>
               <div className="template-flow-stage-actions">
                 <div className="template-flow-overview">
@@ -1608,7 +1691,7 @@ export default function ClientDetailPage() {
                                     <div className="instance-flow-preview-step-copy">
                                       <span className="instance-flow-preview-step-name">{step.name}</span>
                                       <span className="instance-flow-preview-step-meta">
-                                        {step.responsibility} · {step.owner_user_id || 'Unassigned'}
+                                        {step.responsibility} · {formatOwnerName(step.owner_user_id, 'Unassigned')}
                                       </span>
                                     </div>
                                     <AdminStatusPill value={step.status} />
@@ -1624,7 +1707,6 @@ export default function ClientDetailPage() {
                             </button>
 
                             <div className="template-flow-node-footer">
-                              <CopyIdButton value={phase.phase_instance_id} />
                               <Link href="#instance-workspace" className="button button-ghost">
                                 More Info
                               </Link>
@@ -1635,10 +1717,6 @@ export default function ClientDetailPage() {
                     })}
                   </div>
                 </div>
-
-                <p className="workspace-note template-flow-note">
-                  Scroll sideways when the instance grows. The modal gives a focused phase summary, while the workspace below keeps all editing and status controls.
-                </p>
               </>
             )}
           </article>
@@ -1703,6 +1781,22 @@ export default function ClientDetailPage() {
                     onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_name: event.target.value }))}
                   />
                 </label>
+                <label className="field span-2">
+                  <span>Initial step description</span>
+                  <textarea
+                    rows={3}
+                    value={createPhaseForm.initial_step_description}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_description: event.target.value }))}
+                  />
+                </label>
+                <label className="field span-2">
+                  <span>Initial step notes</span>
+                  <textarea
+                    rows={3}
+                    value={createPhaseForm.initial_step_notes}
+                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_notes: event.target.value }))}
+                  />
+                </label>
                 <label className="field">
                   <span>Initial step order (optional)</span>
                   <input
@@ -1736,7 +1830,7 @@ export default function ClientDetailPage() {
                   />
                 </label>
                 <label className="field span-2">
-                  <span>Initial step owner_user_id (optional)</span>
+                  <span>Initial step owner (optional)</span>
                   <input
                     value={createPhaseForm.initial_step_owner_user_id}
                     onChange={(event) =>
@@ -1780,11 +1874,10 @@ export default function ClientDetailPage() {
                         <p className="muted">
                           status: {phase.status} · client-specific: {String(phase.is_client_specific)}
                           {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
-                          {phase.completed_by_user_id ? ` · by: ${phase.completed_by_user_id}` : null}
+                          {phase.completed_by_user_id ? ` · by: ${formatOwnerName(phase.completed_by_user_id)}` : null}
                         </p>
                       </div>
                       <div className="inline-actions">
-                        <CopyIdButton value={phase.phase_instance_id} />
                         {canComplete && phaseTasksDone ? (
                           <button
                             className="button button-primary"
@@ -1878,6 +1971,38 @@ export default function ClientDetailPage() {
                               }
                             />
                           </label>
+                          <label className="field span-2">
+                            <span>Description</span>
+                            <textarea
+                              rows={3}
+                              value={getClientStepForm(phase.phase_instance_id).description}
+                              onChange={(event) =>
+                                setClientStepForms((prev) => ({
+                                  ...prev,
+                                  [phase.phase_instance_id]: {
+                                    ...getClientStepForm(phase.phase_instance_id),
+                                    description: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                          <label className="field span-2">
+                            <span>Notes</span>
+                            <textarea
+                              rows={3}
+                              value={getClientStepForm(phase.phase_instance_id).notes}
+                              onChange={(event) =>
+                                setClientStepForms((prev) => ({
+                                  ...prev,
+                                  [phase.phase_instance_id]: {
+                                    ...getClientStepForm(phase.phase_instance_id),
+                                    notes: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
                           <label className="field">
                             <span>Status (optional)</span>
                             <select
@@ -1916,7 +2041,7 @@ export default function ClientDetailPage() {
                             />
                           </label>
                           <label className="field span-2">
-                            <span>owner_user_id (optional)</span>
+                            <span>Owner (optional)</span>
                             <input
                               value={getClientStepForm(phase.phase_instance_id).owner_user_id}
                               onChange={(event) =>
@@ -1958,6 +2083,8 @@ export default function ClientDetailPage() {
                       const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
                       const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
                       const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
+                      const noteValue = noteInputs[step.step_instance_id] ?? step.notes ?? '';
+                      const ownerLabel = formatOwnerName(step.owner_user_id);
 
                       return (
                         <div
@@ -1977,16 +2104,18 @@ export default function ClientDetailPage() {
                               {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
                             </div>
                             <p className="muted">
-                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {ownerLabel}
                               {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                             </p>
+                            {step.description ? <p className="muted">Description: {step.description}</p> : null}
+                            {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                             {isAttachmentMissing ? (
                               <p className="muted">Required attachment missing. Upload a supported file before completing this step.</p>
                             ) : null}
                           </div>
                           <div className="inline-actions">
-                            <CopyIdButton value={step.step_instance_id} />
                             <select
+                              className="client-step-status-select"
                               value={statusInputs[step.step_instance_id] ?? step.status}
                               onChange={(event) =>
                                 setStatusInputs((prev) => ({
@@ -1998,7 +2127,7 @@ export default function ClientDetailPage() {
                               <option value="not_started">not_started</option>
                               <option value="in_progress">in_progress</option>
                               {step.requires_approval ? <option value="submitted">submitted</option> : null}
-                              <option value="completed" disabled={step.status === 'blocked'}>completed</option>
+                              {!step.requires_approval ? <option value="completed" disabled={step.status === 'blocked'}>completed</option> : null}
                               <option value="skipped">skipped</option>
                               <option value="blocked">blocked</option>
                             </select>
@@ -2010,10 +2139,9 @@ export default function ClientDetailPage() {
                             >
                               Update Status
                             </button>
-                            <input
+                            <select
                               className="search-input"
                               style={{ minWidth: 190 }}
-                              placeholder="owner_user_id"
                               value={stepInput.owner_user_id}
                               onChange={(event) =>
                                 setOwnerInputs((prev) => ({
@@ -2024,7 +2152,14 @@ export default function ClientDetailPage() {
                                   },
                                 }))
                               }
-                            />
+                            >
+                              <option value="">Select client user</option>
+                              {clientUsers.map((item) => (
+                                <option key={item.user_id} value={item.user_id}>
+                                  {item.name || item.email} ({item.email})
+                                </option>
+                              ))}
+                            </select>
                             <input
                               className="search-input"
                               style={{ minWidth: 190 }}
@@ -2055,21 +2190,48 @@ export default function ClientDetailPage() {
                             {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
                           </div>
                           <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
+                            <label className="field">
+                              <span>Task Notes</span>
+                              <textarea
+                                rows={3}
+                                value={noteValue}
+                                onChange={(event) =>
+                                  setNoteInputs((prev) => ({
+                                    ...prev,
+                                    [step.step_instance_id]: event.target.value,
+                                  }))
+                                }
+                              />
+                            </label>
+                            <div className="inline-actions">
+                              <button
+                                className="button button-secondary"
+                                type="button"
+                                onClick={() => updateStepNotes(step)}
+                                disabled={noteValue === (step.notes || '')}
+                              >
+                                Save Notes
+                              </button>
+                            </div>
+                          </div>
+                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
                             <div className="inline-actions spread">
                               <div>
                                 <p className="row-title">Attachments ({stepAttachments.length})</p>
                                 <p className="muted">PDF, PNG, JPEG, text, CSV, JSON, or ZIP up to 10 MB.</p>
                               </div>
-                              <label className="button button-secondary">
-                                {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
-                                <input
-                                  type="file"
-                                  accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
-                                  style={{ display: 'none' }}
-                                  disabled={isAttachmentBusy}
-                                  onChange={(event) => uploadStepAttachment(step, event)}
-                                />
-                              </label>
+                              {step.requires_attachment ? (
+                                <label className="button button-secondary">
+                                  {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
+                                    style={{ display: 'none' }}
+                                    disabled={isAttachmentBusy}
+                                    onChange={(event) => uploadStepAttachment(step, event)}
+                                  />
+                                </label>
+                              ) : null}
                             </div>
                             {stepAttachments.length === 0 ? (
                               <p className="muted">{step.requires_attachment ? 'No attachments uploaded yet.' : 'No attachments for this step.'}</p>
@@ -2082,12 +2244,22 @@ export default function ClientDetailPage() {
                                       <p className="muted">
                                         {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
                                         {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
-                                        {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
+                                        {attachment.uploader_user_id ? ' · uploaded by team member' : ''}
                                       </p>
                                     </div>
-                                    <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
-                                      Download
-                                    </button>
+                                    <div className="inline-actions">
+                                      <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
+                                        Download
+                                      </button>
+                                      <button
+                                        className="button button-ghost"
+                                        type="button"
+                                        onClick={() => deleteStepAttachment(step, attachment)}
+                                        disabled={isAttachmentBusy}
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -2146,21 +2318,21 @@ export default function ClientDetailPage() {
                             <AdminStatusPill value={step.status} />
                               {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
                             <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
-                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{step.owner_user_id}</span> : null}
+                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{formatOwnerName(step.owner_user_id)}</span> : null}
                           </div>
                           <p className="muted">
-                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {step.owner_user_id || '-'}
+                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {formatOwnerName(step.owner_user_id)}
                             {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
                           </p>
+                          {step.description ? <p className="muted">Description: {step.description}</p> : null}
+                          {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
                         </div>
-                        <CopyIdButton value={step.step_instance_id} />
                       </div>
                     ))}
                   </div>
                 )}
 
                 <div className="inline-actions modal-actions">
-                  <CopyIdButton value={selectedPreviewPhase.phase_instance_id} />
                   <Link href="#instance-workspace" className="button button-primary" onClick={() => setSelectedPhaseInstanceId(null)}>
                     More Info
                   </Link>
@@ -2334,7 +2506,6 @@ export default function ClientDetailPage() {
                             >
                               {normalizedStatus === 'resolved' ? 'Closed' : 'Close Blocker'}
                             </button>
-                            <CopyIdButton value={blocker.blocker_id} />
                           </div>
                         </div>
                       );

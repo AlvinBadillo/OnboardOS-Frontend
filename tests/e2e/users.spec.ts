@@ -6,6 +6,7 @@ type User = {
   email: string;
   is_active: boolean;
   roles: string[];
+  client_id?: string | null;
 };
 
 type Client = {
@@ -40,6 +41,31 @@ function userDirectoryCard(page: import('@playwright/test').Page) {
     .filter({ has: page.getByRole('heading', { name: 'User Directory' }) });
 }
 
+function createUserDialog(page: import('@playwright/test').Page) {
+  return page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Create User' }),
+  });
+}
+
+async function createUserFromDialog(
+  page: import('@playwright/test').Page,
+  input: { name: string; email: string; userType: string; expectClose?: boolean },
+) {
+  const dialog = createUserDialog(page);
+  await dialog.getByLabel('Name *', { exact: true }).fill(input.name);
+  await dialog.getByLabel('Email *').fill(input.email);
+  await dialog.getByLabel('User Type').selectOption(input.userType);
+  const clientSelect = dialog.getByLabel('Client *');
+  if (await clientSelect.isVisible().catch(() => false)) {
+    await expect.poll(() => clientSelect.locator('option').count()).toBeGreaterThan(1);
+    await clientSelect.selectOption({ index: 1 });
+  }
+  await dialog.getByRole('button', { name: 'Create User' }).click();
+  if (input.expectClose !== false) {
+    await expect(dialog).toBeHidden();
+  }
+}
+
 test.describe('users workspace', () => {
   test('creates a user, supports search, and shows duplicate conflict feedback', async ({
     page,
@@ -48,20 +74,13 @@ test.describe('users workspace', () => {
   }) => {
     const email = `${api.uniqueName('pw-user')}@local.dev`;
     const name = api.uniqueName('user');
-    const createUserCard = page
-      .locator('article.card')
-      .filter({ has: page.getByRole('heading', { name: 'Create User' }) });
     const userDirectoryCard = page
       .locator('article.card')
       .filter({ has: page.getByRole('heading', { name: 'User Directory' }) });
 
     await adminSession.goto(page, '/admin/users');
     await page.getByRole('button', { name: 'New User' }).click();
-
-    await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
-    await createUserCard.getByLabel('Email *').fill(email);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member, medido_onboarding_manager');
-    await createUserCard.getByRole('button', { name: 'Create User' }).click();
+    await createUserFromDialog(page, { name, email, userType: 'medido_onboarding_manager' });
 
     await expect(page.getByRole('status')).toContainText('User created');
 
@@ -69,28 +88,148 @@ test.describe('users workspace', () => {
     await expect(userDirectoryCard.locator('.list-row').filter({ hasText: email }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'New User' }).click();
-    await createUserCard.getByLabel('Name *', { exact: true }).fill(name);
-    await createUserCard.getByLabel('Email *').fill(email);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member');
-    await createUserCard.getByRole('button', { name: 'Create User' }).click();
+    await createUserFromDialog(page, { name, email, userType: 'client_member', expectClose: false });
 
     await expect(page.getByRole('status')).toContainText('User already exists');
   });
 
-  test('shows validation feedback for invalid role input', async ({ page, adminSession, api }) => {
-    const createUserCard = page
-      .locator('article.card')
-      .filter({ has: page.getByRole('heading', { name: 'Create User' }) });
-
+  test('admin create user type dropdown includes all user types', async ({ page, adminSession }) => {
     await adminSession.goto(page, '/admin/users');
     await page.getByRole('button', { name: 'New User' }).click();
 
-    await createUserCard.getByLabel('Name *', { exact: true }).fill(api.uniqueName('broken-user'));
-    await createUserCard.getByLabel('Email *').fill(`${api.uniqueName('broken-user')}@local.dev`);
-    await createUserCard.getByLabel('Roles (comma-separated)').fill('client_member, not_a_real_role');
-    await createUserCard.getByRole('button', { name: 'Create User' }).click();
+    const userType = createUserDialog(page).getByLabel('User Type');
+    await expect(userType.locator('option')).toHaveText([
+      'Medido Admin',
+      'Medido Onboarding Manager',
+      'Client Admin',
+      'Client Member',
+    ]);
+  });
 
-    await expect(page.getByRole('status')).toContainText('Validation failed');
+  test('admin can create all user types from the dropdown', async ({ page, adminSession, api }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const cases = [
+      { role: 'medido_admin', label: 'admin-role' },
+      { role: 'medido_onboarding_manager', label: 'manager-role' },
+      { role: 'client_admin', label: 'client-admin-role' },
+      { role: 'client_member', label: 'client-member-role' },
+    ];
+
+    await adminSession.goto(page, '/admin/users');
+
+    for (const item of cases) {
+      const name = api.uniqueName(item.label);
+      const email = `${api.uniqueName(item.label)}@local.dev`;
+      await page.getByRole('button', { name: 'New User' }).click();
+      await createUserFromDialog(page, { name, email, userType: item.role });
+      await expect(page.getByRole('status')).toContainText('User created');
+
+      const created = (await adminApi.get<User[]>('/users', {
+        query: { search: email, limit: 10, offset: 0 },
+      }))[0];
+      expect(created.roles).toEqual([item.role]);
+    }
+  });
+
+  test('onboarding manager can create non-admin user types but not admins', async ({
+    page,
+    medidoOnboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const cases = [
+      { role: 'medido_onboarding_manager', label: 'manager-created-manager' },
+      { role: 'client_admin', label: 'manager-created-client-admin' },
+      { role: 'client_member', label: 'manager-created-client-member' },
+    ];
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager/users');
+    await page.getByRole('button', { name: 'New User' }).click();
+
+    const userType = createUserDialog(page).getByLabel('User Type');
+    await expect(userType.locator('option')).toHaveText([
+      'Medido Onboarding Manager',
+      'Client Admin',
+      'Client Member',
+    ]);
+    await createUserDialog(page).getByRole('button', { name: 'Close' }).click();
+
+    for (const item of cases) {
+      const name = api.uniqueName(item.label);
+      const email = `${api.uniqueName(item.label)}@local.dev`;
+      await page.getByRole('button', { name: 'New User' }).click();
+      await createUserFromDialog(page, { name, email, userType: item.role });
+      await expect(page.getByRole('status')).toContainText('User created');
+
+      const created = (await managerApi.get<User[]>('/users', {
+        query: { search: email, limit: 10, offset: 0 },
+      }))[0];
+      expect(created.roles).toEqual([item.role]);
+    }
+
+    await managerApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('manager-blocked-admin'),
+        email: `${api.uniqueName('manager-blocked-admin')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['medido_admin'],
+        is_active: true,
+      },
+      expectedStatus: 403,
+    });
+  });
+
+  test('onboarding manager can view user details and open the edit flow for allowed user types', async ({
+    page,
+    medidoOnboardingManagerSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const client = await managerApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('manager-user-detail-client'),
+        business_email: `${api.uniqueName('manager-user-detail-client')}@local.dev`,
+        primary_contact_name: 'Manager User Detail Contact',
+        primary_contact_email: `${api.uniqueName('manager-user-detail-contact')}@local.dev`,
+        phone_number: '+1 787 555 0222',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+    const managedUser = await managerApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('manager-user-detail'),
+        email: `${api.uniqueName('manager-user-detail')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['client_member'],
+        client_id: client.client_id,
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager/users');
+    await page.getByPlaceholder('Search users by name or email').fill(managedUser.email);
+    const row = userDirectoryCard(page).locator('.list-row').filter({ hasText: managedUser.email }).first();
+    await row.getByRole('link', { name: new RegExp(managedUser.name) }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/onboarding-manager/users/${managedUser.user_id}`));
+    await expect(page.getByRole('heading', { name: managedUser.name })).toBeVisible();
+    await expect(page.getByText(managedUser.email).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit User' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit User' }).click();
+    const editDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Edit User' }),
+    });
+    await expect(editDialog.getByRole('button', { name: 'Medido Onboarding Manager' })).toBeVisible();
+    await expect(editDialog.getByRole('button', { name: 'Client Admin' })).toBeVisible();
+    await expect(editDialog.getByRole('button', { name: 'Client Member' })).toBeVisible();
+    await editDialog.getByRole('button', { name: 'Client Admin' }).click();
+    await expect(editDialog.getByRole('button', { name: 'Client Admin' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(editDialog).toContainText(managedUser.name);
+    await expect(editDialog).toContainText(managedUser.email);
   });
 
   test('edits roles and deactivates/reactivates a user from the directory', async ({
@@ -100,11 +239,25 @@ test.describe('users workspace', () => {
   }) => {
     const adminApi = await api.forRole('medido_admin');
     const email = `${api.uniqueName('role-edit-user')}@local.dev`;
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('role-edit-client'),
+        business_email: `${api.uniqueName('role-edit-client')}@local.dev`,
+        primary_contact_name: 'Role Edit Contact',
+        primary_contact_email: `${api.uniqueName('role-edit-contact')}@local.dev`,
+        phone_number: '+1 787 555 0333',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
     const managedUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('role-edit-user'),
         email,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -121,7 +274,14 @@ test.describe('users workspace', () => {
     const editDialog = page.getByRole('dialog').filter({
       has: page.getByRole('heading', { name: 'Edit Roles' }),
     });
-    await editDialog.getByLabel('Roles (comma-separated)').fill('client_member, medido_onboarding_manager');
+    const editUserType = editDialog.getByLabel('User Type');
+    await expect(editUserType.locator('option')).toHaveText([
+      'Medido Admin',
+      'Medido Onboarding Manager',
+      'Client Admin',
+      'Client Member',
+    ]);
+    await editUserType.selectOption('medido_onboarding_manager');
     await editDialog.getByRole('button', { name: 'Save Roles' }).click();
     await expect(page.getByRole('status')).toContainText('Roles updated');
     await expect(row).toContainText('medido_onboarding_manager');
@@ -145,11 +305,25 @@ test.describe('users workspace', () => {
     api,
   }) => {
     const adminApi = await api.forRole('medido_admin');
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('transfer-client'),
+        business_email: `${api.uniqueName('transfer-client')}@local.dev`,
+        primary_contact_name: 'Transfer Contact',
+        primary_contact_email: `${api.uniqueName('transfer-contact')}@local.dev`,
+        phone_number: '+1 787 555 0888',
+        country_region: 'PR',
+        status: 'draft',
+      },
+      expectedStatus: 201,
+    });
     const sourceUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('transfer-source'),
         email: `${api.uniqueName('transfer-source')}@local.dev`,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -158,7 +332,9 @@ test.describe('users workspace', () => {
       body: {
         name: api.uniqueName('transfer-target'),
         email: `${api.uniqueName('transfer-target')}@local.dev`,
+        password: 'PlaywrightUser123!',
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,
@@ -173,18 +349,6 @@ test.describe('users workspace', () => {
             tasks: [{ name: 'Owned Transfer Task', is_mandatory: true }],
           },
         ],
-      },
-      expectedStatus: 201,
-    });
-    const client = await adminApi.post<Client>('/clients', {
-      body: {
-        name: api.uniqueName('transfer-client'),
-        business_email: `${api.uniqueName('transfer-client')}@local.dev`,
-        primary_contact_name: 'Transfer Contact',
-        primary_contact_email: `${api.uniqueName('transfer-contact')}@local.dev`,
-        phone_number: '+1 787 555 0888',
-        country_region: 'PR',
-        status: 'draft',
       },
       expectedStatus: 201,
     });
@@ -235,12 +399,25 @@ test.describe('users workspace', () => {
   test('blocks inactive users from logging in', async ({ page, api }) => {
     const adminApi = await api.forRole('medido_admin');
     const password = 'InactiveUser123!';
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('inactive-login-client'),
+        business_email: `${api.uniqueName('inactive-login-client')}@local.dev`,
+        primary_contact_name: 'Inactive Contact',
+        primary_contact_email: `${api.uniqueName('inactive-login-contact')}@local.dev`,
+        phone_number: '+1 787 555 0990',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
     const inactiveUser = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('inactive-login-user'),
         email: `${api.uniqueName('inactive-login-user')}@local.dev`,
         password,
         roles: ['client_member'],
+        client_id: client.client_id,
         is_active: true,
       },
       expectedStatus: 201,

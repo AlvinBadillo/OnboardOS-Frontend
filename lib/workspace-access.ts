@@ -23,10 +23,6 @@ export function workspaceForUser(user: AuthUser | null) {
   if (!user) return null;
 
   const clientID = (user.client_id || '').trim();
-  if (clientID) {
-    return { href: `/client/${clientID}`, label: 'Client workspace' };
-  }
-
   const roleSet = new Set(user.roles || []);
   if (roleSet.has('medido_admin')) {
     return { href: '/admin', label: 'Medido Admin workspace' };
@@ -39,6 +35,9 @@ export function workspaceForUser(user: AuthUser | null) {
   }
   if (roleSet.has('client_member')) {
     return { href: '/viewers', label: 'Client Member workspace' };
+  }
+  if (clientID) {
+    return { href: `/client/${clientID}`, label: 'Client workspace' };
   }
   return null;
 }

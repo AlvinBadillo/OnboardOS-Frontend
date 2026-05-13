@@ -23,6 +23,7 @@ export class ApiError extends Error {
 
 export type PaginatedQuery = {
   search?: string;
+  client_id?: string;
   limit?: number;
   offset?: number;
 };
@@ -99,6 +100,7 @@ export type CreateUserPayload = {
   email: string;
   password?: string;
   is_active?: boolean;
+  client_id?: string;
   roles?: string[];
 };
 
@@ -131,8 +133,11 @@ export type TransferUserWorkResult = {
 
 export type TemplateTask = {
   step_template_id: string;
+  phase_step_id?: string;
+  step_definition_id?: string;
   step_order: number;
   name: string;
+  description?: string | null;
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
@@ -146,8 +151,11 @@ export type TemplatePublishValidationIssue = {
 
 export type TemplatePhase = {
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   phase_order: number;
   name: string;
+  description?: string | null;
   tasks: TemplateTask[];
 };
 
@@ -163,16 +171,20 @@ export type OnboardingTemplate = {
 };
 
 export type CreateTemplateTaskPayload = {
-  name: string;
+  name?: string;
+  description?: string;
   is_mandatory?: boolean;
   requires_approval?: boolean;
   requires_attachment?: boolean;
+  source_step_definition_id?: string;
 };
 
 export type CreateTemplatePhasePayload = {
-  name: string;
+  name?: string;
+  description?: string;
   phase_order?: number;
   tasks: CreateTemplateTaskPayload[];
+  source_phase_definition_id?: string;
 };
 
 export type CreateOnboardingTemplatePayload = {
@@ -234,6 +246,8 @@ export type StepInstance = {
   step_instance_id: string;
   step_template_id: string;
   name: string;
+  description?: string | null;
+  notes?: string | null;
   step_order: number;
   status: string;
   requires_approval?: boolean;
@@ -341,10 +355,12 @@ export type CloseStepBlockerPayload = {
 
 export type CreateClientStepPayload = {
   name: string;
+  description?: string;
   step_order?: number;
   status?: string;
   responsibility?: string;
   owner_user_id?: string;
+  notes?: string;
 };
 
 export type CompletePhasePayload = {
@@ -371,31 +387,46 @@ export type UpdateStepStatusResponse = {
   next_phase_activated: boolean;
 };
 
+export type UpdateStepNotesPayload = {
+  notes?: string;
+};
+
 export type PhaseTemplate = {
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   template_id: string;
   template_name: string;
   template_version?: number;
   phase_order: number;
   name: string;
+  description?: string | null;
   step_count: number;
+  usage_count?: number;
 };
 
 export type StepTemplate = {
   step_template_id: string;
+  phase_step_id?: string;
+  step_definition_id?: string;
   phase_template_id: string;
+  template_phase_id?: string;
+  phase_definition_id?: string;
   template_id: string;
   template_name: string;
   phase_name: string;
   step_order: number;
   name: string;
+  description?: string | null;
   is_mandatory: boolean;
   requires_approval: boolean;
   requires_attachment: boolean;
+  usage_count?: number;
 };
 
 export type CreateStepPayload = {
   name: string;
+  description?: string;
   step_order?: number;
   is_mandatory?: boolean;
   requires_approval?: boolean;

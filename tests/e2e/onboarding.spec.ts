@@ -18,11 +18,27 @@ type OnboardingTemplate = {
 
 type OnboardingInstance = {
   instance_id: string;
+  phases: Array<{
+    steps: StepInstance[];
+  }>;
 };
 
 type OnboardingListItem = {
   instance_id: string;
   client_id: string;
+};
+
+type User = {
+  user_id: string;
+  name: string;
+  email?: string;
+};
+
+type StepInstance = {
+  step_instance_id: string;
+  name: string;
+  status: string;
+  owner_user_id?: string | null;
 };
 
 test.describe('client onboarding workspace', () => {
@@ -43,6 +59,7 @@ test.describe('client onboarding workspace', () => {
               {
                 name: 'Template Step',
                 is_mandatory: true,
+                requires_attachment: true,
               },
             ],
           },
@@ -62,6 +79,17 @@ test.describe('client onboarding workspace', () => {
       },
       expectedStatus: 201,
     });
+    const clientOwner = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('onboarding-owner'),
+        email: `${api.uniqueName('onboarding-owner')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        client_id: client.client_id,
+        roles: ['client_member'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
 
     await adminSession.goto(page, `/admin/clients/${client.client_id}`);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
@@ -75,6 +103,19 @@ test.describe('client onboarding workspace', () => {
 
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
+    const templateStepRow = page.locator('.list-row').filter({ hasText: 'Template Step' }).first();
+    await templateStepRow.locator('input[type="file"]').setInputFiles({
+      name: 'owner-evidence.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('owner evidence'),
+    });
+    await expect(page.getByRole('status')).toContainText('Attachment uploaded');
+    await expect(templateStepRow).toContainText('owner-evidence.txt');
+    page.once('dialog', (dialog) => dialog.accept());
+    await templateStepRow.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('status')).toContainText('Attachment removed');
+    await expect(templateStepRow).not.toContainText('owner-evidence.txt');
+
     await page.getByLabel('Phase name *').fill('Client Specific Phase');
     await page.getByLabel('Initial step name *').fill('Client Initial Step');
     await page.getByRole('button', { name: 'Create Client Phase' }).click();
@@ -87,10 +128,17 @@ test.describe('client onboarding workspace', () => {
     await clientSpecificPanel.getByRole('button', { name: 'Add Client Step' }).click();
     await expect(page.getByRole('status')).toContainText('Client step created');
 
-    await clientSpecificPanel.getByPlaceholder('owner_user_id').first().fill(adminApi.userId);
+    await clientSpecificPanel
+      .locator('select')
+      .filter({ has: page.locator(`option[value="${clientOwner.user_id}"]`) })
+      .first()
+      .selectOption(clientOwner.user_id);
     await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Playwright assignment');
     await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
+    const assignedOwnerRow = clientSpecificPanel.locator('.list-row').filter({ hasText: 'owner:' }).first();
+    await expect(assignedOwnerRow).toContainText(`owner: ${clientOwner.name}`);
+    await expect(assignedOwnerRow).not.toContainText(clientOwner.user_id);
 
     const promptResponses = [
       'Client Specific Phase Updated',
@@ -275,5 +323,127 @@ test.describe('client onboarding workspace', () => {
     await expect(page.getByRole('status')).toContainText('onboarding completed');
     await expect(page.getByRole('status')).toContainText('1 task(s) were incomplete');
     await expect(phaseTwoPanel).toContainText('status: completed');
+  });
+
+  test('client members update assigned task status and client admins can submit approval tasks', async ({
+    page,
+    api,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const clientMemberPassword = 'PlaywrightUser123!';
+    const clientAdminPassword = 'PlaywrightUser123!';
+    const clientMemberEmail = `${api.uniqueName('client-member-status')}@local.dev`;
+    const clientAdminEmail = `${api.uniqueName('client-admin-status')}@local.dev`;
+    async function loginAs(email: string, password: string) {
+      await page.context().clearCookies();
+      await page.goto('/login');
+      await page.evaluate(() => window.localStorage.clear());
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password').fill(password);
+      const loginResponse = page.waitForResponse(
+        (response) => response.url().includes('/auth/login') && response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: /log in/i }).click();
+      expect((await loginResponse).ok()).toBeTruthy();
+    }
+
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('client-status-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Approval Phase',
+            tasks: [
+              { name: 'Client Member Approval Task', is_mandatory: true, requires_approval: true },
+              { name: 'Client Admin Approval Task', is_mandatory: true, requires_approval: true },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('client-status-client'),
+        business_email: `${api.uniqueName('client-status-client')}@local.dev`,
+        primary_contact_name: 'Status Contact',
+        primary_contact_email: `${api.uniqueName('client-status-contact')}@local.dev`,
+        phone_number: '+1 787 555 0999',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+    const clientMember = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('assigned-client-member'),
+        email: clientMemberEmail,
+        password: clientMemberPassword,
+        client_id: client.client_id,
+        roles: ['client_member'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+    await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('status-client-admin'),
+        email: clientAdminEmail,
+        password: clientAdminPassword,
+        client_id: client.client_id,
+        roles: ['client_admin'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
+    const instance = await managerApi.post<OnboardingInstance>('/onboarding-instances', {
+      body: {
+        client_id: client.client_id,
+        template_id: template.template_id,
+        status: 'active',
+        responsibility: 'client',
+      },
+      expectedStatus: 201,
+    });
+    const memberStep = instance.phases[0].steps.find((step) => step.name === 'Client Member Approval Task');
+    expect(memberStep).toBeTruthy();
+    await adminApi.patch<StepInstance>(`/step-instances/${memberStep!.step_instance_id}/owner`, {
+      body: {
+        owner_user_id: clientMember.user_id,
+        reason: 'Playwright assigned client member status update',
+      },
+    });
+
+    await loginAs(clientMemberEmail, clientMemberPassword);
+    await page.goto(`/client/${client.client_id}`);
+
+    const clientWorkspace = page.locator('#client-workspace');
+    const selectedStepWorkspace = clientWorkspace.locator('.manager-step-workspace');
+    await clientWorkspace.getByRole('button', { name: /Client Member Approval Task/ }).first().click();
+    await selectedStepWorkspace.locator('select.client-step-status-select').selectOption('in_progress');
+    await selectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('Step status updated');
+    await expect(selectedStepWorkspace).toContainText('in progress');
+    await selectedStepWorkspace.locator('select.client-step-status-select').selectOption('submitted');
+    await selectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('Step status updated');
+    await expect(selectedStepWorkspace).toContainText('submitted');
+
+    await clientWorkspace.getByRole('button', { name: /Client Admin Approval Task/ }).first().click();
+    await expect(selectedStepWorkspace.getByRole('button', { name: 'Update Status' })).toBeDisabled();
+
+    await loginAs(clientAdminEmail, clientAdminPassword);
+    await page.goto(`/client/${client.client_id}`);
+
+    const adminClientWorkspace = page.locator('#client-workspace');
+    const adminSelectedStepWorkspace = adminClientWorkspace.locator('.manager-step-workspace');
+    await adminClientWorkspace.getByRole('button', { name: /Client Admin Approval Task/ }).first().click();
+    await adminSelectedStepWorkspace.locator('select.client-step-status-select').selectOption('submitted');
+    await adminSelectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
+    await expect(page.getByRole('status')).toContainText('Step status updated');
+    await expect(adminSelectedStepWorkspace).toContainText('submitted');
   });
 });

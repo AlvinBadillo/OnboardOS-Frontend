@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import { DragEvent, FormEvent, Fragment, useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import TemplateTaskEditor from '../../../../components/admin/template-task-editor';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import Modal from '../../../../components/ui/modal';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, getTemplatePublishValidationIssues, normalizeErrorMessage } from '../../../../lib/api';
@@ -25,6 +24,7 @@ import {
 const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
   {
     name: '',
+    description: '',
     is_mandatory: true,
     requires_approval: false,
     requires_attachment: false,
@@ -33,6 +33,7 @@ const defaultPhaseTasks = (): CreateTemplateTaskPayload[] => [
 
 const defaultStepDraft = (): CreateStepPayload => ({
   name: '',
+  description: '',
   is_mandatory: true,
   requires_approval: false,
   requires_attachment: false,
@@ -79,10 +80,12 @@ function summarizePhase(phase: TemplatePhase) {
 
 export default function TemplateDetailPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { template_id } = useParams<{ template_id: string }>();
   const templateLookup = decodeURIComponent(template_id);
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [template, setTemplate] = useState<OnboardingTemplate | null>(null);
@@ -95,7 +98,9 @@ export default function TemplateDetailPage() {
   const [publishValidationErrors, setPublishValidationErrors] = useState<TemplatePublishValidationIssue[]>([]);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
 
+  const [phaseComposerOpen, setPhaseComposerOpen] = useState(false);
   const [newPhaseName, setNewPhaseName] = useState('');
+  const [newPhaseDescription, setNewPhaseDescription] = useState('');
   const [newPhaseOrder, setNewPhaseOrder] = useState('');
   const [newPhaseTasks, setNewPhaseTasks] = useState<CreateTemplateTaskPayload[]>(
     defaultPhaseTasks(),
@@ -179,7 +184,7 @@ export default function TemplateDetailPage() {
       if (detail.status === 'fulfilled') {
         syncTemplate(detail.value.detail);
         if (detail.value.canonicalLookup !== templateLookup) {
-          router.replace(`/admin/templates/${encodeURIComponent(detail.value.canonicalLookup)}`);
+          router.replace(`${workspaceBase}/templates/${encodeURIComponent(detail.value.canonicalLookup)}`);
         }
       } else {
         const msg = normalizeErrorMessage(detail.reason);
@@ -336,6 +341,14 @@ export default function TemplateDetailPage() {
     setStepComposerOpen(true);
   }
 
+  function closePhaseComposer() {
+    setPhaseComposerOpen(false);
+    setNewPhaseName('');
+    setNewPhaseDescription('');
+    setNewPhaseOrder('');
+    setNewPhaseTasks(defaultPhaseTasks());
+  }
+
   async function savePhaseOrder() {
     const mutationLookup = encodeURIComponent(template?.template_id || templateLookup);
     try {
@@ -346,7 +359,7 @@ export default function TemplateDetailPage() {
         body: { phase_template_ids: phaseOrderIds },
       });
       notify({ kind: 'success', title: 'Phase order updated' });
-      loadTemplate();
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -364,15 +377,14 @@ export default function TemplateDetailPage() {
         userId,
         body: {
           name: newPhaseName,
+          description: newPhaseDescription,
           phase_order: newPhaseOrder ? Number(newPhaseOrder) : undefined,
           tasks: newPhaseTasks,
         },
       });
       notify({ kind: 'success', title: 'Phase added' });
-      setNewPhaseName('');
-      setNewPhaseOrder('');
-      setNewPhaseTasks(defaultPhaseTasks());
-      loadTemplate();
+      closePhaseComposer();
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -389,13 +401,31 @@ export default function TemplateDetailPage() {
         method: 'POST',
         userId,
         body: {
-          source_phase_template_id: sourcePhaseTemplateId,
+          source_phase_definition_id: sourcePhaseTemplateId,
           phase_order: reusePhaseOrder ? Number(reusePhaseOrder) : undefined,
         },
       });
       notify({ kind: 'success', title: 'Phase reused' });
       setReusePhaseOrder('');
-      loadTemplate();
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function deletePhaseFromTemplateDetail(phaseTemplateId: string, phaseName: string) {
+    if (!window.confirm(`Delete phase "${phaseName}" from this template? This also removes its child step templates.`)) return;
+
+    try {
+      await apiRequest({
+        path: `/phase-templates/${encodeURIComponent(phaseTemplateId)}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Phase template deleted' });
+      setSelectedPhaseId(null);
+      await loadTemplate();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -434,6 +464,23 @@ export default function TemplateDetailPage() {
     }
   }
 
+  async function deleteStepFromTemplateDetail(stepTemplateId: string, stepName: string) {
+    if (!window.confirm(`Delete step "${stepName}" from this phase template?`)) return;
+
+    try {
+      await apiRequest({
+        path: `/step-templates/${encodeURIComponent(stepTemplateId)}`,
+        method: 'DELETE',
+        userId,
+      });
+      notify({ kind: 'success', title: 'Step template deleted' });
+      await loadTemplate();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
   async function saveTemplateMetadata(event: FormEvent) {
     event.preventDefault();
     if (!template) return;
@@ -458,7 +505,7 @@ export default function TemplateDetailPage() {
 
       const clonedIntoDraft = updated.template_id !== originalTemplateID;
       if (clonedIntoDraft) {
-        router.replace(`/admin/templates/${encodeURIComponent(updated.template_id)}`);
+        router.replace(`${workspaceBase}/templates/${encodeURIComponent(updated.template_id)}`);
       }
 
       notify({
@@ -534,7 +581,6 @@ export default function TemplateDetailPage() {
         )}
         actions={(
           <>
-            <CopyIdButton value={template.template_id} />
             <button
               type="button"
               className="button button-secondary"
@@ -547,7 +593,7 @@ export default function TemplateDetailPage() {
                   ? 'Published'
                   : 'Publish'}
             </button>
-            <Link href="/admin/templates" className="button button-secondary">Back</Link>
+            <Link href={`${workspaceBase}/templates`} className="button button-secondary">Back</Link>
           </>
         )}
         metrics={(
@@ -612,9 +658,6 @@ export default function TemplateDetailPage() {
         <div className="inline-actions spread template-flow-stage-header">
           <div className="workspace-section-heading">
             <h3>Phases and Tasks</h3>
-            <p className="workspace-section-copy">
-              Follow the onboarding path from left to right. Click any phase to preview its steps, then open the reusable phase page when you need deeper edits.
-            </p>
           </div>
           <div className="template-flow-stage-actions">
             <div className="template-flow-overview">
@@ -632,6 +675,13 @@ export default function TemplateDetailPage() {
               </div>
             </div>
             <div className="inline-actions template-flow-stage-buttons">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setPhaseComposerOpen(true)}
+              >
+                Create Phase
+              </button>
               <button
                 type="button"
                 className="button button-secondary"
@@ -684,6 +734,9 @@ export default function TemplateDetailPage() {
                             <div className="template-flow-node-copy">
                               <p className="template-flow-node-kicker">Flow Segment {index + 1}</p>
                               <h4 className="template-flow-node-title">{phase.name}</h4>
+                              {phase.description ? (
+                                <p className="template-flow-node-description">{phase.description}</p>
+                              ) : null}
                               <p className="template-flow-node-description">
                                 {summary.totalSteps} steps · {summary.mandatorySteps} mandatory · {summary.approvalSteps} approvals · {summary.attachmentSteps} attachments
                               </p>
@@ -739,10 +792,16 @@ export default function TemplateDetailPage() {
                               </button>
                             </div>
                             <div className="inline-actions">
-                              <CopyIdButton value={phase.phase_template_id} />
-                              <Link href={`/admin/phases/${phase.phase_template_id}`} className="button button-ghost">
+                              <Link href={`${workspaceBase}/phases/${phase.phase_template_id}`} className="button button-ghost">
                                 Open Phase
                               </Link>
+                              <button
+                                type="button"
+                                className="button button-ghost"
+                                onClick={() => deletePhaseFromTemplateDetail(phase.phase_template_id, phase.name)}
+                              >
+                                Delete
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -764,10 +823,6 @@ export default function TemplateDetailPage() {
                 </div>
               </div>
             </div>
-
-            <p className="workspace-note template-flow-note">
-              Scroll sideways if the flow grows beyond the viewport. Drag any phase card into a new slot, save the order, and use Create Step when you need to expand a phase without leaving this page.
-            </p>
           </>
         )}
       </article>
@@ -776,34 +831,12 @@ export default function TemplateDetailPage() {
         <article className="card workspace-section">
           <div className="workspace-section-header">
             <div className="workspace-section-heading">
-              <h3>Add Phase</h3>
-              <p className="workspace-section-copy">
-                Create a new phase block with its initial task set directly inside this template.
-              </p>
-            </div>
-          </div>
-          <form className="stack" onSubmit={addPhase}>
-            <div className="grid-2">
-              <label className="field"><span>Name *</span><input required value={newPhaseName} onChange={(e) => setNewPhaseName(e.target.value)} /></label>
-              <label className="field"><span>phase_order (optional)</span><input type="number" min={1} value={newPhaseOrder} onChange={(e) => setNewPhaseOrder(e.target.value)} /></label>
-            </div>
-            <TemplateTaskEditor tasks={newPhaseTasks} onChange={setNewPhaseTasks} prefix="add-phase" />
-            <button className="button button-primary" type="submit">Add Phase</button>
-          </form>
-        </article>
-
-        <article className="card workspace-section">
-          <div className="workspace-section-header">
-            <div className="workspace-section-heading">
               <h3>Reuse Phase</h3>
-              <p className="workspace-section-copy">
-                Pull proven phases from the catalog instead of rebuilding the same structure from scratch.
-              </p>
             </div>
           </div>
           <form className="stack" onSubmit={reusePhase}>
             <div className="grid-2">
-              <label className="field"><span>source_phase_template_id *</span><select required value={sourcePhaseTemplateId} onChange={(e) => setSourcePhaseTemplateId(e.target.value)}><option value="">Select source</option>{phaseCatalog.map((item) => <option key={item.phase_template_id} value={item.phase_template_id}>{item.template_name} · {item.phase_order}. {item.name}</option>)}</select></label>
+              <label className="field"><span>Reusable phase source *</span><select required value={sourcePhaseTemplateId} onChange={(e) => setSourcePhaseTemplateId(e.target.value)}><option value="">Select source</option>{phaseCatalog.map((item) => <option key={item.phase_template_id} value={item.phase_template_id}>{item.template_name} · {item.phase_order}. {item.name}</option>)}</select></label>
               <label className="field"><span>phase_order (optional)</span><input type="number" min={1} value={reusePhaseOrder} onChange={(e) => setReusePhaseOrder(e.target.value)} /></label>
             </div>
             <div className="inline-actions"><button className="button button-primary" type="submit">Reuse Phase</button></div>
@@ -823,6 +856,7 @@ export default function TemplateDetailPage() {
       >
         {selectedPhase && selectedPhaseSummary ? (
           <div className="stack-sm">
+            {selectedPhase.description ? <p className="muted">{selectedPhase.description}</p> : null}
             <div className="template-phase-modal-grid">
               <div className="workspace-metric-chip">
                 <span>flow position</span>
@@ -852,6 +886,7 @@ export default function TemplateDetailPage() {
                   <div key={task.step_template_id} className="list-row template-phase-step-row">
                     <div className="template-phase-step-copy">
                       <p className="template-phase-step-title">{task.step_order}. {task.name}</p>
+                      {task.description ? <p className="muted">{task.description}</p> : null}
                       <div className="inline-actions template-phase-step-meta">
                         {task.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
                         {task.requires_approval ? <AdminStatusPill value="approval" /> : null}
@@ -864,7 +899,22 @@ export default function TemplateDetailPage() {
                         Mandatory {String(task.is_mandatory)} · Approval {String(task.requires_approval)} · Attachment {String(task.requires_attachment)}
                       </p>
                     </div>
-                    <CopyIdButton value={task.step_template_id} />
+                    <div className="inline-actions">
+                      <Link
+                        href={`${workspaceBase}/steps/${encodeURIComponent(task.step_template_id)}`}
+                        className="button button-ghost"
+                        onClick={() => setSelectedPhaseId(null)}
+                      >
+                        Details
+                      </Link>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        onClick={() => deleteStepFromTemplateDetail(task.step_template_id, task.name)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -882,9 +932,15 @@ export default function TemplateDetailPage() {
               >
                 Add Step Here
               </button>
-              <CopyIdButton value={selectedPhase.phase_template_id} />
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => deletePhaseFromTemplateDetail(selectedPhase.phase_template_id, selectedPhase.name)}
+              >
+                Delete Phase
+              </button>
               <Link
-                href={`/admin/phases/${selectedPhase.phase_template_id}`}
+                href={`${workspaceBase}/phases/${selectedPhase.phase_template_id}`}
                 className="button button-primary"
                 onClick={() => setSelectedPhaseId(null)}
               >
@@ -893,6 +949,41 @@ export default function TemplateDetailPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={phaseComposerOpen}
+        title="Create Phase"
+        description="Create a new reusable phase block with its initial task set inside this template."
+        onClose={closePhaseComposer}
+      >
+        <form className="stack" onSubmit={addPhase}>
+          <div className="grid-2">
+            <label className="field">
+              <span>Name *</span>
+              <input required value={newPhaseName} onChange={(event) => setNewPhaseName(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>phase_order (optional)</span>
+              <input type="number" min={1} value={newPhaseOrder} onChange={(event) => setNewPhaseOrder(event.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Description</span>
+            <textarea
+              rows={3}
+              value={newPhaseDescription}
+              onChange={(event) => setNewPhaseDescription(event.target.value)}
+            />
+          </label>
+          <TemplateTaskEditor tasks={newPhaseTasks} onChange={setNewPhaseTasks} prefix="add-phase" />
+          <div className="inline-actions modal-actions">
+            <button className="button button-secondary" type="button" onClick={closePhaseComposer}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit">Add Phase</button>
+          </div>
+        </form>
       </Modal>
 
       <Modal
@@ -993,6 +1084,14 @@ export default function TemplateDetailPage() {
                 required
                 value={stepDraft.name || ''}
                 onChange={(event) => setStepDraft({ ...stepDraft, name: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Step Description</span>
+              <textarea
+                rows={3}
+                value={stepDraft.description || ''}
+                onChange={(event) => setStepDraft({ ...stepDraft, description: event.target.value })}
               />
             </label>
 

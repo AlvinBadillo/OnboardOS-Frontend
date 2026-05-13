@@ -13,6 +13,11 @@ const links: Array<{
   roles?: string[];
 }> = [
   { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/templates', label: 'Templates', description: 'Create onboarding templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/phases', label: 'Phases', description: 'Create reusable phase templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/steps', label: 'Steps', description: 'Create reusable step templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/onboarding-manager/users', label: 'Users', description: 'Create non-admin operators', roles: ['medido_admin', 'medido_onboarding_manager'] },
 ];
 
 export default function ManagerNav() {
@@ -23,7 +28,7 @@ export default function ManagerNav() {
   const visibleLinks = links.filter((item) => !item.roles || item.roles.some((role) => roleSet.has(role)));
 
   function isActive(href: string) {
-    if (href === '/onboarding-manager') return pathname === href || pathname.startsWith('/onboarding-manager/');
+    if (href === '/onboarding-manager') return pathname === href;
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
@@ -40,6 +45,7 @@ export default function ManagerNav() {
             key={item.href}
             href={item.href}
             className={`sidebar-link ${isActive(item.href) ? 'active' : ''}`}
+            aria-label={item.label}
             aria-current={isActive(item.href) ? 'page' : undefined}
           >
             <span className="sidebar-link-title-row">
@@ -51,7 +57,6 @@ export default function ManagerNav() {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <p className="sidebar-footer-note">Focused dashboard for onboarding ownership, status, and assignment control.</p>
         <button type="button" className="sidebar-theme-toggle" onClick={toggleTheme}>
           <span className="sidebar-theme-toggle-icon" aria-hidden="true">
             {theme === 'dark' ? '☀' : '☾'}

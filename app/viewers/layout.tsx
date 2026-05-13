@@ -13,7 +13,7 @@ export default function ViewersLayout({ children }: { children: ReactNode }) {
             <div>
               <p className="eyebrow">Workspace</p>
               <h2>Client Member</h2>
-              <p className="muted">Read-only workspace placeholder for Client Member accounts.</p>
+              <p className="muted">Client-side onboarding workspace for assigned tasks and blockers.</p>
             </div>
             <DevUserHeader profileHref="/viewers/profile" />
           </div>

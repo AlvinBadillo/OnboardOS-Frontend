@@ -52,21 +52,16 @@ function LoginForm() {
         <div className="login-intro">
           <p className="eyebrow">Medido Health</p>
           <h1>Onboarding Workspace</h1>
-          <p className="login-copy">
-            Sign in with your assigned workspace account. Access is role-based and managed by the backend.
-          </p>
+          <p className="login-copy">Sign in with your assigned workspace account.</p>
           <div className="login-notes">
             <div>
               <strong>Secure session</strong>
-              <span>HttpOnly cookie restored automatically on refresh.</span>
             </div>
             <div>
               <strong>Role-aware access</strong>
-              <span>Each workspace only opens for permitted roles.</span>
             </div>
             <div>
               <strong>No public signup</strong>
-              <span>Accounts are provisioned by an administrator.</span>
             </div>
           </div>
         </div>

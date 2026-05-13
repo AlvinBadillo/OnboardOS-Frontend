@@ -10,25 +10,51 @@ type TemplateTaskEditorProps = {
 
 const defaultTask = (): CreateTemplateTaskPayload => ({
   name: '',
+  description: '',
   is_mandatory: true,
   requires_approval: false,
   requires_attachment: false,
 });
 
 export default function TemplateTaskEditor({ tasks, onChange, prefix }: TemplateTaskEditorProps) {
+  function removeTask(index: number) {
+    if (tasks.length <= 1) return;
+    onChange(tasks.filter((_, taskIndex) => taskIndex !== index));
+  }
+
   return (
     <div className="stack-sm">
       {tasks.map((task, index) => (
         <div key={`${prefix}-${index}`} className="panel subtle">
+          <div className="inline-actions spread">
+            <p className="row-title">Task {index + 1}</p>
+            {tasks.length > 1 ? (
+              <button type="button" className="button button-ghost" onClick={() => removeTask(index)}>
+                Remove Task
+              </button>
+            ) : null}
+          </div>
           <div className="grid-2">
             <label className="field">
               <span>Task Name</span>
               <input
                 required
-                value={task.name}
+                value={task.name || ''}
                 onChange={(event) => {
                   const copy = [...tasks];
                   copy[index] = { ...task, name: event.target.value };
+                  onChange(copy);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>Task Description</span>
+              <textarea
+                rows={3}
+                value={task.description || ''}
+                onChange={(event) => {
+                  const copy = [...tasks];
+                  copy[index] = { ...task, description: event.target.value };
                   onChange(copy);
                 }}
               />
@@ -56,7 +82,6 @@ export default function TemplateTaskEditor({ tasks, onChange, prefix }: Template
 
       <div className="inline-actions">
         <button type="button" className="button button-secondary" onClick={() => onChange([...tasks, defaultTask()])}>Add Task</button>
-        {tasks.length > 1 ? <button type="button" className="button button-ghost" onClick={() => onChange(tasks.slice(0, -1))}>Remove Last</button> : null}
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import { ReactNode } from 'react';
 import DevUserHeader from '../admin/dev-user-header';
 import ProtectedGate from '../admin/protected-gate';
 import ManagerNav from './manager-nav';
-import ManagerContextNav from './manager-context-nav';
 import { ToastProvider } from '../providers/toast-context';
 
 type ManagerShellProps = {
@@ -26,7 +25,6 @@ export default function ManagerShell({ children }: ManagerShellProps) {
                 <span className="topbar-caption">Client ownership workspace</span>
               </div>
             </div>
-            <ManagerContextNav />
             <DevUserHeader profileHref="/onboarding-manager/profile" />
           </header>
           <section className="workspace-main">

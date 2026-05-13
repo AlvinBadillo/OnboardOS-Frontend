@@ -11,13 +11,12 @@ const links: Array<{
   description: string;
   roles?: string[];
 }> = [
-  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager', label: 'Medido Onboarding Manager', description: 'Cross-client status and assignments', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  { href: '/admin', label: 'Dashboard', description: 'Overview and quick status', roles: ['medido_admin'] },
+  { href: '/admin/users', label: 'Users', description: 'Application users and roles', roles: ['medido_admin'] },
+  { href: '/admin/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin'] },
+  { href: '/admin/templates', label: 'Templates', description: 'Onboarding template library', roles: ['medido_admin'] },
+  { href: '/admin/phases', label: 'Phases', description: 'Reusable phase catalog', roles: ['medido_admin'] },
+  { href: '/admin/steps', label: 'Steps', description: 'Reusable task catalog', roles: ['medido_admin'] },
 ];
 
 export default function AdminNav() {
@@ -45,6 +44,7 @@ export default function AdminNav() {
             key={item.href}
             href={item.href}
             className={`sidebar-link ${isActive(item.href) ? 'active' : ''}`}
+            aria-label={item.label}
             aria-current={isActive(item.href) ? 'page' : undefined}
           >
             <span className="sidebar-link-title-row">
@@ -56,7 +56,6 @@ export default function AdminNav() {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <p className="sidebar-footer-note">Minimalist Modern system applied across the admin workspace.</p>
         <button type="button" className="sidebar-theme-toggle" onClick={toggleTheme}>
           <span className="sidebar-theme-toggle-icon" aria-hidden="true">
             {theme === 'dark' ? '☀' : '☾'}

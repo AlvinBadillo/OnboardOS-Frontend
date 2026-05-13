@@ -4,7 +4,6 @@ import { ReactNode } from 'react';
 
 import DevUserHeader from './dev-user-header';
 import AdminNav from './admin-nav';
-import AdminContextNav from './admin-context-nav';
 import { ToastProvider } from '../providers/toast-context';
 import ProtectedGate from './protected-gate';
 
@@ -26,7 +25,6 @@ export default function AdminShell({ children }: AdminShellProps) {
                 <span className="topbar-caption">Operations workspace</span>
               </div>
             </div>
-            <AdminContextNav />
             <DevUserHeader profileHref="/admin/profile" />
           </header>
           <section className="workspace-main">

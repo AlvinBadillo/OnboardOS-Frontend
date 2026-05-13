@@ -9,12 +9,13 @@ const performanceReporter: ReporterDescription = [
   './tests/reporters/performance-html-reporter.cjs',
   {
     outputFile: process.env.PERFORMANCE_REPORT_PATH || 'docs/performance-report.html',
-    expectedTestCount: 29,
+    expectedTestCount: 43,
   },
 ];
 const reporter: ReporterDescription[] = process.env.CI
   ? [['html'], ['list'], performanceReporter]
   : [['list'], performanceReporter];
+const playwrightDistDir = process.env.PLAYWRIGHT_NEXT_DIST_DIR || '.next-playwright';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -43,7 +44,7 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER === '1'
     ? undefined
     : {
-        command: 'npm run dev',
+        command: `NEXT_DIST_DIR=${playwrightDistDir} npm run dev`,
         url: `${baseURL}/api/health`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

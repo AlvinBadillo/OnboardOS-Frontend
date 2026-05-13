@@ -10,6 +10,26 @@ const links = [
     activeWhen: (pathname: string) => pathname === '/onboarding-manager',
   },
   {
+    label: 'Clients',
+    href: '/onboarding-manager/clients',
+    activeWhen: (pathname: string) => pathname === '/onboarding-manager/clients',
+  },
+  {
+    label: 'Templates',
+    href: '/onboarding-manager/templates',
+    activeWhen: (pathname: string) => pathname.startsWith('/onboarding-manager/templates'),
+  },
+  {
+    label: 'Phases',
+    href: '/onboarding-manager/phases',
+    activeWhen: (pathname: string) => pathname.startsWith('/onboarding-manager/phases'),
+  },
+  {
+    label: 'Steps',
+    href: '/onboarding-manager/steps',
+    activeWhen: (pathname: string) => pathname.startsWith('/onboarding-manager/steps'),
+  },
+  {
     label: 'Client Detail',
     activeWhen: (pathname: string) => pathname.startsWith('/onboarding-manager/clients/'),
   },

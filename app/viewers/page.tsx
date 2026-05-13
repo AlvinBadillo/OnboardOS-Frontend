@@ -1,15 +1,22 @@
+'use client';
+
+import { useDevUser } from '../../components/providers/dev-user-context';
+import { ClientDashboard } from '../../components/client/client-dashboard';
+import { EmptyState, LoadingState } from '../../components/ui/page-states';
+
 export default function ViewersPage() {
-  return (
-    <section className="stack">
+  const { initialized, loading, user } = useDevUser();
+  const clientId = (user?.client_id || '').trim();
+
+  if (!initialized || loading) return <LoadingState label="Loading client member workspace..." />;
+
+  if (!clientId) {
+    return (
       <article className="card workspace-section">
-        <p className="eyebrow">Workspace</p>
-        <h2>Client Member</h2>
-        <p className="muted">Read-only placeholder workspace for Client Member accounts.</p>
+        <EmptyState label="No client workspace is linked to this Client Member account." />
       </article>
-      <article className="card workspace-section">
-        <h3>Next step</h3>
-        <p className="muted">Replace this shell with Client Member reporting or read-only views later.</p>
-      </article>
-    </section>
-  );
+    );
+  }
+
+  return <ClientDashboard clientId={clientId} />;
 }

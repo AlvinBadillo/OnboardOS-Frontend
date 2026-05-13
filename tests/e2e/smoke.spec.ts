@@ -36,6 +36,9 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/account-manager$/);
     await expect(page.getByRole('heading', { name: 'Client Admin' }).first()).toBeVisible();
+    await expect(page.getByText('Client Workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboarding Instance' })).toBeVisible();
+    await expect(page.getByText('Placeholder workspace for Client Admin accounts')).toHaveCount(0);
   });
 
   test('loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user', async ({
@@ -45,7 +48,7 @@ test.describe('smoke and access control', () => {
     await medidoOnboardingManagerSession.goto(page, '/');
 
     await expect(page).toHaveURL(/\/onboarding-manager$/);
-    await expect(page.getByRole('heading', { name: 'Medido Onboarding Manager' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Medido Onboarding Manager' }).first()).toBeVisible();
     await expect(page.getByText(/active\/in progress onboarding work/i)).toBeVisible();
   });
 
@@ -57,6 +60,9 @@ test.describe('smoke and access control', () => {
 
     await expect(page).toHaveURL(/\/viewers$/);
     await expect(page.getByRole('heading', { name: 'Client Member' }).first()).toBeVisible();
+    await expect(page.getByText('Client Workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboarding Instance' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Assign Owner' })).toHaveCount(0);
   });
 
   test('opens the Client Member profile page from the workspace header', async ({

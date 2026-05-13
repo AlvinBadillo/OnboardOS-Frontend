@@ -8,6 +8,7 @@ type OnboardingTemplate = {
   phases: Array<{
     phase_template_id: string;
     name: string;
+    description?: string | null;
     tasks: Array<{
       step_template_id: string;
       name: string;
@@ -43,6 +44,143 @@ test.describe('template, phase, and step management', () => {
 
     await expect(page.getByRole('status')).toContainText('Template published');
     await expect(page.getByText(/status: published/i)).toBeVisible();
+  });
+
+  test('allows onboarding managers to create templates from the template workspace', async ({
+    page,
+    medidoOnboardingManagerSession,
+    api,
+  }) => {
+    const templateName = api.uniqueName('manager-template');
+    const createTemplateCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('button', { name: 'Create Template' }) });
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager/templates/new');
+
+    await expect(page.locator('.sidebar').getByRole('link', { name: /Templates/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Dashboard/i })).toHaveCount(0);
+    await createTemplateCard.getByLabel('Name *', { exact: true }).fill(templateName);
+    await createTemplateCard.getByLabel('Status').selectOption('draft');
+    await createTemplateCard.getByLabel('Phase Name *').fill('Manager Kickoff');
+    await createTemplateCard.getByLabel('Task Name').fill('Manager-created task');
+    await createTemplateCard.getByRole('button', { name: 'Create Template' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Template created');
+
+    await page.goto('/onboarding-manager/templates');
+    await page.getByPlaceholder('Search templates by name').fill(templateName);
+    await expect(page.getByText(templateName, { exact: true })).toBeVisible();
+  });
+
+  test('creates a template from scratch with a reused phase and a reused step', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const reusablePhaseName = api.uniqueName('reusable-phase');
+    const reusablePhaseStepName = api.uniqueName('reusable-phase-step');
+    const reusableStepName = api.uniqueName('reusable-step');
+    const templateName = api.uniqueName('template-with-reuse');
+    const firstNewPhaseName = api.uniqueName('new-phase-one');
+    const secondNewPhaseName = api.uniqueName('new-phase-two');
+    const firstNewTaskName = api.uniqueName('new-task-one');
+    const secondNewTaskName = api.uniqueName('new-task-two');
+
+    const sourceTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('reuse-source-template'),
+        status: 'draft',
+        phases: [
+          {
+            name: reusablePhaseName,
+            description: 'Reusable phase description',
+            tasks: [
+              {
+                name: reusablePhaseStepName,
+                description: 'Reusable phase task description',
+                is_mandatory: true,
+              },
+            ],
+          },
+          {
+            name: 'Reusable Step Source Phase',
+            tasks: [
+              {
+                name: reusableStepName,
+                description: 'Reusable step description',
+                is_mandatory: true,
+                requires_attachment: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const reusablePhaseId = sourceTemplate.phases[0].phase_template_id;
+    const reusableStepId = sourceTemplate.phases[1].tasks[0].step_template_id;
+    const createTemplateCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('button', { name: 'Create Template' }) });
+
+    await adminSession.goto(page, '/admin/templates/new');
+
+    await createTemplateCard.getByLabel('Name *', { exact: true }).fill(templateName);
+    await createTemplateCard.getByLabel('Status').selectOption('draft');
+
+    const phasePanels = createTemplateCard.locator('.panel').filter({
+      has: page.getByLabel('Phase Name *', { exact: true }),
+    });
+    const firstPhasePanel = phasePanels.first();
+    await firstPhasePanel.getByLabel('Phase Name *', { exact: true }).fill(firstNewPhaseName);
+    await firstPhasePanel.getByLabel('Phase Description').fill('First new phase description');
+    await firstPhasePanel.getByLabel('Task Name').fill(firstNewTaskName);
+    await firstPhasePanel.getByLabel('Task Description').fill('First new task description');
+    await firstPhasePanel.getByLabel('Reuse Existing Step').selectOption(reusableStepId);
+    await firstPhasePanel.getByRole('button', { name: 'Reuse Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step reused');
+    await expect(firstPhasePanel).toContainText(reusableStepName);
+
+    await createTemplateCard.getByRole('button', { name: 'Add Phase' }).click();
+    const secondPhasePanel = phasePanels.nth(1);
+    await secondPhasePanel.getByLabel('Phase Name *', { exact: true }).fill(secondNewPhaseName);
+    await secondPhasePanel.getByLabel('Phase Description').fill('Second new phase description');
+    await secondPhasePanel.getByLabel('Task Name').fill(secondNewTaskName);
+
+    await createTemplateCard.getByLabel('Reuse Existing Phase').selectOption(reusablePhaseId);
+    await createTemplateCard.getByRole('button', { name: 'Reuse Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase reused');
+
+    await createTemplateCard.getByRole('button', { name: 'Create Template' }).click();
+    await expect(page.getByRole('status')).toContainText('Template created');
+
+    await page.goto('/admin/templates');
+    await page.getByPlaceholder('Search templates by name').fill(templateName);
+    const createdRow = page.locator('.list-row').filter({ has: page.getByText(templateName, { exact: true }) }).first();
+    await expect(createdRow).toBeVisible();
+    await createdRow.click();
+
+    const phasesCard = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Phases and Tasks' }) });
+    await expect(phasesCard.locator('[data-phase-id]')).toHaveCount(3);
+
+    const reusedPhasePanel = phasesCard.locator('[data-phase-id]').filter({
+      has: page.getByText(reusablePhaseName, { exact: true }),
+    });
+    await expect(reusedPhasePanel).toBeVisible();
+    await reusedPhasePanel.getByRole('button', { name: `Preview phase ${reusablePhaseName}` }).click();
+    await expect(page.getByRole('dialog')).toContainText(reusablePhaseStepName);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    const firstNewPhasePanel = phasesCard.locator('[data-phase-id]').filter({
+      has: page.getByText(firstNewPhaseName, { exact: true }),
+    });
+    await firstNewPhasePanel.getByRole('button', { name: `Preview phase ${firstNewPhaseName}` }).click();
+    await expect(page.getByRole('dialog')).toContainText(firstNewTaskName);
+    await expect(page.getByRole('dialog')).toContainText(reusableStepName);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
   });
 
   test('edits published template metadata by cloning into a new draft version', async ({
@@ -190,7 +328,7 @@ test.describe('template, phase, and step management', () => {
     await page.getByPlaceholder('Search templates by name').fill(targetTemplate.name);
     const targetRow = page.locator('.list-row').filter({ has: page.getByText(targetTemplate.name) }).first();
     await expect(targetRow).toBeVisible();
-    await targetRow.getByRole('link', { name: 'Details' }).click();
+    await targetRow.click();
     await expect(page).toHaveURL(new RegExp(`/admin/templates/${targetTemplate.template_id}$`));
 
     await page.getByRole('heading', { name: targetTemplate.name }).waitFor();
@@ -200,18 +338,26 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByRole('dialog')).toContainText('Initial Step');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
-    const addPhaseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Add Phase' }) });
-    await addPhaseSection.getByLabel('Name *', { exact: true }).fill('Added Phase');
-    await addPhaseSection.getByLabel('Task Name').fill('Added Step');
-    await addPhaseSection.getByRole('button', { name: 'Add Phase' }).click();
+    await phasesCard.getByRole('button', { name: 'Create Phase' }).click();
+    const createPhaseModal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Phase' }) });
+    await expect(createPhaseModal).toBeVisible();
+    await createPhaseModal.getByLabel('Name *', { exact: true }).fill('Added Phase');
+    await createPhaseModal.getByLabel('Description', { exact: true }).fill('Phase description created from template detail');
+    await createPhaseModal.getByLabel('Task Name').fill('Added Step');
+    await createPhaseModal.getByRole('button', { name: 'Add Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase added');
 
     const reuseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Phase' }) });
-    await reuseSection.getByLabel('source_phase_template_id *').selectOption(sourceTemplate.phases[0].phase_template_id);
+    await reuseSection.getByLabel('Reusable phase source *').selectOption(sourceTemplate.phases[0].phase_template_id);
     await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase reused');
 
+    await phasesCard.getByRole('button', { name: 'Create Step' }).click();
+    await expect(page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Step' }) })).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
     await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Phase description created from template detail');
     await page.getByRole('button', { name: 'Add Step Here' }).click();
 
     const createStepModal = page.locator('.modal-card').filter({ has: page.getByRole('heading', { name: 'Create Step' }) });
@@ -222,16 +368,35 @@ test.describe('template, phase, and step management', () => {
 
     await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
     await expect(page.getByRole('dialog')).toContainText(addedFromDetailName);
+    await page
+      .getByRole('dialog')
+      .locator('.list-row')
+      .filter({ hasText: addedFromDetailName })
+      .getByRole('link', { name: 'Details' })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/steps\/[^/]+$/);
+    await expect(page.getByRole('heading', { name: addedFromDetailName })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: targetTemplate.name })).toBeVisible();
+
+    await phasesCard.locator('[data-phase-id]').filter({ has: page.getByText('Added Phase', { exact: true }) }).getByRole('button', { name: 'Preview phase Added Phase' }).click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page
+      .getByRole('dialog')
+      .locator('.list-row')
+      .filter({ hasText: addedFromDetailName })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(page.getByRole('dialog')).not.toContainText(addedFromDetailName);
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     const phasePanels = phasesCard.locator('[data-phase-id]');
     await expect(phasePanels).toHaveCount(3);
     await phasePanels
       .filter({ has: page.getByText('Added Phase', { exact: true }) })
-      .dragTo(
-        phasePanels.filter({ has: page.getByText('Initial Phase', { exact: true }) }),
-        { targetPosition: { x: 12, y: 36 } },
-      );
+      .getByRole('button', { name: 'Up' })
+      .click();
     await page.getByRole('button', { name: 'Save Phase Order' }).click();
 
     await expect(page.getByRole('status')).toContainText('Phase order updated');
@@ -250,8 +415,14 @@ test.describe('template, phase, and step management', () => {
     const updatedCatalogPhaseName = api.uniqueName('catalog-phase-updated');
     const stepOneName = api.uniqueName('step-one');
     const editedStepName = api.uniqueName('step-one-edited');
+    const editedStepDescription = `Updated reusable instructions for ${editedStepName}.`;
     const stepTwoName = api.uniqueName('step-two');
     const addedStepName = api.uniqueName('added-catalog-step');
+    const directPhaseName = api.uniqueName('direct-catalog-phase');
+    const directPhaseDescription = `Created directly from the phase catalog for ${directPhaseName}.`;
+    const directPhaseSeedStepName = api.uniqueName('direct-catalog-seed-step');
+    const directStepName = api.uniqueName('direct-catalog-step');
+    const directStepDescription = `Created directly from the step catalog for ${directStepName}.`;
     const reusableStepName = api.uniqueName('reusable-step');
     const template = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
@@ -298,6 +469,38 @@ test.describe('template, phase, and step management', () => {
 
     const phaseId = template.phases[0].phase_template_id;
     const reusableStepId = source.phases[0].tasks[0].step_template_id;
+
+    await adminSession.goto(page, '/admin/phases');
+    await page.getByRole('button', { name: 'Create Phase' }).click();
+    const createPhaseDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Create Phase' }),
+    });
+    await expect(createPhaseDialog).toBeVisible();
+    await createPhaseDialog.getByLabel('Template *').selectOption(template.template_id);
+    await createPhaseDialog.getByLabel('Name *', { exact: true }).fill(directPhaseName);
+    await createPhaseDialog.getByLabel('Description', { exact: true }).fill(directPhaseDescription);
+    await createPhaseDialog.getByLabel('Task Name').fill(directPhaseSeedStepName);
+    await createPhaseDialog.getByRole('button', { name: 'Add Phase' }).click();
+    await expect(page.getByRole('status')).toContainText('Phase added');
+    await expect(createPhaseDialog).toBeHidden();
+    await page.getByPlaceholder('Search phase/template').fill(directPhaseName);
+    await expect(page.locator('.list-row').filter({ hasText: directPhaseName }).first()).toContainText(directPhaseDescription);
+
+    await page.goto('/admin/steps');
+    await page.getByRole('button', { name: 'Create Step' }).click();
+    const createStepDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Create Step' }),
+    });
+    await expect(createStepDialog).toBeVisible();
+    await createStepDialog.getByLabel('Phase *').selectOption(phaseId);
+    await createStepDialog.getByLabel('Step Name *').fill(directStepName);
+    await createStepDialog.getByLabel('Step Description').fill(directStepDescription);
+    await createStepDialog.getByRole('button', { name: 'Add Step' }).click();
+    await expect(page.getByRole('status')).toContainText('Step added');
+    await expect(createStepDialog).toBeHidden();
+    await page.getByPlaceholder('Search step/template/phase').fill(directStepName);
+    await expect(page.locator('.list-row').filter({ hasText: directStepName }).first()).toContainText(directStepDescription);
+
     await adminSession.goto(page, `/admin/phases/${phaseId}`);
     await expect(page.getByRole('heading', { name: catalogPhaseName })).toBeVisible();
 
@@ -314,9 +517,17 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByRole('status')).toContainText('Step added');
 
     const reuseStepSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Step' }) });
-    await reuseStepSection.getByLabel('source_step_template_id').selectOption(reusableStepId);
+    await reuseStepSection.getByLabel('Reusable step source').selectOption(reusableStepId);
     await reuseStepSection.getByRole('button', { name: 'Reuse Step' }).click();
     await expect(page.getByRole('status')).toContainText('Step reused');
+
+    const phaseStepRows = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Steps in Phase' }) }).locator('.list-row');
+    const addedStepRow = phaseStepRows.filter({ hasText: addedStepName }).first();
+    await expect(addedStepRow).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await addedStepRow.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(phaseStepRows.filter({ hasText: addedStepName })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Up' }).nth(1).click();
     await page.getByRole('button', { name: 'Save Step Order' }).click();
@@ -325,15 +536,69 @@ test.describe('template, phase, and step management', () => {
     await page.goto('/admin/steps');
     await page.getByPlaceholder('Search step/template/phase').fill(stepOneName);
     await page.getByRole('button', { name: 'Edit' }).first().click();
-    const editStepCard = page
-      .locator('article.card')
-      .filter({ has: page.getByRole('heading', { name: 'Edit Step Template' }) });
-    await editStepCard.getByLabel('Name', { exact: true }).fill(editedStepName);
-    await editStepCard.getByRole('button', { name: 'Save' }).click();
+    const editStepDialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Edit Step Template' }),
+    });
+    await expect(editStepDialog).toBeVisible();
+    await editStepDialog.getByLabel('Name', { exact: true }).fill(editedStepName);
+    await editStepDialog.getByLabel('Description').fill(editedStepDescription);
+    await editStepDialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status')).toContainText('Step template updated');
+    await expect(editStepDialog).toBeHidden();
 
     await page.getByPlaceholder('Search step/template/phase').fill(editedStepName);
-    await page.getByRole('link', { name: 'Jump to Phase' }).first().click();
+    const editedStepRow = page.locator('.list-row').filter({ hasText: editedStepName }).first();
+    await expect(editedStepRow).toContainText(editedStepDescription);
+    await editedStepRow.locator('.inline-actions').last().getByRole('link', { name: 'Jump to Phase' }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/phases/${phaseId}$`));
+    await expect(page.locator('.list-row').filter({ hasText: editedStepName }).first()).toContainText(editedStepDescription);
+  });
+
+  test('deletes a step from a published phase by following the editable draft phase', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const publishedTemplate = await managerApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('published-phase-delete-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Published Phase',
+            tasks: [
+              {
+                name: 'Published Step One',
+                is_mandatory: true,
+              },
+              {
+                name: 'Published Step Two',
+                is_mandatory: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const originalPhaseId = publishedTemplate.phases[0].phase_template_id;
+    await adminSession.goto(page, `/admin/phases/${originalPhaseId}`);
+    await expect(page.getByRole('heading', { name: 'Published Phase' })).toBeVisible();
+
+    const stepsCard = page
+      .locator('article.card')
+      .filter({ has: page.getByRole('heading', { name: 'Steps in Phase' }) });
+    const stepToDelete = stepsCard.locator('.list-row').filter({ hasText: 'Published Step One' }).first();
+    await expect(stepToDelete).toBeVisible();
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await stepToDelete.getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByRole('status')).toContainText('Step template deleted');
+    await expect(page).not.toHaveURL(new RegExp(`/admin/phases/${originalPhaseId}$`));
+    await expect(stepsCard.locator('.list-row').filter({ hasText: 'Published Step One' })).toHaveCount(0);
+    await expect(stepsCard.locator('.list-row').filter({ hasText: 'Published Step Two' })).toBeVisible();
   });
 });

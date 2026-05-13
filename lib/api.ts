@@ -12,6 +12,7 @@ function buildQuery(query?: PaginatedQuery) {
 
   const params = new URLSearchParams();
   if (query.search) params.set('search', query.search);
+  if (query.client_id) params.set('client_id', query.client_id);
   if (typeof query.limit === 'number') params.set('limit', String(query.limit));
   if (typeof query.offset === 'number') params.set('offset', String(query.offset));
 
@@ -69,6 +70,54 @@ export async function apiRequest<T>(options: {
   if (response.status === 204) return {} as T;
 
   return parseResponse<T>(response);
+}
+
+export async function apiFormRequest<T>(options: {
+  path: string;
+  method?: Exclude<ApiMethod, 'GET'>;
+  userId?: string;
+  body: FormData;
+}): Promise<T> {
+  const { path, method = 'POST', userId, body } = options;
+  const headers: Record<string, string> = {};
+  const devUserId = getDevUserId(userId);
+  if (devUserId) headers['X-User-Id'] = devUserId;
+
+  const response = await fetch(`${API_PROXY_BASE}${path}`, {
+    method,
+    cache: 'no-store',
+    credentials: 'include',
+    headers,
+    body,
+  });
+
+  if (response.status === 204) return {} as T;
+
+  return parseResponse<T>(response);
+}
+
+export async function apiBlobRequest(options: {
+  path: string;
+  method?: Extract<ApiMethod, 'GET' | 'POST'>;
+  userId?: string;
+}): Promise<Blob> {
+  const { path, method = 'GET', userId } = options;
+  const headers: Record<string, string> = {};
+  const devUserId = getDevUserId(userId);
+  if (devUserId) headers['X-User-Id'] = devUserId;
+
+  const response = await fetch(`${API_PROXY_BASE}${path}`, {
+    method,
+    cache: 'no-store',
+    credentials: 'include',
+    headers,
+  });
+
+  if (!response.ok) {
+    await parseResponse<never>(response);
+  }
+
+  return response.blob();
 }
 
 export async function loginRequest(email: string, password: string): Promise<LoginResponse> {

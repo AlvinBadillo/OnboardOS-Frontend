@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { KeyboardEvent, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, getTemplatePublishValidationIssues, normalizeErrorMessage } from '../../../lib/api';
@@ -16,8 +16,11 @@ import { OnboardingTemplate, TemplatePublishValidationIssue } from '../../../typ
 const PAGE_SIZE = 10;
 
 export default function TemplatesPage() {
+  const router = useRouter();
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<OnboardingTemplate[]>([]);
@@ -79,13 +82,23 @@ export default function TemplatesPage() {
     }
   }
 
+  function openTemplateDetails(templateID: string) {
+    router.push(`${workspaceBase}/templates/${encodeURIComponent(templateID)}`);
+  }
+
+  function handleTemplateRowKeyDown(event: KeyboardEvent<HTMLDivElement>, templateID: string) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    openTemplateDetails(templateID);
+  }
+
   return (
     <section className="stack">
       <AdminPageIntro
         label="Template Workspace"
         title="Onboarding Templates"
         description="Browse, publish, and manage onboarding templates."
-        actions={<Link href="/admin/templates/new" className="button button-primary">Create Template</Link>}
+        actions={<Link href={`${workspaceBase}/templates/new`} className="button button-primary">Create Template</Link>}
         pulse
         metrics={(
           <>
@@ -127,7 +140,14 @@ export default function TemplatesPage() {
         {!loading && rows.map((item) => {
           const validationIssues = publishValidationErrors[item.template_id] || [];
           return (
-            <div key={item.template_id} className="list-row">
+            <div
+              key={item.template_id}
+              className="list-row clickable-row"
+              role="link"
+              tabIndex={0}
+              onClick={() => openTemplateDetails(item.template_id)}
+              onKeyDown={(event) => handleTemplateRowKeyDown(event, item.template_id)}
+            >
               <div>
                 <div className="inline-actions">
                   <p className="row-title">{item.name}</p>
@@ -147,8 +167,7 @@ export default function TemplatesPage() {
                   </div>
                 ) : null}
               </div>
-              <div className="inline-actions">
-                <CopyIdButton value={item.template_id} />
+              <div className="inline-actions" onClick={(event) => event.stopPropagation()}>
                 <button
                   type="button"
                   className="button button-secondary"
@@ -161,7 +180,7 @@ export default function TemplatesPage() {
                       ? 'Published'
                       : 'Publish'}
                 </button>
-                <Link href={`/admin/templates/${encodeURIComponent(item.template_id)}`} className="button button-ghost">Details</Link>
+                <Link href={`${workspaceBase}/templates/${encodeURIComponent(item.template_id)}`} className="button button-ghost">Details</Link>
               </div>
             </div>
           );

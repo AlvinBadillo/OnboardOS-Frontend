@@ -1,17 +1,19 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
-import { useDevUser } from '../../../components/providers/dev-user-context';
+import { useAuth } from '../../../components/providers/dev-user-context';
 import { useToast } from '../../../components/providers/toast-context';
-import CopyIdButton from '../../../components/ui/copy-id-button';
 import Modal from '../../../components/ui/modal';
 import Pagination from '../../../components/ui/pagination';
 import { EmptyState, LoadingState } from '../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../lib/api';
 import {
   ApiError,
+  Client,
   CreateUserPayload,
   SetUserActivePayload,
   TransferUserWorkPayload,
@@ -22,35 +24,32 @@ import {
 } from '../../../types';
 
 const PAGE_SIZE = 10;
-const defaultRoles = 'client_member';
+const userTypeOptions = [
+  { value: 'medido_admin', label: 'Medido Admin' },
+  { value: 'medido_onboarding_manager', label: 'Medido Onboarding Manager' },
+  { value: 'client_admin', label: 'Client Admin' },
+  { value: 'client_member', label: 'Client Member' },
+];
+const clientLinkedRoles = new Set(['client_admin', 'client_member']);
 
-const defaultForm: CreateUserPayload & { roles_input: string } = {
+const defaultForm: CreateUserPayload & { role: string } = {
   name: '',
   email: '',
   password: '',
   is_active: true,
-  roles_input: defaultRoles,
+  client_id: '',
+  role: 'client_member',
   roles: ['client_member'],
 };
 
-function parseRoles(input: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const role of input.split(',')) {
-    const normalized = role.trim().toLowerCase();
-    if (!normalized || seen.has(normalized)) continue;
-    seen.add(normalized);
-    out.push(normalized);
-  }
-  return out;
-}
-
 export default function UsersPage() {
-  const { userId } = useDevUser();
+  const { user, userId } = useAuth();
   const { notify } = useToast();
+  const pathname = usePathname();
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<User[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState(defaultForm);
@@ -66,6 +65,48 @@ export default function UsersPage() {
 
   const hasNextPage = rows.length === PAGE_SIZE;
   const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
+  const selectedCreateRoleRequiresClient = clientLinkedRoles.has(form.role);
+  const isAdminUser = useMemo(() => (user?.roles || []).includes('medido_admin'), [user?.roles]);
+  const userDetailBasePath = pathname.startsWith('/onboarding-manager/users') ? '/onboarding-manager/users' : '/admin/users';
+  const createRoleOptions = useMemo(() => {
+    const roles = new Set(user?.roles || []);
+    if (roles.has('medido_admin')) return userTypeOptions;
+    if (roles.has('medido_onboarding_manager')) {
+      return userTypeOptions.filter((item) => item.value !== 'medido_admin');
+    }
+    return userTypeOptions.filter((item) => item.value === 'client_member');
+  }, [user?.roles]);
+
+  useEffect(() => {
+    if (createRoleOptions.some((item) => item.value === form.role)) return;
+    const fallback = createRoleOptions[0]?.value || 'client_member';
+    setForm((prev) => ({ ...prev, role: fallback, roles: [fallback] }));
+  }, [createRoleOptions, form.role]);
+
+  useEffect(() => {
+    async function loadClients() {
+      try {
+        const result = await apiRequest<Client[]>({
+          path: '/clients',
+          userId,
+          query: { limit: 200, offset: 0 },
+        });
+        setClients(result);
+        setForm((prev) => {
+          if (!clientLinkedRoles.has(prev.role) || prev.client_id || result.length === 0) return prev;
+          return { ...prev, client_id: result[0].client_id };
+        });
+      } catch {
+        setClients([]);
+      }
+    }
+
+    if (!userId) {
+      setClients([]);
+      return;
+    }
+    loadClients();
+  }, [userId]);
 
   async function load() {
     setLoading(true);
@@ -91,17 +132,24 @@ export default function UsersPage() {
 
   async function createUser(event: FormEvent) {
     event.preventDefault();
-    const roles = parseRoles(form.roles_input);
+    const selectedRole = form.role.trim();
     const payload: CreateUserPayload = {
       name: form.name.trim(),
       email: form.email.trim(),
       password: form.password?.trim() || undefined,
       is_active: form.is_active,
-      roles,
+      roles: [selectedRole],
     };
+    if (clientLinkedRoles.has(selectedRole)) {
+      payload.client_id = (form.client_id || '').trim();
+    }
 
-    if (!payload.name || !payload.email) {
-      notify({ kind: 'info', title: 'Missing fields', description: 'Name and email are required.' });
+    if (!payload.name || !payload.email || !selectedRole) {
+      notify({ kind: 'info', title: 'Missing fields', description: 'Name, email, and user type are required.' });
+      return;
+    }
+    if (clientLinkedRoles.has(selectedRole) && !payload.client_id) {
+      notify({ kind: 'info', title: 'Missing client', description: 'Client Admin and Client Member users must be assigned to a client.' });
       return;
     }
 
@@ -117,7 +165,7 @@ export default function UsersPage() {
         title: 'User created',
         description: `${created.name} (${created.email})`,
       });
-      setForm(defaultForm);
+      setForm({ ...defaultForm, role: createRoleOptions[0]?.value || defaultForm.role, roles: [createRoleOptions[0]?.value || defaultForm.role], client_id: clients[0]?.client_id || '' });
       setCreateOpen(false);
       await load();
     } catch (error) {
@@ -132,21 +180,21 @@ export default function UsersPage() {
 
   function openRoleEditor(item: User) {
     setEditingUser(item);
-    setEditRolesInput((item.roles || []).join(', '));
+    setEditRolesInput(item.roles?.[0] || 'client_member');
   }
 
   async function updateRoles(event: FormEvent) {
     event.preventDefault();
     if (!editingUser) return;
-    const roles = parseRoles(editRolesInput);
-    if (roles.length === 0) {
-      notify({ kind: 'info', title: 'Missing roles', description: 'Add at least one role.' });
+    const role = editRolesInput.trim();
+    if (!role) {
+      notify({ kind: 'info', title: 'Missing role', description: 'Select a user type.' });
       return;
     }
 
     setSavingUserAction(true);
     try {
-      const payload: UpdateUserRolesPayload = { roles };
+      const payload: UpdateUserRolesPayload = { roles: [role] };
       const updated = await apiRequest<User>({
         path: `/users/${editingUser.user_id}/roles`,
         method: 'PATCH',
@@ -311,26 +359,32 @@ export default function UsersPage() {
         {!loading && rows.length === 0 ? <EmptyState label="No users found for current filter." /> : null}
         {!loading && rows.map((item) => (
           <div key={item.user_id} className="list-row">
-            <div>
+            <Link href={`${userDetailBasePath}/${item.user_id}`} className="manager-client-row-link">
               <div className="inline-actions">
                 <p className="row-title">{item.name}</p>
                 <AdminStatusPill value={item.is_active ? 'active' : 'inactive'} />
               </div>
               <p className="muted">{item.email} · roles: {(item.roles || []).join(', ') || '-'}</p>
-            </div>
+            </Link>
             <div className="inline-actions">
-              <button className="button button-secondary" type="button" onClick={() => openRoleEditor(item)}>
-                Edit Roles
-              </button>
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={savingUserAction}
-                onClick={() => setUserLifecycle(item, !item.is_active)}
-              >
-                {item.is_active ? 'Deactivate' : 'Reactivate'}
-              </button>
-              <CopyIdButton value={item.user_id} />
+              <Link href={`${userDetailBasePath}/${item.user_id}`} className="button button-ghost">
+                View Details
+              </Link>
+              {isAdminUser ? (
+                <>
+                  <button className="button button-secondary" type="button" onClick={() => openRoleEditor(item)}>
+                    Edit Roles
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={savingUserAction}
+                    onClick={() => setUserLifecycle(item, !item.is_active)}
+                  >
+                    {item.is_active ? 'Deactivate' : 'Reactivate'}
+                  </button>
+                </>
+              ) : null}
             </div>
           </div>
         ))}
@@ -344,7 +398,7 @@ export default function UsersPage() {
         description="Keep the operator directory clean and role-aware without sacrificing the page layout."
         onClose={() => {
           setCreateOpen(false);
-          setForm(defaultForm);
+          setForm({ ...defaultForm, role: createRoleOptions[0]?.value || defaultForm.role, roles: [createRoleOptions[0]?.value || defaultForm.role], client_id: clients[0]?.client_id || '' });
         }}
       >
         <form className="stack" onSubmit={createUser}>
@@ -368,13 +422,40 @@ export default function UsersPage() {
               />
             </label>
             <label className="field">
-              <span>Roles (comma-separated)</span>
-              <input
-                value={form.roles_input}
-                onChange={(event) => setForm((prev) => ({ ...prev, roles_input: event.target.value }))}
-                placeholder="client_member, medido_onboarding_manager"
-              />
+              <span>User Type</span>
+              <select
+                required
+                value={form.role}
+                onChange={(event) => {
+                  const role = event.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    role,
+                    roles: [role],
+                    client_id: clientLinkedRoles.has(role) ? (prev.client_id || clients[0]?.client_id || '') : '',
+                  }));
+                }}
+              >
+                {createRoleOptions.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
             </label>
+            {selectedCreateRoleRequiresClient ? (
+              <label className="field">
+                <span>Client *</span>
+                <select
+                  required
+                  value={form.client_id || ''}
+                  onChange={(event) => setForm((prev) => ({ ...prev, client_id: event.target.value }))}
+                >
+                  <option value="" disabled>Select client</option>
+                  {clients.map((client) => (
+                    <option key={client.client_id} value={client.client_id}>{client.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <label className="checkbox-inline modal-checkbox">
               <input
                 type="checkbox"
@@ -401,13 +482,16 @@ export default function UsersPage() {
       >
         <form className="stack" onSubmit={updateRoles}>
           <label className="field">
-            <span>Roles (comma-separated)</span>
-            <input
+            <span>User Type</span>
+            <select
               required
               value={editRolesInput}
               onChange={(event) => setEditRolesInput(event.target.value)}
-              placeholder="client_member, medido_onboarding_manager"
-            />
+            >
+              {userTypeOptions.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
+              ))}
+            </select>
           </label>
           <div className="inline-actions modal-actions">
             <button className="button button-primary" type="submit" disabled={savingUserAction}>Save Roles</button>

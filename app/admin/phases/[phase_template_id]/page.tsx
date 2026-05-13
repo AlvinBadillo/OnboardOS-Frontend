@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../../components/providers/dev-user-context';
 import { useToast } from '../../../../components/providers/toast-context';
-import CopyIdButton from '../../../../components/ui/copy-id-button';
 import { EmptyState, LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import { OnboardingTemplate, PhaseTemplate, StepTemplate, TemplatePhase, TemplateTask } from '../../../../types';
@@ -15,8 +14,10 @@ import { OnboardingTemplate, PhaseTemplate, StepTemplate, TemplatePhase, Templat
 export default function PhaseDetailPage() {
   const { phase_template_id } = useParams<{ phase_template_id: string }>();
   const router = useRouter();
+  const pathname = usePathname();
   const { userId } = useDevUser();
   const { notify } = useToast();
+  const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
 
   const [loading, setLoading] = useState(true);
   const [phaseCatalog, setPhaseCatalog] = useState<PhaseTemplate[]>([]);
@@ -24,11 +25,13 @@ export default function PhaseDetailPage() {
   const [templateDetail, setTemplateDetail] = useState<OnboardingTemplate | null>(null);
 
   const [newName, setNewName] = useState('');
+  const [newDescription, setNewDescription] = useState('');
   const [newPhaseOrder, setNewPhaseOrder] = useState('');
 
   const [stepOrderIds, setStepOrderIds] = useState<string[]>([]);
 
   const [newStepName, setNewStepName] = useState('');
+  const [newStepDescription, setNewStepDescription] = useState('');
   const [newStepOrder, setNewStepOrder] = useState('');
   const [newMandatory, setNewMandatory] = useState(true);
   const [newRequiresApproval, setNewRequiresApproval] = useState(false);
@@ -80,6 +83,37 @@ export default function PhaseDetailPage() {
     }
   }
 
+  function findDraftPhaseAfterPublishedMutation(phases: PhaseTemplate[]) {
+    if (!phaseMeta || !phaseDetail || (templateDetail?.status || '').toLowerCase() !== 'published') {
+      return null;
+    }
+
+    const currentVersion = phaseMeta.template_version || 0;
+    const candidates = phases
+      .filter((item) => (
+        item.phase_template_id !== phase_template_id
+        && item.template_name === phaseMeta.template_name
+        && item.name === phaseDetail.name
+        && item.phase_order === phaseDetail.phase_order
+        && (item.template_version || 0) > currentVersion
+      ))
+      .sort((a, b) => (b.template_version || 0) - (a.template_version || 0));
+
+    return candidates[0] || null;
+  }
+
+  async function reloadAfterStepTemplateMutation() {
+    const phases = await apiRequest<PhaseTemplate[]>({ path: '/phase-templates', userId });
+    const draftPhase = findDraftPhaseAfterPublishedMutation(phases);
+
+    if (draftPhase) {
+      router.replace(`${workspaceBase}/phases/${encodeURIComponent(draftPhase.phase_template_id)}`);
+      return;
+    }
+
+    await load();
+  }
+
   useEffect(() => {
     load();
   }, [phase_template_id, userId]);
@@ -87,6 +121,7 @@ export default function PhaseDetailPage() {
   useEffect(() => {
     if (!phaseDetail) return;
     setNewName(phaseDetail.name);
+    setNewDescription(phaseDetail.description || '');
     setNewPhaseOrder(String(phaseDetail.phase_order));
     setStepOrderIds(phaseDetail.tasks.map((task) => task.step_template_id));
   }, [phaseDetail]);
@@ -147,6 +182,7 @@ export default function PhaseDetailPage() {
         userId,
         body: {
           name: newName || undefined,
+          description: newDescription,
           phase_order: newPhaseOrder ? Number(newPhaseOrder) : undefined,
         },
       });
@@ -165,7 +201,7 @@ export default function PhaseDetailPage() {
     try {
       await apiRequest({ path: `/phase-templates/${phase_template_id}`, method: 'DELETE', userId });
       notify({ kind: 'success', title: 'Phase template deleted' });
-      router.push('/admin/phases');
+      router.push(`${workspaceBase}/phases`);
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -198,6 +234,7 @@ export default function PhaseDetailPage() {
         userId,
         body: {
           name: newStepName,
+          description: newStepDescription,
           step_order: newStepOrder ? Number(newStepOrder) : undefined,
           is_mandatory: newMandatory,
           requires_approval: newRequiresApproval,
@@ -206,12 +243,26 @@ export default function PhaseDetailPage() {
       });
       notify({ kind: 'success', title: 'Step added' });
       setNewStepName('');
+      setNewStepDescription('');
       setNewStepOrder('');
       setNewMandatory(true);
       setNewRequiresApproval(false);
       setNewRequiresAttachment(false);
       if (await navigateToPhaseForStep(created.step_template_id)) return;
       load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    }
+  }
+
+  async function deleteStepFromPhase(stepTemplateId: string, stepName: string) {
+    if (!window.confirm(`Delete step "${stepName}" from this phase template?`)) return;
+
+    try {
+      await apiRequest({ path: `/step-templates/${encodeURIComponent(stepTemplateId)}`, method: 'DELETE', userId });
+      notify({ kind: 'success', title: 'Step template deleted' });
+      await reloadAfterStepTemplateMutation();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -226,7 +277,7 @@ export default function PhaseDetailPage() {
         method: 'POST',
         userId,
         body: {
-          source_step_template_id: sourceStepTemplateId,
+          source_step_definition_id: sourceStepTemplateId,
           step_order: reuseOrder ? Number(reuseOrder) : undefined,
         },
       });
@@ -256,11 +307,10 @@ export default function PhaseDetailPage() {
       <AdminPageIntro
         label="Phase Detail"
         title={phaseDetail.name}
-        description={`Template: ${phaseMeta.template_name}`}
+        description={phaseDetail.description ? `${phaseDetail.description} · Template: ${phaseMeta.template_name}` : `Template: ${phaseMeta.template_name}`}
         actions={(
           <>
-            <CopyIdButton value={phase_template_id} />
-            <Link href="/admin/phases" className="button button-secondary">Back</Link>
+            <Link href={`${workspaceBase}/phases`} className="button button-secondary">Back</Link>
           </>
         )}
         metrics={(
@@ -291,6 +341,7 @@ export default function PhaseDetailPage() {
         <form className="grid-2" onSubmit={updatePhase}>
           <label className="field"><span>Name</span><input value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
           <label className="field"><span>phase_order</span><input type="number" min={1} value={newPhaseOrder} onChange={(e) => setNewPhaseOrder(e.target.value)} /></label>
+          <label className="field span-2"><span>Description</span><textarea rows={3} value={newDescription} onChange={(e) => setNewDescription(e.target.value)} /></label>
           <div className="inline-actions span-2">
             <button className="button button-primary" type="submit">Save Phase</button>
             <button className="button button-ghost" type="button" onClick={deletePhase}>Delete Phase</button>
@@ -312,17 +363,19 @@ export default function PhaseDetailPage() {
           <div key={step.step_template_id} className="list-row">
             <div>
               <div className="inline-actions">
-                <p className="row-title">{index + 1}. {step.name}</p>
+              <p className="row-title">{index + 1}. {step.name}</p>
                 {step.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
                 {step.requires_approval ? <AdminStatusPill value="approval" /> : null}
                 {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
               </div>
+              {step.description ? <p className="muted">{step.description}</p> : null}
               <p className="muted">step_order: {step.step_order} · mandatory: {String(step.is_mandatory)}</p>
             </div>
             <div className="inline-actions">
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, -1)}>Up</button>
               <button className="button button-ghost" type="button" onClick={() => moveStep(index, 1)}>Down</button>
-              <CopyIdButton value={step.step_template_id} />
+              <Link href={`${workspaceBase}/steps/${encodeURIComponent(step.step_template_id)}`} className="button button-ghost">Details</Link>
+              <button className="button button-ghost" type="button" onClick={() => deleteStepFromPhase(step.step_template_id, step.name)}>Delete</button>
             </div>
           </div>
         ))}
@@ -342,6 +395,7 @@ export default function PhaseDetailPage() {
             <label className="field"><span>Name *</span><input required value={newStepName} onChange={(e) => setNewStepName(e.target.value)} /></label>
             <label className="field"><span>step_order (optional)</span><input type="number" min={1} value={newStepOrder} onChange={(e) => setNewStepOrder(e.target.value)} /></label>
           </div>
+          <label className="field"><span>Description</span><textarea rows={3} value={newStepDescription} onChange={(e) => setNewStepDescription(e.target.value)} /></label>
           <div className="checkbox-row">
             <label><input type="checkbox" checked={newMandatory} onChange={(e) => setNewMandatory(e.target.checked)} /> Mandatory</label>
             <label><input type="checkbox" checked={newRequiresApproval} onChange={(e) => setNewRequiresApproval(e.target.checked)} /> Requires Approval</label>
@@ -361,7 +415,7 @@ export default function PhaseDetailPage() {
           </div>
         </div>
         <form className="grid-2" onSubmit={reuseStep}>
-          <label className="field"><span>source_step_template_id</span><select required value={sourceStepTemplateId} onChange={(e) => setSourceStepTemplateId(e.target.value)}><option value="">Select source step</option>{stepCatalog.map((item) => <option key={item.step_template_id} value={item.step_template_id}>{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</option>)}</select></label>
+          <label className="field"><span>Reusable step source</span><select required value={sourceStepTemplateId} onChange={(e) => setSourceStepTemplateId(e.target.value)}><option value="">Select source step</option>{stepCatalog.map((item) => <option key={item.step_template_id} value={item.step_template_id}>{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</option>)}</select></label>
           <label className="field"><span>step_order (optional)</span><input type="number" min={1} value={reuseOrder} onChange={(e) => setReuseOrder(e.target.value)} /></label>
           <div className="inline-actions"><button className="button button-primary" type="submit">Reuse Step</button></div>
         </form>

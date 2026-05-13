@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, TouchEvent, useEffect, useId, useRef, useState, WheelEvent } from 'react';
+import { ReactNode, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 type ModalProps = {
@@ -13,9 +13,6 @@ type ModalProps = {
 
 export default function Modal({ open, title, description, onClose, children }: ModalProps) {
   const titleId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLElement>(null);
-  const touchYRef = useRef<number | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -42,69 +39,13 @@ export default function Modal({ open, title, description, onClose, children }: M
     };
   }, [open, onClose]);
 
-  function applyScroll(container: HTMLElement | null, deltaY: number) {
-    if (!container) return false;
-
-    const maxScrollTop = container.scrollHeight - container.clientHeight;
-    if (maxScrollTop <= 0) return false;
-
-    const nextScrollTop = Math.max(0, Math.min(maxScrollTop, container.scrollTop + deltaY));
-    if (nextScrollTop === container.scrollTop) return false;
-
-    container.scrollTop = nextScrollTop;
-    return true;
-  }
-
-  function scrollOverlay(deltaY: number) {
-    if (applyScroll(cardRef.current, deltaY)) {
-      return true;
-    }
-
-    const root = rootRef.current;
-    return applyScroll(root, deltaY);
-  }
-
-  function handleWheelCapture(event: WheelEvent<HTMLDivElement>) {
-    if (scrollOverlay(event.deltaY)) {
-      event.preventDefault();
-    }
-  }
-
-  function handleTouchStartCapture(event: TouchEvent<HTMLDivElement>) {
-    touchYRef.current = event.touches[0]?.clientY ?? null;
-  }
-
-  function handleTouchMoveCapture(event: TouchEvent<HTMLDivElement>) {
-    const currentY = event.touches[0]?.clientY;
-    if (currentY == null || touchYRef.current == null) return;
-
-    const deltaY = touchYRef.current - currentY;
-    touchYRef.current = currentY;
-
-    if (scrollOverlay(deltaY)) {
-      event.preventDefault();
-    }
-  }
-
-  function handleTouchEndCapture() {
-    touchYRef.current = null;
-  }
-
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div
-      ref={rootRef}
-      className="modal-root"
-      role="presentation"
-      onWheelCapture={handleWheelCapture}
-      onTouchStartCapture={handleTouchStartCapture}
-      onTouchMoveCapture={handleTouchMoveCapture}
-      onTouchEndCapture={handleTouchEndCapture}
-    >
+    <div className="modal-root" role="presentation">
       <button className="modal-backdrop" type="button" aria-label="Dismiss modal" onClick={onClose} />
       <div className="modal-shell" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <article ref={cardRef} className="card modal-card">
+        <article className="card modal-card">
           <div className="modal-header">
             <div className="workspace-section-heading">
               <h3 id={titleId}>{title}</h3>
