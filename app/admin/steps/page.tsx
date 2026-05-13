@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
 import { useDevUser } from '../../../components/providers/dev-user-context';
@@ -22,6 +22,7 @@ const defaultStepDraft = (): CreateStepPayload => ({
 
 export default function StepCatalogPage() {
   const pathname = usePathname();
+  const router = useRouter();
   const { userId } = useDevUser();
   const { notify } = useToast();
   const workspaceBase = pathname.startsWith('/onboarding-manager') ? '/onboarding-manager' : '/admin';
@@ -216,7 +217,19 @@ export default function StepCatalogPage() {
         {loading ? <LoadingState label="Loading step templates..." /> : null}
         {!loading && filtered.length === 0 ? <EmptyState label="No step templates found." /> : null}
         {!loading && filtered.map((item) => (
-          <div className="list-row" key={item.step_template_id}>
+          <div
+            className="list-row clickable-row"
+            key={item.step_template_id}
+            role="link"
+            tabIndex={0}
+            onClick={() => router.push(`${workspaceBase}/steps/${encodeURIComponent(item.step_template_id)}`)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                router.push(`${workspaceBase}/steps/${encodeURIComponent(item.step_template_id)}`);
+              }
+            }}
+          >
             <div>
               <div className="inline-actions">
                 {item.is_mandatory ? <AdminStatusPill value="mandatory" /> : null}
@@ -228,10 +241,28 @@ export default function StepCatalogPage() {
               <p className="muted">Mandatory {String(item.is_mandatory)} · Approval {String(item.requires_approval)} · Attachment {String(item.requires_attachment)}</p>
             </div>
             <div className="inline-actions">
-              <Link href={`${workspaceBase}/steps/${encodeURIComponent(item.step_template_id)}`} className="button button-ghost">Details</Link>
-              <Link href={`${workspaceBase}/phases/${item.phase_template_id}`} className="button button-ghost">Jump to Phase</Link>
-              <button className="button button-ghost" type="button" onClick={() => openEditor(item)}>Edit</button>
-              <button className="button button-ghost" type="button" onClick={() => deleteStep(item.step_template_id)}>Delete</button>
+              <Link
+                href={`${workspaceBase}/steps/${encodeURIComponent(item.step_template_id)}`}
+                className="button button-ghost"
+                onClick={(event) => event.stopPropagation()}
+              >
+                Details
+              </Link>
+              <Link
+                href={`${workspaceBase}/phases/${item.phase_template_id}`}
+                className="button button-ghost"
+                onClick={(event) => event.stopPropagation()}
+              >
+                Jump to Phase
+              </Link>
+              <button className="button button-ghost" type="button" onClick={(event) => {
+                event.stopPropagation();
+                openEditor(item);
+              }}>Edit</button>
+              <button className="button button-ghost" type="button" onClick={(event) => {
+                event.stopPropagation();
+                deleteStep(item.step_template_id);
+              }}>Delete</button>
             </div>
           </div>
         ))}

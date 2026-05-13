@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { AdminPageIntro, AdminStatusPill } from '../../../components/admin/admin-primitives';
@@ -43,6 +45,7 @@ const defaultForm: CreateUserPayload & { role: string } = {
 export default function UsersPage() {
   const { user, userId } = useAuth();
   const { notify } = useToast();
+  const pathname = usePathname();
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<User[]>([]);
@@ -64,6 +67,7 @@ export default function UsersPage() {
   const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
   const selectedCreateRoleRequiresClient = clientLinkedRoles.has(form.role);
   const isAdminUser = useMemo(() => (user?.roles || []).includes('medido_admin'), [user?.roles]);
+  const userDetailBasePath = pathname.startsWith('/onboarding-manager/users') ? '/onboarding-manager/users' : '/admin/users';
   const createRoleOptions = useMemo(() => {
     const roles = new Set(user?.roles || []);
     if (roles.has('medido_admin')) return userTypeOptions;
@@ -355,14 +359,17 @@ export default function UsersPage() {
         {!loading && rows.length === 0 ? <EmptyState label="No users found for current filter." /> : null}
         {!loading && rows.map((item) => (
           <div key={item.user_id} className="list-row">
-            <div>
+            <Link href={`${userDetailBasePath}/${item.user_id}`} className="manager-client-row-link">
               <div className="inline-actions">
                 <p className="row-title">{item.name}</p>
                 <AdminStatusPill value={item.is_active ? 'active' : 'inactive'} />
               </div>
               <p className="muted">{item.email} · roles: {(item.roles || []).join(', ') || '-'}</p>
-            </div>
+            </Link>
             <div className="inline-actions">
+              <Link href={`${userDetailBasePath}/${item.user_id}`} className="button button-ghost">
+                View Details
+              </Link>
               {isAdminUser ? (
                 <>
                   <button className="button button-secondary" type="button" onClick={() => openRoleEditor(item)}>

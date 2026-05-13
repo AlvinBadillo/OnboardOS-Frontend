@@ -1,0 +1,285 @@
+'use client';
+
+import Link from 'next/link';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useParams, usePathname } from 'next/navigation';
+
+import { AdminPageIntro, AdminStatusPill } from '../../../../components/admin/admin-primitives';
+import { useAuth } from '../../../../components/providers/dev-user-context';
+import { useToast } from '../../../../components/providers/toast-context';
+import Modal from '../../../../components/ui/modal';
+import { LoadingState } from '../../../../components/ui/page-states';
+import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
+import {
+  Client,
+  SetUserActivePayload,
+  UpdateUserRolesPayload,
+  User,
+} from '../../../../types';
+
+const editableTargetRoles = new Set(['medido_onboarding_manager', 'client_admin', 'client_member']);
+const clientLinkedRoles = new Set(['client_admin', 'client_member']);
+const adminRoleOptions = [
+  { value: 'medido_admin', label: 'Medido Admin' },
+  { value: 'medido_onboarding_manager', label: 'Medido Onboarding Manager' },
+  { value: 'client_admin', label: 'Client Admin' },
+  { value: 'client_member', label: 'Client Member' },
+];
+const managerRoleOptions = adminRoleOptions.filter((item) => item.value !== 'medido_admin');
+
+type EditUserForm = {
+  role: string;
+  is_active: boolean;
+};
+
+function firstRole(user: User | null) {
+  return user?.roles?.[0] || 'client_member';
+}
+
+function clientName(clients: Client[], clientId?: string | null) {
+  if (!clientId) return '-';
+  return clients.find((client) => client.client_id === clientId)?.name || clientId;
+}
+
+function buildForm(user: User): EditUserForm {
+  return {
+    role: firstRole(user),
+    is_active: user.is_active,
+  };
+}
+
+export default function UserDetailPage() {
+  const params = useParams<{ user_id?: string }>();
+  const pathname = usePathname();
+  const { user: signedInUser, userId } = useAuth();
+  const { notify } = useToast();
+  const targetUserId = params.user_id || '';
+
+  const [loading, setLoading] = useState(true);
+  const [targetUser, setTargetUser] = useState<User | null>(null);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<EditUserForm>({
+    role: 'client_member',
+    is_active: true,
+  });
+
+  const isAdminUser = useMemo(() => (signedInUser?.roles || []).includes('medido_admin'), [signedInUser?.roles]);
+  const isOnboardingManager = useMemo(
+    () => (signedInUser?.roles || []).includes('medido_onboarding_manager'),
+    [signedInUser?.roles],
+  );
+  const basePath = pathname.startsWith('/onboarding-manager/users') ? '/onboarding-manager/users' : '/admin/users';
+  const role = firstRole(targetUser);
+  const roleOptions = isAdminUser ? adminRoleOptions : managerRoleOptions;
+  const canEdit = Boolean(
+    targetUser
+    && targetUser.user_id !== signedInUser?.user_id
+    && (isAdminUser || isOnboardingManager)
+    && (isAdminUser || editableTargetRoles.has(role)),
+  );
+
+  async function load() {
+    if (!targetUserId) return;
+    setLoading(true);
+    try {
+      const [loadedUser, loadedClients] = await Promise.all([
+        apiRequest<User>({ path: `/users/${targetUserId}`, userId }),
+        apiRequest<Client[]>({ path: '/clients', userId, query: { limit: 200, offset: 0 } }).catch(() => []),
+      ]);
+      setTargetUser(loadedUser);
+      setForm(buildForm(loadedUser));
+      setClients(loadedClients);
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+      setTargetUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [targetUserId, userId]);
+
+  function openEditor() {
+    if (!targetUser) return;
+    setForm(buildForm(targetUser));
+    setEditOpen(true);
+  }
+
+  async function saveUser(event: FormEvent) {
+    event.preventDefault();
+    if (!targetUser) return;
+
+    const nextRole = form.role.trim();
+    if (!nextRole) {
+      notify({ kind: 'info', title: 'Missing role', description: 'Select a user type.' });
+      return;
+    }
+    if (!isAdminUser && !editableTargetRoles.has(nextRole)) {
+      notify({ kind: 'error', title: 'Insufficient permissions', description: 'Onboarding managers cannot assign Medido Admin access.' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let updated = targetUser;
+
+      if ((updated.roles || []).join(',') !== [nextRole].join(',')) {
+        const rolesPayload: UpdateUserRolesPayload = { roles: [nextRole] };
+        updated = await apiRequest<User>({
+          path: `/users/${targetUser.user_id}/roles`,
+          method: 'PATCH',
+          userId,
+          body: rolesPayload,
+        });
+      }
+
+      if (updated.is_active !== form.is_active) {
+        const lifecyclePayload: SetUserActivePayload = { is_active: form.is_active };
+        updated = await apiRequest<User>({
+          path: `/users/${targetUser.user_id}/lifecycle`,
+          method: 'PATCH',
+          userId,
+          body: lifecyclePayload,
+        });
+      }
+
+      setTargetUser(updated);
+      setForm(buildForm(updated));
+      setEditOpen(false);
+      notify({ kind: 'success', title: 'User updated', description: `${updated.name} (${updated.email})` });
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading user details..." />;
+
+  if (!targetUser) {
+    return (
+      <section className="stack">
+        <article className="card workspace-section">
+          <h3>User not found</h3>
+          <p className="workspace-section-copy">The selected user could not be loaded.</p>
+          <Link href={basePath} className="button button-secondary">Back to Users</Link>
+        </article>
+      </section>
+    );
+  }
+
+  return (
+    <section className="stack">
+      <AdminPageIntro
+        label="User Detail"
+        title={targetUser.name}
+        description={targetUser.email}
+        actions={(
+          <>
+            {canEdit ? (
+              <button className="button button-primary" type="button" onClick={openEditor}>
+                Edit User
+              </button>
+            ) : null}
+            <Link href={basePath} className="button button-secondary">Back to Users</Link>
+          </>
+        )}
+        pulse
+        metrics={(
+          <>
+            <div className="workspace-metric-chip">
+              <span>status</span>
+              <strong>{targetUser.is_active ? 'Active' : 'Inactive'}</strong>
+              <span>current account lifecycle</span>
+            </div>
+            <div className="workspace-metric-chip">
+              <span>user type</span>
+              <strong>{role.replace(/_/g, ' ')}</strong>
+              <span>{canEdit ? 'editable from this workspace' : 'view only from this workspace'}</span>
+            </div>
+          </>
+        )}
+      />
+
+      <article className="card workspace-section">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>User Information</h3>
+          <p className="workspace-section-copy">Application identity, role, client scope, and account state.</p>
+          </div>
+          <AdminStatusPill value={targetUser.is_active ? 'active' : 'inactive'} />
+        </div>
+        <div className="workspace-detail-grid">
+          <p><strong>Name:</strong> {targetUser.name || '-'}</p>
+          <p><strong>Email:</strong> {targetUser.email || '-'}</p>
+          <p><strong>User Type:</strong> {(targetUser.roles || []).join(', ') || '-'}</p>
+          <p><strong>Client:</strong> {clientName(clients, targetUser.client_id)}</p>
+          <p><strong>Status:</strong> {targetUser.is_active ? 'Active' : 'Inactive'}</p>
+          <p><strong>Edit Access:</strong> {canEdit ? 'Available' : 'View only'}</p>
+        </div>
+      </article>
+
+      <Modal
+        open={editOpen}
+        title="Edit User"
+        description={`Update account details for ${targetUser.email}.`}
+        onClose={() => {
+          setEditOpen(false);
+          setForm(buildForm(targetUser));
+        }}
+      >
+        <form className="stack" onSubmit={saveUser}>
+          <div className="workspace-detail-grid">
+            <p><strong>Name:</strong> {targetUser.name || '-'}</p>
+            <p><strong>Email:</strong> {targetUser.email || '-'}</p>
+            <p><strong>Client:</strong> {clientName(clients, targetUser.client_id)}</p>
+            <p><strong>Current Status:</strong> {targetUser.is_active ? 'Active' : 'Inactive'}</p>
+          </div>
+          <div className="stack-sm">
+            <div className="field">
+              <span>User Type</span>
+              <div className="user-role-options" role="radiogroup" aria-label="User Type">
+                {roleOptions.map((item) => {
+                  const selected = form.role === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      className={`button ${selected ? 'button-primary' : 'button-secondary'} user-role-option`}
+                      aria-pressed={selected}
+                      onClick={() => setForm((prev) => ({ ...prev, role: item.value }))}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <label className="checkbox-inline modal-checkbox">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
+              />
+              Active user
+            </label>
+          </div>
+          <div className="inline-actions modal-actions">
+            <button className="button button-secondary" type="button" onClick={() => setEditOpen(false)}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit" disabled={saving}>
+              {saving ? 'Saving...' : 'Save User'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </section>
+  );
+}

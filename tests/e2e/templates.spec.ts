@@ -549,7 +549,7 @@ test.describe('template, phase, and step management', () => {
     await page.getByPlaceholder('Search step/template/phase').fill(editedStepName);
     const editedStepRow = page.locator('.list-row').filter({ hasText: editedStepName }).first();
     await expect(editedStepRow).toContainText(editedStepDescription);
-    await page.getByRole('link', { name: 'Jump to Phase' }).first().click();
+    await editedStepRow.locator('.inline-actions').last().getByRole('link', { name: 'Jump to Phase' }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/phases/${phaseId}$`));
     await expect(page.locator('.list-row').filter({ hasText: editedStepName }).first()).toContainText(editedStepDescription);
   });

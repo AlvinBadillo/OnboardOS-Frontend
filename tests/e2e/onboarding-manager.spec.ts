@@ -85,26 +85,28 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     const managerPage = await browser.newPage();
     try {
       await medidoOnboardingManagerSession.goto(managerPage, `/onboarding-manager/clients/${client.client_id}`);
-      const stepRow = managerPage.locator('.list-row').filter({ hasText: stepName }).first();
-      await expect(stepRow).toContainText(stepDescription);
+      const stepButton = managerPage.getByRole('button', { name: new RegExp(stepName) }).first();
+      await stepButton.click();
+      const stepWorkspace = managerPage.locator('.manager-step-workspace');
+      await expect(stepWorkspace).toContainText(stepDescription);
 
-      await stepRow.getByLabel('Task Notes').fill(runtimeNotes);
-      await stepRow.getByRole('button', { name: 'Save Notes' }).click();
+      await stepWorkspace.getByPlaceholder('Add a clear progress update, blocker context, or handoff detail.').fill(runtimeNotes);
+      await stepWorkspace.getByRole('button', { name: 'Save Notes' }).click();
       await expect(managerPage.getByRole('status')).toContainText('Task notes saved');
-      await expect(stepRow).toContainText(stepDescription);
-      await expect(stepRow).toContainText(runtimeNotes);
+      await expect(stepWorkspace).toContainText(stepDescription);
+      await expect(stepWorkspace).toContainText(runtimeNotes);
 
       await managerPage.reload();
-      const reloadedStepRow = managerPage.locator('.list-row').filter({ hasText: stepName }).first();
-      await expect(reloadedStepRow).toContainText(stepDescription);
-      await expect(reloadedStepRow).toContainText(runtimeNotes);
-      await expect(reloadedStepRow).not.toContainText(`Description: ${runtimeNotes}`);
+      const reloadedWorkspace = managerPage.locator('.manager-step-workspace');
+      await expect(reloadedWorkspace).toContainText(stepDescription);
+      await expect(reloadedWorkspace).toContainText(runtimeNotes);
+      await expect(reloadedWorkspace).not.toContainText(`Description: ${runtimeNotes}`);
 
-      await reloadedStepRow.locator('select').first().selectOption('in_progress');
-      await reloadedStepRow.getByRole('button', { name: 'Update Status' }).click();
+      await reloadedWorkspace.locator('select').first().selectOption('in_progress');
+      await reloadedWorkspace.getByRole('button', { name: 'Update Status' }).click();
       await expect(managerPage.getByRole('status')).toContainText('Task status updated');
-      await expect(reloadedStepRow).toContainText(stepDescription);
-      await expect(reloadedStepRow).toContainText(runtimeNotes);
+      await expect(reloadedWorkspace).toContainText(stepDescription);
+      await expect(reloadedWorkspace).toContainText(runtimeNotes);
     } finally {
       await managerPage.close();
     }
@@ -153,14 +155,15 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
       expectedStatus: 201,
     });
 
-    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager');
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager/clients');
     await page.getByPlaceholder('Search client name or onboarding status').fill(clientName);
-    await page.getByRole('button', { name: 'View Latest Pipeline' }).click();
+    const clientRow = page.locator('.list-row').filter({ hasText: clientName }).first();
+    await expect(clientRow).toBeVisible();
+    await clientRow.getByRole('link', { name: 'View Latest Pipeline' }).click();
 
-    const pipelineSection = page.locator('article.card').filter({
-      has: page.getByRole('heading', { name: 'Task Ownership Control' }),
-    });
-    await expect(pipelineSection).toContainText(clientName);
+    await expect(page).toHaveURL(new RegExp(`/onboarding-manager/clients/${client.client_id}\\?instance=.*view=pipeline`));
+    const pipelineSection = page.locator('#phase-workspace');
+    await expect(pipelineSection).toContainText('Phase Workspace');
     await expect(pipelineSection).toContainText('Queue Pipeline Step');
     await expect.poll(async () =>
       pipelineSection.evaluate((node) => {
@@ -176,7 +179,6 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     medidoOnboardingManagerSession,
   }) => {
     const adminApi = await api.forRole('medido_admin');
-    const managerApi = await api.forRole('medido_onboarding_manager');
 
     const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
       body: {
@@ -221,16 +223,17 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await medidoOnboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
     await expect(page.getByRole('heading', { name: /onboarding manager/i })).toBeVisible();
 
-    const stepRow = page.locator('.list-row').filter({ has: page.getByRole('button', { name: 'Assign Owner' }) }).first();
-    await stepRow.locator('select').first().selectOption('in_progress');
-    await stepRow.getByRole('button', { name: 'Update Status' }).click();
+    const stepWorkspace = page.locator('.manager-step-workspace');
+    await stepWorkspace.locator('select').first().selectOption('in_progress');
+    await stepWorkspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Task status updated');
 
-    await stepRow.locator('select').nth(1).selectOption(managerApi.userId);
-    await stepRow.getByRole('button', { name: 'Assign Owner' }).click();
+    await stepWorkspace.getByRole('button', { name: 'Change Owner' }).click();
+    await stepWorkspace.locator('.manager-owner-option').first().click();
+    await stepWorkspace.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
 
-    await stepRow.getByRole('button', { name: /View Blockers/i }).click();
+    await stepWorkspace.getByRole('button', { name: /View Blockers/i }).click();
     await page.getByPlaceholder('blocker title').fill(api.uniqueName('mgr-blocker'));
     await page.getByRole('button', { name: 'Create Blocker' }).click();
     await expect(page.getByRole('status')).toContainText('Blocker added');
@@ -327,6 +330,71 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await expect(approvalsInbox.locator('.list-row').filter({ hasText: approveStepName })).toHaveCount(0);
   });
 
+  test('uploads attachments for required-attachment tasks from the manager client workspace', async ({
+    page,
+    api,
+    medidoOnboardingManagerSession,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const stepName = api.uniqueName('mgr-attachment-step');
+
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('mgr-attachment-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Evidence',
+            tasks: [
+              {
+                name: stepName,
+                is_mandatory: true,
+                requires_attachment: true,
+              },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('mgr-attachment-client'),
+        business_email: `${api.uniqueName('mgr-attachment-client')}@local.dev`,
+        primary_contact_name: 'Attachment Contact',
+        primary_contact_email: `${api.uniqueName('mgr-attachment-contact')}@local.dev`,
+        phone_number: '+1 787 555 0123',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+
+    await adminApi.post('/onboarding-instances', {
+      body: {
+        client_id: client.client_id,
+        template_id: template.template_id,
+      },
+      expectedStatus: 201,
+    });
+
+    await medidoOnboardingManagerSession.goto(page, `/onboarding-manager/clients/${client.client_id}`);
+    const stepWorkspace = page.locator('.manager-step-workspace');
+    await expect(stepWorkspace).toContainText(stepName);
+    await expect(stepWorkspace).toContainText('missing attachment');
+    await expect(stepWorkspace).toContainText('Attachments (0)');
+
+    await stepWorkspace.locator('input[type="file"]').setInputFiles({
+      name: 'manager-evidence.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('manager evidence'),
+    });
+    await expect(page.getByRole('status')).toContainText('Attachment uploaded');
+    await expect(stepWorkspace).toContainText('manager-evidence.txt');
+    await expect(stepWorkspace).toContainText('Attachments (1)');
+  });
+
   test('surfaces backend 403 clearly for manager mutations', async ({
     page,
     api,
@@ -378,9 +446,9 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
       });
     });
 
-    const stepRow = page.locator('.list-row').filter({ has: page.getByRole('button', { name: 'Assign Owner' }) }).first();
-    await stepRow.locator('select').first().selectOption('in_progress');
-    await stepRow.getByRole('button', { name: 'Update Status' }).click();
+    const stepWorkspace = page.locator('.manager-step-workspace');
+    await stepWorkspace.locator('select').first().selectOption('in_progress');
+    await stepWorkspace.getByRole('button', { name: 'Update Status' }).click();
 
     await expect(page.getByRole('status')).toContainText('Insufficient permissions');
   });

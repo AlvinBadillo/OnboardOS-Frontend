@@ -992,6 +992,10 @@ input[type='checkbox'] {
   outline: none;
 }
 
+.clickable-row:focus-visible {
+  box-shadow: 0 0 0 2px rgba(77, 124, 255, 0.32);
+}
+
 .row-title {
   font-weight: 800;
   letter-spacing: -0.005em;
@@ -2821,6 +2825,19 @@ input[type='checkbox'] {
   background: rgba(15, 23, 42, 0.14);
 }
 
+.manager-client-row-link {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.manager-client-row-link:hover .row-title,
+.manager-client-row-link:focus-visible .row-title {
+  color: var(--refresh-accent);
+}
+
 .manager-workspace-shell {
   display: grid;
   gap: 1.2rem;
@@ -3363,6 +3380,20 @@ input[type='checkbox'] {
   grid-template-columns: minmax(240px, 0.75fr) minmax(0, 1.25fr);
   gap: 1rem;
   align-items: center;
+}
+
+.manager-step-attachment-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.manager-step-upload-button {
+  flex: 0 0 auto;
+  min-height: 2.65rem;
+  min-width: 11rem;
+  padding-inline: 1rem;
 }
 
 .manager-step-helper-text {
@@ -3933,7 +3964,7 @@ input[type='checkbox'] {
   display: grid;
   align-items: start;
   justify-items: center;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   padding: max(1rem, env(safe-area-inset-top)) 1.5rem 1.5rem;
 }
@@ -3966,6 +3997,7 @@ input[type='checkbox'] {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
   padding: 1.6rem;
   box-shadow: var(--refresh-shadow-lg);
 }
@@ -3975,12 +4007,9 @@ input[type='checkbox'] {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin-bottom: 0;
-  padding-bottom: 1rem;
-  background: transparent;
+  position: static;
+  margin: 0;
+  padding: 0 0 1rem;
 }
 
 .modal-body {
@@ -4009,6 +4038,18 @@ input[type='checkbox'] {
   min-height: 3.25rem;
   align-items: center;
   padding-inline: 0.25rem;
+}
+
+.user-role-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.user-role-option {
+  justify-content: flex-start;
+  min-height: 3.25rem;
+  padding-inline: 1rem;
 }
 
 .route-loading-screen {
