@@ -420,26 +420,30 @@ test.describe('client onboarding workspace', () => {
     await loginAs(clientMemberEmail, clientMemberPassword);
     await page.goto(`/client/${client.client_id}`);
 
-    const memberStepRow = page.locator('.list-row').filter({ hasText: 'Client Member Approval Task' }).first();
-    await memberStepRow.locator('select.client-step-status-select').selectOption('in_progress');
-    await memberStepRow.getByRole('button', { name: 'Update Status' }).click();
+    const clientWorkspace = page.locator('#client-workspace');
+    const selectedStepWorkspace = clientWorkspace.locator('.manager-step-workspace');
+    await clientWorkspace.getByRole('button', { name: /Client Member Approval Task/ }).first().click();
+    await selectedStepWorkspace.locator('select.client-step-status-select').selectOption('in_progress');
+    await selectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Step status updated');
-    await expect(memberStepRow).toContainText('status: in_progress');
-    await memberStepRow.locator('select.client-step-status-select').selectOption('submitted');
-    await memberStepRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(selectedStepWorkspace).toContainText('in progress');
+    await selectedStepWorkspace.locator('select.client-step-status-select').selectOption('submitted');
+    await selectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Step status updated');
-    await expect(memberStepRow).toContainText('status: submitted');
+    await expect(selectedStepWorkspace).toContainText('submitted');
 
-    const clientAdminStepRowAsMember = page.locator('.list-row').filter({ hasText: 'Client Admin Approval Task' }).first();
-    await expect(clientAdminStepRowAsMember.getByRole('button', { name: 'Update Status' })).toBeDisabled();
+    await clientWorkspace.getByRole('button', { name: /Client Admin Approval Task/ }).first().click();
+    await expect(selectedStepWorkspace.getByRole('button', { name: 'Update Status' })).toBeDisabled();
 
     await loginAs(clientAdminEmail, clientAdminPassword);
     await page.goto(`/client/${client.client_id}`);
 
-    const adminStepRow = page.locator('.list-row').filter({ hasText: 'Client Admin Approval Task' }).first();
-    await adminStepRow.locator('select.client-step-status-select').selectOption('submitted');
-    await adminStepRow.getByRole('button', { name: 'Update Status' }).click();
+    const adminClientWorkspace = page.locator('#client-workspace');
+    const adminSelectedStepWorkspace = adminClientWorkspace.locator('.manager-step-workspace');
+    await adminClientWorkspace.getByRole('button', { name: /Client Admin Approval Task/ }).first().click();
+    await adminSelectedStepWorkspace.locator('select.client-step-status-select').selectOption('submitted');
+    await adminSelectedStepWorkspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Step status updated');
-    await expect(adminStepRow).toContainText('status: submitted');
+    await expect(adminSelectedStepWorkspace).toContainText('submitted');
   });
 });

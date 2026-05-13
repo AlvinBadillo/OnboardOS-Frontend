@@ -2940,6 +2940,40 @@ input[type='checkbox'] {
 .manager-step-list-grid {
   display: grid;
   gap: 0.85rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(148, 163, 184, 0.34) transparent;
+  scrollbar-width: thin;
+  padding-right: 0.35rem;
+}
+
+.manager-phase-list::-webkit-scrollbar,
+.manager-step-list-grid::-webkit-scrollbar {
+  width: 0.35rem;
+}
+
+.manager-phase-list::-webkit-scrollbar-track,
+.manager-step-list-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.manager-phase-list::-webkit-scrollbar-thumb,
+.manager-step-list-grid::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.24);
+}
+
+.manager-phase-list:hover::-webkit-scrollbar-thumb,
+.manager-step-list-grid:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+.manager-phase-list {
+  max-height: min(34rem, calc(100vh - 18rem));
+}
+
+.manager-step-list-grid {
+  max-height: min(18.5rem, calc(100vh - 22rem));
 }
 
 .manager-phase-card,

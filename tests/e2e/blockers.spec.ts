@@ -164,8 +164,9 @@ test.describe('blocker workflow', () => {
     await page.getByRole('button', { name: /log in/i }).click();
     await page.goto(`/client/${client.client_id}`);
 
-    const stepRow = page.locator('.list-row').filter({ hasText: 'Client Admin Step' }).first();
-    await stepRow.getByRole('button', { name: /Blockers/ }).click();
+    const stepWorkspace = page.locator('#client-workspace .manager-step-workspace');
+    await expect(stepWorkspace).toContainText('Client Admin Step');
+    await stepWorkspace.getByRole('button', { name: /View Blockers/ }).click();
 
     await page.getByPlaceholder('blocker title').fill(blockerTitle);
     await page.getByRole('button', { name: 'Create Blocker' }).click();
