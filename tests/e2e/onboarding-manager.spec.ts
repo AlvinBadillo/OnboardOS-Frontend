@@ -16,6 +16,12 @@ type Client = {
 
 type OnboardingInstance = {
   instance_id: string;
+  phases: Array<{
+    steps: Array<{
+      step_instance_id: string;
+      name: string;
+    }>;
+  }>;
 };
 
 test.describe('Medido Onboarding Manager workspace controls', () => {
@@ -233,6 +239,92 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await page.getByPlaceholder('resolution notes').first().fill('Resolved by Medido Onboarding Manager');
     await page.getByRole('button', { name: 'Update Blocker' }).first().click();
     await expect(page.getByRole('status')).toContainText('Blocker status updated');
+  });
+
+  test('approves and rejects submitted approval steps from the manager inbox', async ({
+    page,
+    api,
+    medidoOnboardingManagerSession,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const managerApi = await api.forRole('medido_onboarding_manager');
+    const rejectStepName = api.uniqueName('mgr-reject-approval-step');
+    const approveStepName = api.uniqueName('mgr-approve-approval-step');
+    const clientName = api.uniqueName('mgr-approval-client');
+
+    const template = await adminApi.post<OnboardingTemplate>('/onboarding-templates', {
+      body: {
+        name: api.uniqueName('mgr-approval-template'),
+        status: 'published',
+        phases: [
+          {
+            name: 'Approval Inbox Phase',
+            tasks: [
+              { name: rejectStepName, is_mandatory: true, requires_approval: true },
+              { name: approveStepName, is_mandatory: true, requires_approval: true },
+            ],
+          },
+        ],
+      },
+      expectedStatus: 201,
+    });
+
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: clientName,
+        business_email: `${api.uniqueName('mgr-approval-client')}@local.dev`,
+        primary_contact_name: 'Approval Contact',
+        primary_contact_email: `${api.uniqueName('mgr-approval-contact')}@local.dev`,
+        phone_number: '+1 787 555 0666',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+
+    await adminApi.patch<Client>(`/clients/${client.client_id}`, {
+      body: {
+        onboarding_manager_user_id: managerApi.userId,
+      },
+    });
+
+    const instance = await adminApi.post<OnboardingInstance>('/onboarding-instances', {
+      body: {
+        client_id: client.client_id,
+        template_id: template.template_id,
+      },
+      expectedStatus: 201,
+    });
+
+    const steps = instance.phases.flatMap((phase) => phase.steps);
+    const rejectStep = steps.find((step) => step.name === rejectStepName);
+    const approveStep = steps.find((step) => step.name === approveStepName);
+    expect(rejectStep).toBeTruthy();
+    expect(approveStep).toBeTruthy();
+
+    await managerApi.post(`/step-instances/${rejectStep!.step_instance_id}/submit`);
+    await managerApi.post(`/step-instances/${approveStep!.step_instance_id}/submit`);
+
+    await medidoOnboardingManagerSession.goto(page, '/onboarding-manager');
+
+    const approvalsInbox = page.locator('article.card').filter({
+      has: page.getByRole('heading', { name: 'Pending Approvals Inbox' }),
+    });
+    const rejectRow = approvalsInbox.locator('.list-row').filter({ hasText: rejectStepName }).first();
+    await expect(rejectRow).toBeVisible();
+    await rejectRow.getByRole('button', { name: 'Reject' }).click();
+    await expect(page.getByRole('status')).toContainText('Reason required');
+
+    await rejectRow.getByPlaceholder('notes (optional)').fill('Needs clearer evidence');
+    await rejectRow.getByRole('button', { name: 'Reject' }).click();
+    await expect(page.getByRole('status')).toContainText('Step rejected');
+    await expect(approvalsInbox.locator('.list-row').filter({ hasText: rejectStepName })).toHaveCount(0);
+
+    const approveRow = approvalsInbox.locator('.list-row').filter({ hasText: approveStepName }).first();
+    await expect(approveRow).toBeVisible();
+    await approveRow.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByRole('status')).toContainText('Step approved');
+    await expect(approvalsInbox.locator('.list-row').filter({ hasText: approveStepName })).toHaveCount(0);
   });
 
   test('surfaces backend 403 clearly for manager mutations', async ({
