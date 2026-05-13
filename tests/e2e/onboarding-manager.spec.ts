@@ -154,13 +154,13 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     });
 
     await medidoOnboardingManagerSession.goto(page, '/onboarding-manager');
-    await page.getByPlaceholder('Search client name, ID, or onboarding status').fill(clientName);
+    await page.getByPlaceholder('Search client name or onboarding status').fill(clientName);
     await page.getByRole('button', { name: 'View Latest Pipeline' }).click();
 
     const pipelineSection = page.locator('article.card').filter({
       has: page.getByRole('heading', { name: 'Task Ownership Control' }),
     });
-    await expect(pipelineSection).toContainText(client.client_id);
+    await expect(pipelineSection).toContainText(clientName);
     await expect(pipelineSection).toContainText('Queue Pipeline Step');
     await expect.poll(async () =>
       pipelineSection.evaluate((node) => {
@@ -226,7 +226,7 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await stepRow.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Task status updated');
 
-    await stepRow.getByPlaceholder('owner_user_id').fill(managerApi.userId);
+    await stepRow.locator('select').nth(1).selectOption(managerApi.userId);
     await stepRow.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
 

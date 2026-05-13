@@ -45,6 +45,7 @@ export default function ManagerNav() {
             key={item.href}
             href={item.href}
             className={`sidebar-link ${isActive(item.href) ? 'active' : ''}`}
+            aria-label={item.label}
             aria-current={isActive(item.href) ? 'page' : undefined}
           >
             <span className="sidebar-link-title-row">

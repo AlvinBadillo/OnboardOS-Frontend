@@ -836,7 +836,7 @@ export default function TemplateDetailPage() {
           </div>
           <form className="stack" onSubmit={reusePhase}>
             <div className="grid-2">
-              <label className="field"><span>source_phase_template_id *</span><select required value={sourcePhaseTemplateId} onChange={(e) => setSourcePhaseTemplateId(e.target.value)}><option value="">Select source</option>{phaseCatalog.map((item) => <option key={item.phase_template_id} value={item.phase_template_id}>{item.template_name} · {item.phase_order}. {item.name}</option>)}</select></label>
+              <label className="field"><span>Reusable phase source *</span><select required value={sourcePhaseTemplateId} onChange={(e) => setSourcePhaseTemplateId(e.target.value)}><option value="">Select source</option>{phaseCatalog.map((item) => <option key={item.phase_template_id} value={item.phase_template_id}>{item.template_name} · {item.phase_order}. {item.name}</option>)}</select></label>
               <label className="field"><span>phase_order (optional)</span><input type="number" min={1} value={reusePhaseOrder} onChange={(e) => setReusePhaseOrder(e.target.value)} /></label>
             </div>
             <div className="inline-actions"><button className="button button-primary" type="submit">Reuse Phase</button></div>

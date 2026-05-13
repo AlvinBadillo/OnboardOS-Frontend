@@ -60,8 +60,8 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
 function instanceDisplayName(instance?: Partial<OnboardingInstance> | null): string {
   if (!instance) return 'Onboarding Instance';
   return (
-    (instance.name || instance.instance_name || '').trim()
-    || `Instance ${instance.instance_id?.slice(0, 8) || ''}`.trim()
+    (instance.name || instance.instance_name || instance.template_name || '').trim()
+    || 'Onboarding Instance'
   );
 }
 
@@ -120,9 +120,15 @@ export default function OnboardingManagerPage() {
     return map;
   }, [users]);
 
+  const clientNamesById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const client of clients) map.set(client.client_id, client.name);
+    return map;
+  }, [clients]);
+
   function formatOwnerName(ownerUserId?: string | null, fallback = 'unassigned') {
     if (!ownerUserId) return fallback;
-    return usersById.get(ownerUserId)?.name || ownerUserId;
+    return usersById.get(ownerUserId)?.name || 'assigned user';
   }
 
   const instanceLookupOptions = useMemo(
@@ -361,7 +367,7 @@ export default function OnboardingManagerPage() {
             submitted_at: undefined,
             assigned_approver_user_id: step.approver_user_id || null,
             client_id: detail.client_id,
-            client_name: detail.client_name || clientNameByID.get(detail.client_id) || detail.client_id,
+            client_name: detail.client_name || clientNameByID.get(detail.client_id) || 'Client',
             instance_id: detail.instance_id,
             instance_name: instanceDisplayName(detail),
             phase_instance_id: phase.phase_instance_id,
@@ -459,7 +465,7 @@ export default function OnboardingManagerPage() {
     const ownerUserID = input.owner_user_id.trim();
 
     if (!ownerUserID) {
-      notify({ kind: 'info', title: 'Owner required', description: 'Select a user or enter a user ID before assigning.' });
+      notify({ kind: 'info', title: 'Owner required', description: 'Select a user before assigning this task.' });
       return;
     }
 
@@ -803,14 +809,14 @@ export default function OnboardingManagerPage() {
             <div key={approval.approval_id} className="list-row">
               <div>
                 <div className="inline-actions">
-                  <p className="row-title">{approval.phase_name || "Phase"} · {approval.step_order || "-"}. {approval.step_name || approval.step_instance_id}</p>
+                  <p className="row-title">{approval.phase_name || "Phase"} · {approval.step_order || "-"}. {approval.step_name || 'Approval step'}</p>
                   <AdminStatusPill value={approval.status} />
                 </div>
                 <p className="muted">
-                  client: {approval.client_name || approval.client_id || "-"} · onboarding: {approval.instance_name || approval.instance_id || "-"} · owner: {approvalOwnerLabel}
+                  client: {approval.client_name || clientNamesById.get(approval.client_id || '') || 'Client'} · onboarding: {approval.instance_name || 'Onboarding instance'} · owner: {approvalOwnerLabel}
                 </p>
                 <p className="muted">
-                  submitted: {approval.submitted_at ? formatDate(approval.submitted_at) : "-"} · assigned approver: {approval.assigned_approver_user_id || "-"}
+                  submitted: {approval.submitted_at ? formatDate(approval.submitted_at) : "-"} · assigned approver: {formatOwnerName(approval.assigned_approver_user_id, '-')}
                 </p>
               </div>
               <div className="inline-actions" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -862,7 +868,7 @@ export default function OnboardingManagerPage() {
             </label>
             <input
               className="search-input"
-              placeholder="Search client name, ID, or onboarding status"
+              placeholder="Search client name or onboarding status"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -930,7 +936,7 @@ export default function OnboardingManagerPage() {
               <option value="">Select an instance</option>
               {instanceLookupOptions.map((item) => (
                 <option key={item.instance_id} value={item.instance_id}>
-                  {instanceDisplayName(item)} · {item.client_name || item.client_id} · {item.status}
+                  {instanceDisplayName(item)} · {item.client_name || clientNamesById.get(item.client_id) || 'Client'} · {item.status}
                 </option>
               ))}
             </select>
@@ -950,7 +956,7 @@ export default function OnboardingManagerPage() {
                 <div>
                   <p className="row-title">{instanceDisplayName(selectedInstanceDetail)}</p>
                   <p className="muted">
-                    client: {selectedInstanceDetail.client_name || selectedInstanceDetail.client_id} · template: {selectedInstanceDetail.template_name || selectedInstanceDetail.template_id}
+                    client: {selectedInstanceDetail.client_name || clientNamesById.get(selectedInstanceDetail.client_id) || 'Client'} · template: {selectedInstanceDetail.template_name || 'Template'}
                   </p>
                 </div>
                 <div className="inline-actions">
@@ -1047,22 +1053,6 @@ export default function OnboardingManagerPage() {
                           </option>
                         ))}
                     </select>
-                    <input
-                      className="search-input"
-                      style={{ minWidth: 210 }}
-                      placeholder="owner_user_id"
-                      value={ownerInput.owner_user_id}
-                      onChange={(event) => {
-                        const nextValue = event.target.value;
-                        setOwnerInputs((prev) => ({
-                          ...prev,
-                          [step.step_instance_id]: {
-                            ...ownerInput,
-                            owner_user_id: nextValue,
-                          },
-                        }));
-                      }}
-                    />
                     <input
                       className="search-input"
                       style={{ minWidth: 200 }}

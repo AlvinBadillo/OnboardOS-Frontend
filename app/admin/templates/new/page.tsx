@@ -185,7 +185,7 @@ export default function CreateTemplatePage() {
         userId,
         body: payload,
       });
-      notify({ kind: 'success', title: 'Template created', description: `${created.name} (${created.template_id})` });
+      notify({ kind: 'success', title: 'Template created', description: `${created.name} is ready for review.` });
       setName('');
       setStatus('draft');
       setPhases([defaultPhase()]);

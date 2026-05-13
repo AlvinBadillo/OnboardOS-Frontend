@@ -348,7 +348,7 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByRole('status')).toContainText('Phase added');
 
     const reuseSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Phase' }) });
-    await reuseSection.getByLabel('source_phase_template_id *').selectOption(sourceTemplate.phases[0].phase_template_id);
+    await reuseSection.getByLabel('Reusable phase source *').selectOption(sourceTemplate.phases[0].phase_template_id);
     await reuseSection.getByRole('button', { name: 'Reuse Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Phase reused');
 
@@ -517,7 +517,7 @@ test.describe('template, phase, and step management', () => {
     await expect(page.getByRole('status')).toContainText('Step added');
 
     const reuseStepSection = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Reuse Step' }) });
-    await reuseStepSection.getByLabel('source_step_template_id').selectOption(reusableStepId);
+    await reuseStepSection.getByLabel('Reusable step source').selectOption(reusableStepId);
     await reuseStepSection.getByRole('button', { name: 'Reuse Step' }).click();
     await expect(page.getByRole('status')).toContainText('Step reused');
 

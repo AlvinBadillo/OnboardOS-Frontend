@@ -57,7 +57,7 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
 
 function instanceDisplayName(instance?: Partial<OnboardingInstance> | null): string {
   if (!instance) return 'Onboarding Instance';
-  const namedValue = (instance.name || instance.instance_name || '').trim();
+  const namedValue = (instance.name || instance.instance_name || instance.template_name || '').trim();
   return namedValue || 'Onboarding Instance';
 }
 
@@ -182,7 +182,7 @@ export function ClientDashboard({
 
   function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
     if (!ownerUserId) return fallback;
-    return clientUsersById.get(ownerUserId)?.name || ownerUserId;
+    return clientUsersById.get(ownerUserId)?.name || 'assigned user';
   }
 
   function canUpdateStepStatus(step: StepInstance) {
@@ -405,7 +405,7 @@ export function ClientDashboard({
         const fallbackClientFromInstance = instances.find((item) => item.client_id === clientId);
         const resolvedClient: Client | null = row || (fallbackClientFromInstance ? {
           client_id: clientId,
-          name: fallbackClientFromInstance.client_name || `Client ${clientId.slice(0, 8)}`,
+          name: fallbackClientFromInstance.client_name || 'Client',
           status: 'active',
         } : null);
 
@@ -1296,7 +1296,7 @@ export function ClientDashboard({
                                       <p className="muted">
                                         {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
                                         {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
-                                        {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
+                                        {attachment.uploader_user_id ? ' · uploaded by team member' : ''}
                                       </p>
                                     </div>
                                     <div className="inline-actions">

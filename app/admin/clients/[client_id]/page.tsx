@@ -224,7 +224,7 @@ export default function ClientDetailPage() {
 
   function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
     if (!ownerUserId) return fallback;
-    return clientUsersById.get(ownerUserId)?.name || ownerUserId;
+    return clientUsersById.get(ownerUserId)?.name || 'assigned user';
   }
 
   const selectedPreviewPhase = useMemo(
@@ -1830,7 +1830,7 @@ export default function ClientDetailPage() {
                   />
                 </label>
                 <label className="field span-2">
-                  <span>Initial step owner_user_id (optional)</span>
+                  <span>Initial step owner (optional)</span>
                   <input
                     value={createPhaseForm.initial_step_owner_user_id}
                     onChange={(event) =>
@@ -1874,7 +1874,7 @@ export default function ClientDetailPage() {
                         <p className="muted">
                           status: {phase.status} · client-specific: {String(phase.is_client_specific)}
                           {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
-                          {phase.completed_by_user_id ? ` · by: ${phase.completed_by_user_id}` : null}
+                          {phase.completed_by_user_id ? ` · by: ${formatOwnerName(phase.completed_by_user_id)}` : null}
                         </p>
                       </div>
                       <div className="inline-actions">
@@ -2041,7 +2041,7 @@ export default function ClientDetailPage() {
                             />
                           </label>
                           <label className="field span-2">
-                            <span>owner_user_id (optional)</span>
+                            <span>Owner (optional)</span>
                             <input
                               value={getClientStepForm(phase.phase_instance_id).owner_user_id}
                               onChange={(event) =>
@@ -2244,7 +2244,7 @@ export default function ClientDetailPage() {
                                       <p className="muted">
                                         {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
                                         {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
-                                        {attachment.uploader_user_id ? ` · by ${attachment.uploader_user_id}` : ''}
+                                        {attachment.uploader_user_id ? ' · uploaded by team member' : ''}
                                       </p>
                                     </div>
                                     <div className="inline-actions">

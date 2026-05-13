@@ -374,7 +374,7 @@ export default function PhaseDetailPage() {
           </div>
         </div>
         <form className="grid-2" onSubmit={reuseStep}>
-          <label className="field"><span>source_step_template_id</span><select required value={sourceStepTemplateId} onChange={(e) => setSourceStepTemplateId(e.target.value)}><option value="">Select source step</option>{stepCatalog.map((item) => <option key={item.step_template_id} value={item.step_template_id}>{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</option>)}</select></label>
+          <label className="field"><span>Reusable step source</span><select required value={sourceStepTemplateId} onChange={(e) => setSourceStepTemplateId(e.target.value)}><option value="">Select source step</option>{stepCatalog.map((item) => <option key={item.step_template_id} value={item.step_template_id}>{item.template_name} · {item.phase_name} · {item.step_order}. {item.name}</option>)}</select></label>
           <label className="field"><span>step_order (optional)</span><input type="number" min={1} value={reuseOrder} onChange={(e) => setReuseOrder(e.target.value)} /></label>
           <div className="inline-actions"><button className="button button-primary" type="submit">Reuse Step</button></div>
         </form>

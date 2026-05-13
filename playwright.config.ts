@@ -15,6 +15,7 @@ const performanceReporter: ReporterDescription = [
 const reporter: ReporterDescription[] = process.env.CI
   ? [['html'], ['list'], performanceReporter]
   : [['list'], performanceReporter];
+const playwrightDistDir = process.env.PLAYWRIGHT_NEXT_DIST_DIR || '.next-playwright';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -43,7 +44,7 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER === '1'
     ? undefined
     : {
-        command: 'npm run dev',
+        command: `NEXT_DIST_DIR=${playwrightDistDir} npm run dev`,
         url: `${baseURL}/api/health`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

@@ -63,13 +63,17 @@ function createRoleSession(name: string, envVar: EnvNames, emailEnvVar: EnvNames
   const userId = optionalEnv(envVar);
   const email = optionalEnv(emailEnvVar) || defaults.email;
   const password = optionalEnv(passwordEnvVar) || defaults.password;
+  const defaultWorkspace = defaultWorkspaceForRole(name);
 
-  async function loginOrPrime(page: Page) {
+  async function loginOrPrime(page: Page, destination = defaultWorkspace) {
     if (email && password) {
-      await page.goto('/login');
+      await page.goto(`/login?next=${encodeURIComponent(destination)}`);
       await page.getByLabel('Email').fill(email);
       await page.getByLabel('Password').fill(password);
-      await page.getByLabel('Password').press('Enter');
+      await Promise.all([
+        page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 }),
+        page.getByRole('button', { name: 'Log in' }).click(),
+      ]);
       return;
     }
     if (!userId) {
@@ -82,11 +86,13 @@ function createRoleSession(name: string, envVar: EnvNames, emailEnvVar: EnvNames
     name,
     userId,
     async prime(page: Page) {
-      await loginOrPrime(page);
+      await loginOrPrime(page, defaultWorkspace);
     },
     async goto(page: Page, path = defaultWorkspaceForRole(name)) {
-      await loginOrPrime(page);
-      await page.goto(path);
+      await loginOrPrime(page, path);
+      if (!page.url().includes(path)) {
+        await page.goto(path);
+      }
       if (!email || !password) {
         await page.evaluate(
           ({ key, value }) => {
