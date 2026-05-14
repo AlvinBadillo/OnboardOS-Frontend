@@ -155,6 +155,18 @@ function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isAdminAssignableOwnerForClient(user: User, clientId: string) {
+  if (!user.is_active) return false;
+
+  const roles = user.roles || [];
+  const isClientUserForClient =
+    (user.client_id || '').trim() === clientId &&
+    roles.some((role) => role === 'client_admin' || role === 'client_member');
+  const isOnboardingManager = roles.some((role) => role === 'medido_onboarding_manager');
+
+  return isClientUserForClient || isOnboardingManager;
+}
+
 export default function ClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
   const searchParams = useSearchParams();
@@ -464,7 +476,7 @@ export default function ClientDetailPage() {
     async function load() {
       setLoading(true);
       try {
-        const [row, availableTemplates, assignedUsers] = await Promise.all([
+        const [row, availableTemplates, assignableUsers] = await Promise.all([
           apiRequest<Client>({ path: `/clients/${client_id}`, userId }),
           apiRequest<OnboardingTemplate[]>({
             path: '/onboarding-templates',
@@ -474,7 +486,7 @@ export default function ClientDetailPage() {
           apiRequest<User[]>({
             path: '/users',
             userId,
-            query: { client_id, limit: 200, offset: 0 },
+            query: { limit: 200, offset: 0 },
           }),
         ]);
         let instances: OnboardingInstance[] = [];
@@ -491,7 +503,7 @@ export default function ClientDetailPage() {
         setClient(row);
         primeEditClientForm(row);
         setTemplates(availableTemplates);
-        setClientUsers(assignedUsers);
+        setClientUsers(assignableUsers.filter((item) => isAdminAssignableOwnerForClient(item, client_id)));
         setSelectedPhaseInstanceId(null);
         setSelectedTemplateLookup(
           (current) =>
@@ -2153,7 +2165,7 @@ export default function ClientDetailPage() {
                                 }))
                               }
                             >
-                              <option value="">Select client user</option>
+                              <option value="">Select assignable owner</option>
                               {clientUsers.map((item) => (
                                 <option key={item.user_id} value={item.user_id}>
                                   {item.name || item.email} ({item.email})

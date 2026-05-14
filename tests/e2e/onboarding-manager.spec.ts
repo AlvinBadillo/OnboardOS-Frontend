@@ -243,6 +243,29 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
       expectedStatus: 201,
     });
 
+    const sameClientOnboardingManager = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('mgr-same-client-onboarding-manager'),
+        email: `${api.uniqueName('mgr-same-client-onboarding-manager')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['medido_onboarding_manager'],
+        client_id: client.client_id,
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
+    const unlinkedOnboardingManager = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('mgr-unlinked-onboarding-manager'),
+        email: `${api.uniqueName('mgr-unlinked-onboarding-manager')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['medido_onboarding_manager'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
     const otherClientMember = await adminApi.post<User>('/users', {
       body: {
         name: api.uniqueName('mgr-other-client-member'),
@@ -273,6 +296,10 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
 
     await stepWorkspace.getByRole('button', { name: 'Change Owner' }).click();
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(otherClientMember.email);
+    await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
+    await stepWorkspace.getByPlaceholder('Search people by name or email').fill(sameClientOnboardingManager.email);
+    await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
+    await stepWorkspace.getByPlaceholder('Search people by name or email').fill(unlinkedOnboardingManager.email);
     await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(sameClientMember.email);
     await stepWorkspace.locator('.manager-owner-option').filter({ hasText: sameClientMember.email }).click();

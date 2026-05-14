@@ -114,7 +114,9 @@ function summarizeInstancePhase(phase: PhaseInstance) {
 
 function isAssignableOwnerForClient(user: User, clientId: string) {
   if (!user.is_active) return false;
-  return (user.client_id || '').trim() === clientId;
+  const roles = user.roles || [];
+  return (user.client_id || '').trim() === clientId
+    && roles.some((role) => role === 'client_admin' || role === 'client_member');
 }
 
 export default function OnboardingManagerClientDetailPage() {

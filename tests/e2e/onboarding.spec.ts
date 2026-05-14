@@ -90,6 +90,16 @@ test.describe('client onboarding workspace', () => {
       },
       expectedStatus: 201,
     });
+    const onboardingManagerOwner = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('onboarding-manager-owner'),
+        email: `${api.uniqueName('onboarding-manager-owner')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['medido_onboarding_manager'],
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
 
     await adminSession.goto(page, `/admin/clients/${client.client_id}`);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
@@ -139,6 +149,16 @@ test.describe('client onboarding workspace', () => {
     const assignedOwnerRow = clientSpecificPanel.locator('.list-row').filter({ hasText: 'owner:' }).first();
     await expect(assignedOwnerRow).toContainText(`owner: ${clientOwner.name}`);
     await expect(assignedOwnerRow).not.toContainText(clientOwner.user_id);
+
+    await clientSpecificPanel
+      .locator('select')
+      .filter({ has: page.locator(`option[value="${onboardingManagerOwner.user_id}"]`) })
+      .first()
+      .selectOption(onboardingManagerOwner.user_id);
+    await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Admin assignment to onboarding manager');
+    await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
+    await expect(page.getByRole('status')).toContainText('Task owner assigned');
+    await expect(assignedOwnerRow).toContainText(`owner: ${onboardingManagerOwner.name}`);
 
     const promptResponses = [
       'Client Specific Phase Updated',
