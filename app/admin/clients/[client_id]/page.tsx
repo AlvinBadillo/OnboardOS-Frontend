@@ -143,6 +143,19 @@ function summarizeInstancePhase(phase: PhaseInstance) {
   };
 }
 
+function normalizeStatus(value?: string | null) {
+  return (value || 'unknown').toLowerCase();
+}
+
+function formatStatusLabel(value?: string | null) {
+  return (value || 'unknown').replace(/_/g, ' ');
+}
+
+function isResolvedStepStatus(value?: string | null) {
+  const status = normalizeStatus(value);
+  return status === 'completed' || status === 'skipped';
+}
+
 function hasCurrentOnboardingInstance(instance?: OnboardingInstance | null): boolean {
   const status = (instance?.status || '').toLowerCase();
   return status === 'active' || status === 'not_started';
@@ -211,6 +224,9 @@ export default function ClientDetailPage() {
   const [attachmentsByStep, setAttachmentsByStep] = useState<AttachmentState>({});
   const [attachmentLoading, setAttachmentLoading] = useState<AttachmentLoadingState>({});
   const [focusedStepId, setFocusedStepId] = useState('');
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+  const [ownerEditorOpen, setOwnerEditorOpen] = useState(false);
+  const [ownerSearchQuery, setOwnerSearchQuery] = useState('');
 
   const publishedTemplates = useMemo(
     () => templates.filter((item) => (item.status || 'draft').toLowerCase() === 'published'),
@@ -239,20 +255,29 @@ export default function ClientDetailPage() {
     return clientUsersById.get(ownerUserId)?.name || 'assigned user';
   }
 
-  const selectedPreviewPhase = useMemo(
-    () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || null,
+  const selectedPhase = useMemo(
+    () => orderedPipelinePhases.find((phase) => phase.phase_instance_id === selectedPhaseInstanceId) || orderedPipelinePhases[0] || null,
     [orderedPipelinePhases, selectedPhaseInstanceId],
   );
-  const selectedPreviewPhasePosition = useMemo(
-    () =>
-      selectedPreviewPhase
-        ? orderedPipelinePhases.findIndex((phase) => phase.phase_instance_id === selectedPreviewPhase.phase_instance_id) + 1
-        : 0,
-    [orderedPipelinePhases, selectedPreviewPhase],
+  const selectedPhaseSteps = useMemo(
+    () => selectedPhase?.steps.slice().sort((a, b) => a.step_order - b.step_order) || [],
+    [selectedPhase],
   );
-  const selectedPreviewPhaseSummary = useMemo(
-    () => (selectedPreviewPhase ? summarizeInstancePhase(selectedPreviewPhase) : null),
-    [selectedPreviewPhase],
+  const selectedStep = useMemo(
+    () => selectedPhaseSteps.find((step) => step.step_instance_id === selectedStepId) || selectedPhaseSteps[0] || null,
+    [selectedPhaseSteps, selectedStepId],
+  );
+  const selectedStepIndex = useMemo(
+    () => (selectedStep ? selectedPhaseSteps.findIndex((step) => step.step_instance_id === selectedStep.step_instance_id) : -1),
+    [selectedPhaseSteps, selectedStep],
+  );
+  const previousStep = selectedStepIndex > 0 ? selectedPhaseSteps[selectedStepIndex - 1] : null;
+  const nextStep = selectedStepIndex >= 0 && selectedStepIndex < selectedPhaseSteps.length - 1
+    ? selectedPhaseSteps[selectedStepIndex + 1]
+    : null;
+  const selectedPhaseSummary = useMemo(
+    () => (selectedPhase ? summarizeInstancePhase(selectedPhase) : null),
+    [selectedPhase],
   );
   const currentOpenInstance = useMemo(
     () => clientInstances.find((item) => hasCurrentOnboardingInstance(item)) || null,
@@ -317,6 +342,52 @@ export default function ClientDetailPage() {
   useEffect(() => {
     if (selectedStepForBlockersId) setBlockerViewFilter('active');
   }, [selectedStepForBlockersId]);
+
+  useEffect(() => {
+    if (!orderedPipelinePhases.length) {
+      setSelectedPhaseInstanceId(null);
+      setSelectedStepId(null);
+      return;
+    }
+
+    if (focusedStepId) {
+      for (const phase of orderedPipelinePhases) {
+        const matchedStep = phase.steps.find((step) => step.step_instance_id === focusedStepId);
+        if (!matchedStep) continue;
+        setSelectedPhaseInstanceId(phase.phase_instance_id);
+        setSelectedStepId(matchedStep.step_instance_id);
+        return;
+      }
+    }
+
+    setSelectedPhaseInstanceId((current) => {
+      if (current && orderedPipelinePhases.some((phase) => phase.phase_instance_id === current)) return current;
+      const preferredPhase = orderedPipelinePhases.find((phase) => phase.status === 'in_progress' || phase.status === 'blocked')
+        || orderedPipelinePhases.find((phase) => phase.status === 'active')
+        || orderedPipelinePhases[0];
+      return preferredPhase?.phase_instance_id || null;
+    });
+  }, [orderedPipelinePhases, focusedStepId]);
+
+  useEffect(() => {
+    if (!selectedPhaseSteps.length) {
+      setSelectedStepId(null);
+      return;
+    }
+
+    setSelectedStepId((current) => {
+      if (current && selectedPhaseSteps.some((step) => step.step_instance_id === current)) return current;
+      const preferredStep = selectedPhaseSteps.find((step) => step.status === 'in_progress' || step.status === 'blocked')
+        || selectedPhaseSteps.find((step) => !isResolvedStepStatus(step.status))
+        || selectedPhaseSteps[0];
+      return preferredStep?.step_instance_id || null;
+    });
+  }, [selectedPhaseSteps]);
+
+  useEffect(() => {
+    setOwnerEditorOpen(false);
+    setOwnerSearchQuery('');
+  }, [selectedStepId]);
 
   useEffect(() => {
     if (!focusedStepId || !onboardingDetail) return;
@@ -1569,37 +1640,39 @@ export default function ClientDetailPage() {
 
       {onboardingDetail ? (
         <>
-          <article className="card workspace-section workspace-section-dark stack-sm">
+          <article className="card workspace-section workspace-section-dark">
             <div className="inline-actions spread">
               <div>
-                <h3>Onboarding Pipeline</h3>
+                <h3>Client Onboarding Pipeline</h3>
                 <p className="workspace-section-copy">
-                  Instance: {instanceDisplayName(onboardingDetail.onboarding_instance)} · Status: {onboardingDetail.onboarding_instance.status}
+                  Live onboarding status for this client, plus earlier runs worth reviewing.
                 </p>
               </div>
-              <div className="inline-actions">
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => loadPipeline(onboardingLookupValue(onboardingDetail.onboarding_instance))}
-                >
-                  Refresh
-                </button>
+              <div className="pipeline-summary-card">
+                <span>Current Onboarding</span>
+                <strong>{instanceDisplayName(onboardingDetail.onboarding_instance)}</strong>
+                <p>
+                  {onboardingDetail.onboarding_instance.start_date
+                    ? `Started ${formatDate(onboardingDetail.onboarding_instance.start_date)}`
+                    : `Status: ${onboardingDetail.onboarding_instance.status}`}
+                </p>
               </div>
             </div>
+
+            {currentOpenInstance ? (
+              <p className="workspace-note">
+                This client already has an active onboarding, so starting a new one is locked until the current work is finished or removed.
+              </p>
+            ) : null}
 
             <div className="stats-grid">
               <div className="stat-card">
                 <p>Tasks</p>
-                <strong>
-                  {onboardingDetail.progress.completed_tasks}/{onboardingDetail.progress.total_tasks}
-                </strong>
+                <strong>{onboardingDetail.progress.completed_tasks}/{onboardingDetail.progress.total_tasks}</strong>
               </div>
               <div className="stat-card">
                 <p>Phases</p>
-                <strong>
-                  {onboardingDetail.progress.completed_phases}/{onboardingDetail.progress.total_phases}
-                </strong>
+                <strong>{onboardingDetail.progress.completed_phases}/{onboardingDetail.progress.total_phases}</strong>
               </div>
               <div className="stat-card">
                 <p>Task Completion</p>
@@ -1610,127 +1683,533 @@ export default function ClientDetailPage() {
                 <strong>{onboardingDetail.progress.is_complete ? 'Complete' : 'In Progress'}</strong>
               </div>
             </div>
+
+            {clientInstances.length > 1 ? (
+              <div className="pipeline-history">
+                {clientInstances.map((instance) => (
+                  <button
+                    key={instance.instance_id}
+                    type="button"
+                    className="pipeline-history-card"
+                    onClick={() => loadPipeline(instance.instance_id, { suppressMissingLookupNotice: true })}
+                  >
+                    <div className="inline-actions">
+                      <p className="row-title">{instanceDisplayName(instance)}</p>
+                      <AdminStatusPill value={instance.status} />
+                    </div>
+                    <p className="muted">{instance.start_date ? `Started ${formatDate(instance.start_date)}` : 'Awaiting a start date'}</p>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </article>
 
-          <article className="card workspace-section template-flow-stage">
-            <div className="inline-actions spread template-flow-stage-header">
-              <div className="workspace-section-heading">
-                <h3>Instance Flow</h3>
-              </div>
-              <div className="template-flow-stage-actions">
-                <div className="template-flow-overview">
-                  <div className="template-flow-overview-pill">
-                    <span>Instance</span>
-                    <strong>{instanceDisplayName(onboardingDetail.onboarding_instance)}</strong>
-                  </div>
-                  <div className="template-flow-overview-pill">
-                    <span>Completion</span>
-                    <strong>{Math.round(onboardingDetail.progress.task_completion_percent)}%</strong>
-                  </div>
-                  <div className="template-flow-overview-pill">
-                    <span>Active Phases</span>
-                    <strong>{activePipelinePhaseCount}</strong>
-                  </div>
-                </div>
-                <div className="inline-actions">
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => loadPipeline(onboardingDetail.onboarding_instance.instance_id, { suppressMissingLookupNotice: true })}
-                  >
-                    Refresh
-                  </button>
-                  <Link href="#instance-workspace" className="button button-primary">
-                    Instance Workspace
-                  </Link>
-                </div>
-              </div>
-            </div>
+          <article id="instance-workspace" className="card workspace-section workspace-section-dark">
+            <div className="manager-workspace-shell">
+              {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : (
+                <>
+                  <div className="manager-workspace-header">
+                    <div className="manager-workspace-intro">
+                      <h3>Phase Workspace</h3>
+                      <p className="workspace-section-copy">Pick a phase, review its steps, and work on one selected step at a time.</p>
+                    </div>
 
-            {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : (
-              <>
-                <div className="template-flow-scroll" role="region" aria-label={`${client.name} onboarding instance flow`}>
-                  <div className="template-flow-track">
-                    {orderedPipelinePhases.map((phase, index) => {
-                      const summary = summarizeInstancePhase(phase);
-                      const previewSteps = phase.steps.slice(0, 3);
+                    <div className="manager-workspace-header-aside">
+                      <div className="panel subtle onboarding-instance-summary">
+                        <p className="row-title">{instanceDisplayName(onboardingDetail.onboarding_instance)}</p>
+                        <p className="muted">
+                          {onboardingDetail.progress.completed_tasks}/{onboardingDetail.progress.total_tasks} tasks complete · {Math.round(onboardingDetail.progress.task_completion_percent)}%
+                        </p>
+                      </div>
+                      <div className="template-flow-overview manager-instance-overview">
+                        <div className="template-flow-overview-pill">
+                          <span>Instance</span>
+                          <strong>{instanceDisplayName(onboardingDetail.onboarding_instance)}</strong>
+                        </div>
+                        <div className="template-flow-overview-pill">
+                          <span>Completion</span>
+                          <strong>{Math.round(onboardingDetail.progress.task_completion_percent)}%</strong>
+                        </div>
+                        <div className="template-flow-overview-pill">
+                          <span>Active Phases</span>
+                          <strong>{activePipelinePhaseCount}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-                      return (
-                        <div key={phase.phase_instance_id} className="panel template-flow-node instance-flow-node">
-                          <div className="template-flow-node-shell">
+                  <div className="manager-phase-workspace">
+                    <aside className="manager-phase-rail">
+                      <div className="manager-pane-heading">
+                        <h4>Phases</h4>
+                        <span>{orderedPipelinePhases.length}</span>
+                      </div>
+
+                      <div className="manager-phase-list">
+                        {orderedPipelinePhases.map((phase) => {
+                          const phaseSummary = summarizeInstancePhase(phase);
+                          const completion = phaseSummary.totalSteps > 0
+                            ? Math.round((phaseSummary.completedSteps / phaseSummary.totalSteps) * 100)
+                            : 0;
+                          const isSelected = selectedPhase?.phase_instance_id === phase.phase_instance_id;
+
+                          return (
                             <button
+                              key={phase.phase_instance_id}
                               type="button"
-                              className="template-flow-node-trigger"
-                              aria-label={`Preview phase ${phase.name}`}
+                              className={`manager-phase-card${isSelected ? ' is-selected' : ''}`}
                               onClick={() => setSelectedPhaseInstanceId(phase.phase_instance_id)}
                             >
-                              <div className="template-flow-node-top">
-                                <span className="template-flow-node-order">{String(index + 1).padStart(2, '0')}</span>
-                                <span className="template-flow-node-preview-link">Preview Phase</span>
+                              <div className="manager-phase-card-top">
+                                <span className="manager-phase-order">{String(phase.phase_order).padStart(2, '0')}</span>
+                                <AdminStatusPill value={phase.status} />
                               </div>
-
-                              <div className="template-flow-node-copy">
-                                <p className="template-flow-node-kicker">Instance Phase {index + 1}</p>
-                                <h4 className="template-flow-node-title">{phase.name}</h4>
-                                <div className="inline-actions instance-flow-phase-tags">
-                                  <AdminStatusPill value={phase.status} />
-                                  {phase.is_client_specific ? <AdminStatusPill value="client specific" /> : null}
-                                </div>
-                                <p className="template-flow-node-description">
-                                  {summary.completedSteps}/{summary.totalSteps} steps resolved · {summary.activeSteps} active · {summary.blockedSteps} blocked
+                              <div className="manager-phase-card-copy">
+                                <p className="manager-phase-kicker">Phase {phase.phase_order}</p>
+                                <strong>{phase.name}</strong>
+                                <p>
+                                  {phaseSummary.completedSteps}/{phaseSummary.totalSteps} steps complete
+                                  {phaseSummary.blockedSteps > 0 ? ` · ${phaseSummary.blockedSteps} blocked` : ''}
                                 </p>
                               </div>
-
-                              <div className="template-flow-node-stats" aria-hidden="true">
-                                <div>
-                                  <span>Steps</span>
-                                  <strong>{summary.totalSteps}</strong>
-                                </div>
-                                <div>
-                                  <span>Resolved</span>
-                                  <strong>{summary.completedSteps}</strong>
-                                </div>
-                                <div>
-                                  <span>Status</span>
-                                  <strong>{phase.status.replace(/_/g, ' ')}</strong>
-                                </div>
-                              </div>
-
-                              <div className="instance-flow-preview-list">
-                                {previewSteps.map((step) => (
-                                  <div key={step.step_instance_id} className="instance-flow-preview-step">
-                                    <span className="template-flow-preview-order">{step.step_order}</span>
-                                    <div className="instance-flow-preview-step-copy">
-                                      <span className="instance-flow-preview-step-name">{step.name}</span>
-                                      <span className="instance-flow-preview-step-meta">
-                                        {step.responsibility} · {formatOwnerName(step.owner_user_id, 'Unassigned')}
-                                      </span>
-                                    </div>
-                                    <AdminStatusPill value={step.status} />
-                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
-                                  </div>
-                                ))}
-                                {phase.steps.length > previewSteps.length ? (
-                                  <p className="template-flow-preview-more">
-                                    +{phase.steps.length - previewSteps.length} more steps in this phase
-                                  </p>
-                                ) : null}
+                              <div className="manager-phase-progress" aria-hidden="true">
+                                <span style={{ width: `${completion}%` }} />
                               </div>
                             </button>
+                          );
+                        })}
+                      </div>
+                    </aside>
 
-                            <div className="template-flow-node-footer">
-                              <Link href="#instance-workspace" className="button button-ghost">
-                                More Info
-                              </Link>
+                    <div className="manager-phase-main">
+                      {selectedPhase ? (
+                        <>
+                          <div className="manager-phase-main-header">
+                            <div className="manager-pane-heading">
+                              <h4>{selectedPhase.name}</h4>
+                              <span>{selectedPhaseSteps.length} steps</span>
+                            </div>
+                            <div className="manager-phase-summary-pills">
+                              <AdminStatusPill value={selectedPhase.status} />
+                              {selectedPhase.is_client_specific ? <AdminStatusPill value="client specific" /> : null}
+                              {selectedPhaseSummary ? (
+                                <span className="manager-phase-summary-text">
+                                  {selectedPhaseSummary.completedSteps}/{selectedPhaseSummary.totalSteps} resolved
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <div className="inline-actions" style={{ marginBottom: 16 }}>
+                            {(selectedPhase.status === 'in_progress' || selectedPhase.status === 'blocked')
+                              && selectedPhase.steps.every((step) => isResolvedStepStatus(step.status)) ? (
+                                <button className="button button-primary" type="button" onClick={() => completePhase(selectedPhase, false)}>
+                                  Complete Phase
+                                </button>
+                              ) : null}
+                            {selectedPhase.status === 'in_progress' || selectedPhase.status === 'blocked' ? (
+                              <button className="button button-secondary" type="button" onClick={() => completePhase(selectedPhase, true)}>
+                                Override Complete
+                              </button>
+                            ) : null}
+                            {selectedPhase.is_client_specific ? (
+                              <>
+                                <button className="button button-ghost" type="button" onClick={() => moveClientPhase(selectedPhase, -1)} disabled={selectedPhase.status === 'completed' || selectedPhase.phase_order <= 1}>
+                                  Up
+                                </button>
+                                <button className="button button-ghost" type="button" onClick={() => moveClientPhase(selectedPhase, 1)} disabled={selectedPhase.status === 'completed' || selectedPhase.phase_order >= orderedPipelinePhases.length}>
+                                  Down
+                                </button>
+                                <button className="button button-ghost" type="button" onClick={() => updateClientPhase(selectedPhase)} disabled={selectedPhase.status === 'completed'}>
+                                  Edit
+                                </button>
+                                <button className="button button-ghost" type="button" onClick={() => deleteClientPhase(selectedPhase)} disabled={selectedPhase.status === 'completed'}>
+                                  Delete
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+
+                          {selectedPhaseSteps.length === 0 ? <EmptyState label="No steps found in this phase." /> : null}
+
+                          {selectedPhaseSteps.length > 0 ? (
+                            <div className="manager-step-list">
+                              <div className="manager-pane-heading">
+                                <h4>Steps</h4>
+                                <span>{selectedPhaseSteps.length}</span>
+                              </div>
+
+                              <div className="manager-step-list-grid">
+                                {selectedPhaseSteps.map((step) => (
+                                  <button
+                                    key={step.step_instance_id}
+                                    id={`step-${step.step_instance_id}`}
+                                    type="button"
+                                    className={`manager-step-list-item${selectedStep?.step_instance_id === step.step_instance_id ? ' is-selected' : ''}`}
+                                    style={focusedStepId === step.step_instance_id ? { outline: '2px solid var(--primary)', outlineOffset: 4 } : undefined}
+                                    onClick={() => setSelectedStepId(step.step_instance_id)}
+                                  >
+                                    <span className="manager-step-list-order">{selectedPhase.phase_order}.{step.step_order}</span>
+                                    <div className="manager-step-list-copy">
+                                      <strong>{step.name}</strong>
+                                      <p>{formatStatusLabel(step.status)} · {formatOwnerName(step.owner_user_id, 'Unassigned')}</p>
+                                    </div>
+                                    <AdminStatusPill value={step.status} />
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {selectedPhase.is_client_specific ? (
+                            <div className="panel stack-sm" style={{ marginTop: 16 }}>
+                              <p className="row-title">Add Client Step</p>
+                              <div className="grid-2">
+                                <label className="field">
+                                  <span>Step name *</span>
+                                  <input
+                                    value={getClientStepForm(selectedPhase.phase_instance_id).name}
+                                    onChange={(event) =>
+                                      setClientStepForms((prev) => ({
+                                        ...prev,
+                                        [selectedPhase.phase_instance_id]: {
+                                          ...getClientStepForm(selectedPhase.phase_instance_id),
+                                          name: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </label>
+                                <label className="field">
+                                  <span>Step order (optional)</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={getClientStepForm(selectedPhase.phase_instance_id).step_order}
+                                    onChange={(event) =>
+                                      setClientStepForms((prev) => ({
+                                        ...prev,
+                                        [selectedPhase.phase_instance_id]: {
+                                          ...getClientStepForm(selectedPhase.phase_instance_id),
+                                          step_order: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </label>
+                                <label className="field span-2">
+                                  <span>Description</span>
+                                  <textarea
+                                    rows={3}
+                                    value={getClientStepForm(selectedPhase.phase_instance_id).description}
+                                    onChange={(event) =>
+                                      setClientStepForms((prev) => ({
+                                        ...prev,
+                                        [selectedPhase.phase_instance_id]: {
+                                          ...getClientStepForm(selectedPhase.phase_instance_id),
+                                          description: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </label>
+                              </div>
+                              <div className="inline-actions">
+                                <button className="button button-secondary" type="button" onClick={() => createClientStep(selectedPhase)} disabled={selectedPhase.status === 'completed'}>
+                                  Add Client Step
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {selectedStep ? (() => {
+                    const stepInput = ownerInputs[selectedStep.step_instance_id] || { owner_user_id: selectedStep.owner_user_id || '', reason: '' };
+                    const noteValue = noteInputs[selectedStep.step_instance_id] ?? selectedStep.notes ?? '';
+                    const stepBlockers = (selectedStep.blockers || []).slice().sort((left, right) => (right.created_at || '').localeCompare(left.created_at || ''));
+                    const openBlockerCount = stepBlockers.filter((blocker) => !['resolved', 'closed'].includes((blocker.status || '').toLowerCase())).length;
+                    const stepAttachments = attachmentsByStep[selectedStep.step_instance_id] || [];
+                    const isAttachmentBusy = Boolean(attachmentLoading[selectedStep.step_instance_id]);
+                    const isAttachmentMissing = Boolean(selectedStep.requires_attachment && stepAttachments.length === 0);
+                    const showPhaseStatusPill = Boolean(selectedPhase && normalizeStatus(selectedPhase.status) !== normalizeStatus(selectedStep.status));
+                    const filteredOwnerOptions = clientUsers.filter((user) => {
+                      const query = ownerSearchQuery.trim().toLowerCase();
+                      if (!query) return true;
+                      return user.name.toLowerCase().includes(query) || user.email.toLowerCase().includes(query);
+                    });
+
+                    return (
+                      <div className="manager-step-workspace">
+                        <div className="manager-step-workspace-header">
+                          <div className="manager-step-heading">
+                            <p className="manager-step-phase-label">{selectedPhase?.name}</p>
+                            <h4>{selectedPhase?.phase_order}.{selectedStep.step_order} {selectedStep.name}</h4>
+                          </div>
+
+                          <div className="manager-step-header-actions">
+                            <div className="manager-step-nav" aria-label="Step navigation">
+                              <button className="button button-ghost manager-step-nav-button" type="button" onClick={() => previousStep && setSelectedStepId(previousStep.step_instance_id)} disabled={!previousStep}>
+                                Previous
+                              </button>
+                              <span className="manager-step-nav-label">Step {selectedStepIndex + 1} of {selectedPhaseSteps.length}</span>
+                              <button className="button button-ghost manager-step-nav-button" type="button" onClick={() => nextStep && setSelectedStepId(nextStep.step_instance_id)} disabled={!nextStep}>
+                                Next
+                              </button>
+                            </div>
+                            <div className="manager-step-statuses">
+                              <AdminStatusPill value={selectedStep.status} />
+                              {showPhaseStatusPill && selectedPhase ? <AdminStatusPill value={selectedPhase.status} /> : null}
+                              {selectedStep.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
+                              {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
+                              {openBlockerCount > 0 ? <AdminStatusPill value={`${openBlockerCount} open blockers`} /> : null}
                             </div>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
+
+                        <div className="manager-step-meta manager-step-meta-4">
+                          <div className="manager-step-meta-item">
+                            <span>Phase</span>
+                            <strong>{selectedPhase?.name || 'Current phase'}</strong>
+                          </div>
+                          <div className="manager-step-meta-item">
+                            <span>Owner</span>
+                            <strong>{formatOwnerName(selectedStep.owner_user_id, 'Unassigned')}</strong>
+                          </div>
+                          <div className="manager-step-meta-item">
+                            <span>Responsibility</span>
+                            <strong>{selectedStep.responsibility ? formatStatusLabel(selectedStep.responsibility) : 'Not specified'}</strong>
+                          </div>
+                          <div className="manager-step-meta-item">
+                            <span>Phase status</span>
+                            <strong>{formatStatusLabel(selectedPhase?.status)}</strong>
+                          </div>
+                        </div>
+
+                        <div className="manager-step-description">
+                          <span>Instructions</span>
+                          <p>{selectedStep.description || 'No step instructions were provided for this task yet.'}</p>
+                        </div>
+
+                        <div className="manager-step-control-grid">
+                          <section className="manager-step-control-card manager-step-status-card">
+                            <div className="manager-step-control-heading">
+                              <h5>Step Status</h5>
+                              <p>Update the current state of this step.</p>
+                            </div>
+                            <div className="manager-step-control-stack manager-step-status-stack">
+                              <select
+                                className="inline-select inline-select-wide"
+                                value={statusInputs[selectedStep.step_instance_id] ?? selectedStep.status}
+                                onChange={(event) =>
+                                  setStatusInputs((prev) => ({
+                                    ...prev,
+                                    [selectedStep.step_instance_id]: event.target.value,
+                                  }))
+                                }
+                              >
+                                <option value="not_started">Not started</option>
+                                <option value="in_progress">In progress</option>
+                                {selectedStep.requires_approval ? <option value="submitted">Submitted</option> : null}
+                                {!selectedStep.requires_approval ? <option value="completed" disabled={selectedStep.status === 'blocked'}>Completed</option> : null}
+                                <option value="skipped">Skipped</option>
+                                <option value="blocked">Blocked</option>
+                              </select>
+                              <button
+                                className="button button-secondary manager-step-status-button"
+                                type="button"
+                                onClick={() => updateStepStatus(selectedStep)}
+                                disabled={!statusInputs[selectedStep.step_instance_id] || statusInputs[selectedStep.step_instance_id] === selectedStep.status}
+                              >
+                                Update Status
+                              </button>
+                            </div>
+                          </section>
+
+                          <section className="manager-step-control-card">
+                            <div className="manager-step-control-heading">
+                              <h5>Ownership</h5>
+                              <p>See who owns this step, then open the editor only when you need to change it.</p>
+                            </div>
+                            <div className="manager-step-control-stack">
+                              <div className="manager-owner-summary">
+                                <div className="manager-owner-summary-copy">
+                                  <span>Assigned to</span>
+                                  <strong>{formatOwnerName(selectedStep.owner_user_id, 'Unassigned')}</strong>
+                                </div>
+                                <button className="button button-secondary manager-owner-toggle" type="button" onClick={() => setOwnerEditorOpen((current) => !current)}>
+                                  {ownerEditorOpen ? 'Hide Owner Form' : 'Change Owner'}
+                                </button>
+                              </div>
+
+                              {ownerEditorOpen ? (
+                                <div className="manager-owner-editor">
+                                  <input
+                                    className="search-input"
+                                    placeholder="Search people by name or email"
+                                    value={ownerSearchQuery}
+                                    onChange={(event) => setOwnerSearchQuery(event.target.value)}
+                                  />
+                                  <div className="manager-owner-picker" role="listbox" aria-label="Available owners">
+                                    {filteredOwnerOptions.length === 0 ? (
+                                      <p className="manager-owner-picker-empty">No matching users found.</p>
+                                    ) : (
+                                      filteredOwnerOptions.map((user) => {
+                                        const isSelectedOwner = stepInput.owner_user_id === user.user_id;
+                                        return (
+                                          <button
+                                            key={user.user_id}
+                                            type="button"
+                                            className={`manager-owner-option${isSelectedOwner ? ' is-selected' : ''}`}
+                                            onClick={() =>
+                                              setOwnerInputs((prev) => ({
+                                                ...prev,
+                                                [selectedStep.step_instance_id]: {
+                                                  ...stepInput,
+                                                  owner_user_id: user.user_id,
+                                                },
+                                              }))
+                                            }
+                                          >
+                                            <span className="manager-owner-option-name">{user.name}</span>
+                                            <span className="manager-owner-option-email">{user.email}</span>
+                                          </button>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                  <input
+                                    className="search-input"
+                                    placeholder="Reason for the assignment change (optional)"
+                                    value={stepInput.reason}
+                                    onChange={(event) =>
+                                      setOwnerInputs((prev) => ({
+                                        ...prev,
+                                        [selectedStep.step_instance_id]: {
+                                          ...stepInput,
+                                          reason: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                  <button className="button button-secondary" type="button" onClick={() => assignStepOwner(selectedStep)}>
+                                    Assign Owner
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                          </section>
+
+                          <section className="manager-step-control-card manager-step-control-card-wide">
+                            <div className="manager-step-actions-layout">
+                              <div className="manager-step-control-heading">
+                                <h5>Actions</h5>
+                                <p>Use these when you need to manage blockers or finish the current phase.</p>
+                              </div>
+                              <div className="manager-step-action-row">
+                                <button className="button button-secondary" type="button" onClick={() => setSelectedStepForBlockersId(selectedStep.step_instance_id)}>
+                                  View Blockers ({stepBlockers.length})
+                                </button>
+                                {selectedPhase ? (
+                                  <>
+                                    <button className="button button-secondary" type="button" onClick={() => completePhase(selectedPhase, false)}>
+                                      Complete Phase
+                                    </button>
+                                    <button className="button button-ghost" type="button" onClick={() => completePhase(selectedPhase, true)}>
+                                      Override Complete
+                                    </button>
+                                  </>
+                                ) : null}
+                                <span className="manager-step-helper-text">
+                                  {openBlockerCount > 0 ? `${openBlockerCount} active blocker${openBlockerCount === 1 ? '' : 's'}` : 'No active blockers'}
+                                </span>
+                              </div>
+                            </div>
+                          </section>
+
+                          {selectedStep.requires_attachment ? (
+                            <section className="manager-step-control-card manager-step-control-card-wide">
+                              <div className="manager-step-attachment-header">
+                                <div className="manager-step-control-heading">
+                                  <h5>Attachments ({stepAttachments.length})</h5>
+                                  <p>Upload supporting evidence before completing or submitting this task.</p>
+                                </div>
+                                <label className="button button-secondary manager-step-upload-button">
+                                  {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
+                                    style={{ display: 'none' }}
+                                    disabled={isAttachmentBusy}
+                                    onChange={(event) => uploadStepAttachment(selectedStep, event)}
+                                  />
+                                </label>
+                              </div>
+                              {isAttachmentMissing ? <p className="workspace-note">Required attachment missing. Upload a supported file before completing this step.</p> : null}
+                              {stepAttachments.length === 0 ? (
+                                <p className="muted">No attachments uploaded yet.</p>
+                              ) : (
+                                <div className="template-phase-step-list">
+                                  {stepAttachments.map((attachment) => (
+                                    <div key={attachment.attachment_id} className="list-row template-phase-step-row">
+                                      <div>
+                                        <p className="template-phase-step-title">{attachment.file_name}</p>
+                                        <p className="muted">
+                                          {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
+                                          {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
+                                          {attachment.uploader_user_id ? ' · uploaded by team member' : ''}
+                                        </p>
+                                      </div>
+                                      <div className="inline-actions">
+                                        <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
+                                          Download
+                                        </button>
+                                        <button className="button button-ghost" type="button" onClick={() => deleteStepAttachment(selectedStep, attachment)} disabled={isAttachmentBusy}>
+                                          Remove
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </section>
+                          ) : null}
+
+                          <section className="manager-step-control-card manager-step-control-card-wide">
+                            <div className="manager-step-control-heading">
+                              <h5>Notes</h5>
+                              <p>Keep a short handoff or progress note for the next person reviewing this work.</p>
+                            </div>
+                            <div className="manager-step-control-stack">
+                              <textarea
+                                className="search-input manager-step-notes"
+                                rows={4}
+                                value={noteValue}
+                                onChange={(event) =>
+                                  setNoteInputs((prev) => ({
+                                    ...prev,
+                                    [selectedStep.step_instance_id]: event.target.value,
+                                  }))
+                                }
+                                placeholder="Add a clear progress update, blocker context, or handoff detail."
+                              />
+                              <div className="manager-step-notes-footer">
+                                {selectedStep.notes ? <p className="muted">A saved note already exists for this step.</p> : <p className="muted">No saved notes yet.</p>}
+                                <button className="button button-secondary" type="button" onClick={() => updateStepNotes(selectedStep)} disabled={noteValue === (selectedStep.notes || '')}>
+                                  Save Notes
+                                </button>
+                              </div>
+                            </div>
+                          </section>
+                        </div>
+                      </div>
+                    );
+                  })() : <EmptyState label="Choose a step to review its details and controls." />}
+                </>
+              )}
+            </div>
           </article>
 
           <article className="card workspace-section stack-sm">
@@ -1856,503 +2335,6 @@ export default function ClientDetailPage() {
               </div>
             </form>
           </article>
-
-          <article id="instance-workspace" className="card workspace-section workspace-section-dark stack-sm">
-            <div className="workspace-section-header">
-              <div className="workspace-section-heading">
-                <h3>Instance Workspace</h3>
-                <p className="workspace-section-copy">
-                  Detailed controls for the loaded onboarding instance. Manage statuses, assign owners, and adapt client-specific work when the live pipeline needs intervention.
-                </p>
-              </div>
-            </div>
-            {orderedPipelinePhases.length === 0 ? <EmptyState label="No phases found for this pipeline." /> : null}
-            {orderedPipelinePhases
-              .map((phase) => {
-                const phaseTasksDone = phase.steps.every((s) => s.status === 'completed' || s.status === 'skipped');
-                const canComplete = phase.status === 'in_progress' || phase.status === 'blocked';
-
-                return (
-                  <div key={phase.phase_instance_id} className="panel subtle stack-sm">
-                    <div className="inline-actions spread">
-                      <div>
-                        <div className="inline-actions">
-                          <p className="row-title">
-                            {phase.phase_order}. {phase.name}
-                          </p>
-                          <AdminStatusPill value={phase.status} />
-                          {phase.is_client_specific ? <AdminStatusPill value="client specific" /> : null}
-                        </div>
-                        <p className="muted">
-                          status: {phase.status} · client-specific: {String(phase.is_client_specific)}
-                          {phase.completed_at ? ` · completed: ${formatDate(phase.completed_at)}` : null}
-                          {phase.completed_by_user_id ? ` · by: ${formatOwnerName(phase.completed_by_user_id)}` : null}
-                        </p>
-                      </div>
-                      <div className="inline-actions">
-                        {canComplete && phaseTasksDone ? (
-                          <button
-                            className="button button-primary"
-                            type="button"
-                            onClick={() => completePhase(phase, false)}
-                          >
-                            Complete Phase
-                          </button>
-                        ) : null}
-                        {canComplete ? (
-                          <button
-                            className="button button-ghost"
-                            type="button"
-                            onClick={() => completePhase(phase, true)}
-                          >
-                            Override Complete
-                          </button>
-                        ) : null}
-                        {phase.is_client_specific ? (
-                          <>
-                            <button
-                              className="button button-ghost"
-                              type="button"
-                              onClick={() => moveClientPhase(phase, -1)}
-                              disabled={phase.status === 'completed' || phase.phase_order <= 1}
-                            >
-                              Up
-                            </button>
-                            <button
-                              className="button button-ghost"
-                              type="button"
-                              onClick={() => moveClientPhase(phase, 1)}
-                              disabled={phase.status === 'completed' || phase.phase_order >= orderedPipelinePhases.length}
-                            >
-                              Down
-                            </button>
-                            <button
-                              className="button button-ghost"
-                              type="button"
-                              onClick={() => updateClientPhase(phase)}
-                              disabled={phase.status === 'completed'}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="button button-ghost"
-                              type="button"
-                              onClick={() => deleteClientPhase(phase)}
-                              disabled={phase.status === 'completed'}
-                            >
-                              Delete
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {phase.is_client_specific ? (
-                      <div className="panel stack-sm">
-                        <p className="row-title">Add Client Step</p>
-                        <div className="grid-2">
-                          <label className="field">
-                            <span>Step name *</span>
-                            <input
-                              value={getClientStepForm(phase.phase_instance_id).name}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    name: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                          <label className="field">
-                            <span>Step order (optional)</span>
-                            <input
-                              type="number"
-                              min={1}
-                              value={getClientStepForm(phase.phase_instance_id).step_order}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    step_order: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                          <label className="field span-2">
-                            <span>Description</span>
-                            <textarea
-                              rows={3}
-                              value={getClientStepForm(phase.phase_instance_id).description}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    description: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                          <label className="field span-2">
-                            <span>Notes</span>
-                            <textarea
-                              rows={3}
-                              value={getClientStepForm(phase.phase_instance_id).notes}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    notes: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                          <label className="field">
-                            <span>Status (optional)</span>
-                            <select
-                              value={getClientStepForm(phase.phase_instance_id).status}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    status: event.target.value,
-                                  },
-                                }))
-                              }
-                            >
-                              <option value="">Default (not_started)</option>
-                              <option value="not_started">not_started</option>
-                              <option value="in_progress">in_progress</option>
-                              <option value="completed">completed</option>
-                              <option value="skipped">skipped</option>
-                              <option value="blocked">blocked</option>
-                            </select>
-                          </label>
-                          <label className="field">
-                            <span>Responsibility (optional)</span>
-                            <input
-                              value={getClientStepForm(phase.phase_instance_id).responsibility}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    responsibility: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                          <label className="field span-2">
-                            <span>Owner (optional)</span>
-                            <input
-                              value={getClientStepForm(phase.phase_instance_id).owner_user_id}
-                              onChange={(event) =>
-                                setClientStepForms((prev) => ({
-                                  ...prev,
-                                  [phase.phase_instance_id]: {
-                                    ...getClientStepForm(phase.phase_instance_id),
-                                    owner_user_id: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                          </label>
-                        </div>
-                        <div className="inline-actions">
-                          <button
-                            className="button button-secondary"
-                            type="button"
-                            onClick={() => createClientStep(phase)}
-                            disabled={phase.status === 'completed'}
-                          >
-                            Add Client Step
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {phase.description ? <p className="muted">{phase.description}</p> : null}
-                    {phase.steps.length === 0 ? <EmptyState label="No tasks in this phase." /> : null}
-                    {phase.steps.map((step) => {
-                      const stepInput = ownerInputs[step.step_instance_id] || {
-                        owner_user_id: step.owner_user_id || '',
-                        reason: '',
-                      };
-                      const stepBlockers = (step.blockers || [])
-                        .slice()
-                        .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-                      const openBlockerCount = stepBlockers.filter((item) => ['open', 'in_progress'].includes((item.status || '').toLowerCase())).length;
-                      const stepAttachments = attachmentsByStep[step.step_instance_id] || [];
-                      const isAttachmentMissing = Boolean(step.requires_attachment && stepAttachments.length === 0);
-                      const isAttachmentBusy = Boolean(attachmentLoading[step.step_instance_id]);
-                      const noteValue = noteInputs[step.step_instance_id] ?? step.notes ?? '';
-                      const ownerLabel = formatOwnerName(step.owner_user_id);
-
-                      return (
-                        <div
-                          key={step.step_instance_id}
-                          id={`step-${step.step_instance_id}`}
-                          className="list-row"
-                          style={focusedStepId === step.step_instance_id ? { outline: '2px solid var(--primary)', outlineOffset: 4 } : undefined}
-                        >
-                          <div>
-                            <div className="inline-actions">
-                              <p className="row-title">
-                                {step.step_order}. {step.name}
-                              </p>
-                              <AdminStatusPill value={step.status} />
-                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
-                              {step.requires_attachment ? <AdminStatusPill value="attachment" /> : null}
-                              {isAttachmentMissing ? <AdminStatusPill value="missing attachment" /> : null}
-                            </div>
-                            <p className="muted">
-                              status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {ownerLabel}
-                              {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
-                            </p>
-                            {step.description ? <p className="muted">Description: {step.description}</p> : null}
-                            {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
-                            {isAttachmentMissing ? (
-                              <p className="muted">Required attachment missing. Upload a supported file before completing this step.</p>
-                            ) : null}
-                          </div>
-                          <div className="inline-actions">
-                            <select
-                              className="client-step-status-select"
-                              value={statusInputs[step.step_instance_id] ?? step.status}
-                              onChange={(event) =>
-                                setStatusInputs((prev) => ({
-                                  ...prev,
-                                  [step.step_instance_id]: event.target.value,
-                                }))
-                              }
-                            >
-                              <option value="not_started">not_started</option>
-                              <option value="in_progress">in_progress</option>
-                              {step.requires_approval ? <option value="submitted">submitted</option> : null}
-                              {!step.requires_approval ? <option value="completed" disabled={step.status === 'blocked'}>completed</option> : null}
-                              <option value="skipped">skipped</option>
-                              <option value="blocked">blocked</option>
-                            </select>
-                            <button
-                              className="button button-secondary"
-                              type="button"
-                              onClick={() => updateStepStatus(step)}
-                              disabled={!statusInputs[step.step_instance_id] || statusInputs[step.step_instance_id] === step.status}
-                            >
-                              Update Status
-                            </button>
-                            <select
-                              className="search-input"
-                              style={{ minWidth: 190 }}
-                              value={stepInput.owner_user_id}
-                              onChange={(event) =>
-                                setOwnerInputs((prev) => ({
-                                  ...prev,
-                                  [step.step_instance_id]: {
-                                    ...stepInput,
-                                    owner_user_id: event.target.value,
-                                  },
-                                }))
-                              }
-                            >
-                              <option value="">Select assignable owner</option>
-                              {clientUsers.map((item) => (
-                                <option key={item.user_id} value={item.user_id}>
-                                  {item.name || item.email} ({item.email})
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              className="search-input"
-                              style={{ minWidth: 190 }}
-                              placeholder="reason (optional)"
-                              value={stepInput.reason}
-                              onChange={(event) =>
-                                setOwnerInputs((prev) => ({
-                                  ...prev,
-                                  [step.step_instance_id]: {
-                                    ...stepInput,
-                                    reason: event.target.value,
-                                  },
-                                }))
-                              }
-                            />
-                            <button className="button button-secondary" type="button" onClick={() => assignStepOwner(step)}>
-                              Assign Owner
-                            </button>
-                          </div>
-                          <div className="inline-actions" style={{ marginTop: 8 }}>
-                            <button
-                              className="button button-secondary"
-                              type="button"
-                              onClick={() => setSelectedStepForBlockersId(step.step_instance_id)}
-                            >
-                              View Blockers ({stepBlockers.length})
-                            </button>
-                            {openBlockerCount > 0 ? <span className="muted">active blockers: {openBlockerCount}</span> : <span className="muted">no active blockers</span>}
-                          </div>
-                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
-                            <label className="field">
-                              <span>Task Notes</span>
-                              <textarea
-                                rows={3}
-                                value={noteValue}
-                                onChange={(event) =>
-                                  setNoteInputs((prev) => ({
-                                    ...prev,
-                                    [step.step_instance_id]: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                            <div className="inline-actions">
-                              <button
-                                className="button button-secondary"
-                                type="button"
-                                onClick={() => updateStepNotes(step)}
-                                disabled={noteValue === (step.notes || '')}
-                              >
-                                Save Notes
-                              </button>
-                            </div>
-                          </div>
-                          <div className="panel subtle stack-sm" style={{ marginTop: 8 }}>
-                            <div className="inline-actions spread">
-                              <div>
-                                <p className="row-title">Attachments ({stepAttachments.length})</p>
-                                <p className="muted">PDF, PNG, JPEG, text, CSV, JSON, or ZIP up to 10 MB.</p>
-                              </div>
-                              {step.requires_attachment ? (
-                                <label className="button button-secondary">
-                                  {isAttachmentBusy ? 'Uploading...' : 'Upload Attachment'}
-                                  <input
-                                    type="file"
-                                    accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.json,.zip,application/pdf,image/png,image/jpeg,text/plain,text/csv,application/json,application/zip"
-                                    style={{ display: 'none' }}
-                                    disabled={isAttachmentBusy}
-                                    onChange={(event) => uploadStepAttachment(step, event)}
-                                  />
-                                </label>
-                              ) : null}
-                            </div>
-                            {stepAttachments.length === 0 ? (
-                              <p className="muted">{step.requires_attachment ? 'No attachments uploaded yet.' : 'No attachments for this step.'}</p>
-                            ) : (
-                              <div className="template-phase-step-list">
-                                {stepAttachments.map((attachment) => (
-                                  <div key={attachment.attachment_id} className="list-row template-phase-step-row">
-                                    <div>
-                                      <p className="template-phase-step-title">{attachment.file_name}</p>
-                                      <p className="muted">
-                                        {attachment.content_type} · {formatFileSize(attachment.file_size_bytes)}
-                                        {attachment.created_at ? ` · uploaded ${formatDate(attachment.created_at)}` : ''}
-                                        {attachment.uploader_user_id ? ' · uploaded by team member' : ''}
-                                      </p>
-                                    </div>
-                                    <div className="inline-actions">
-                                      <button className="button button-secondary" type="button" onClick={() => downloadStepAttachment(attachment)}>
-                                        Download
-                                      </button>
-                                      <button
-                                        className="button button-ghost"
-                                        type="button"
-                                        onClick={() => deleteStepAttachment(step, attachment)}
-                                        disabled={isAttachmentBusy}
-                                      >
-                                        Remove
-                                      </button>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-          </article>
-
-          <Modal
-            open={Boolean(selectedPreviewPhase)}
-            title={selectedPreviewPhase ? `${selectedPreviewPhasePosition}. ${selectedPreviewPhase.name}` : 'Phase Preview'}
-            description={selectedPreviewPhase ? (
-              <>
-                Live phase snapshot for {instanceDisplayName(onboardingDetail.onboarding_instance)}. Use <strong>More Info</strong> to jump into the full instance workspace below.
-              </>
-            ) : undefined}
-            onClose={() => setSelectedPhaseInstanceId(null)}
-          >
-            {selectedPreviewPhase && selectedPreviewPhaseSummary ? (
-              <div className="stack-sm">
-                <div className="template-phase-modal-grid">
-                  <div className="workspace-metric-chip">
-                    <span>phase status</span>
-                    <strong>{selectedPreviewPhase.status.replace(/_/g, ' ')}</strong>
-                    <span>current live state for this onboarding segment</span>
-                  </div>
-                  <div className="workspace-metric-chip">
-                    <span>step completion</span>
-                    <strong>{selectedPreviewPhaseSummary.completedSteps}/{selectedPreviewPhaseSummary.totalSteps}</strong>
-                    <span>resolved steps including skipped work</span>
-                  </div>
-                  <div className="workspace-metric-chip">
-                    <span>phase type</span>
-                    <strong>{selectedPreviewPhase.is_client_specific ? 'Client Specific' : 'Template Derived'}</strong>
-                    <span>shows whether this segment was added for this client</span>
-                  </div>
-                </div>
-
-                {selectedPreviewPhase.steps.length === 0 ? (
-                  <div className="empty-panel">
-                    <p className="row-title">No steps in this phase yet.</p>
-                    <p className="muted">Use the instance workspace below to add client-specific steps if this phase needs more work.</p>
-                  </div>
-                ) : (
-                  <div className="template-phase-step-list">
-                    {selectedPreviewPhase.steps.map((step) => (
-                      <div key={step.step_instance_id} className="list-row template-phase-step-row">
-                        <div className="template-phase-step-copy">
-                          <p className="template-phase-step-title">{step.step_order}. {step.name}</p>
-                          <div className="inline-actions template-phase-step-meta">
-                            <AdminStatusPill value={step.status} />
-                              {step.approval_status ? <AdminStatusPill value={'approval ' + step.approval_status} /> : null}
-                            <span className="instance-flow-step-inline-meta">{step.responsibility}</span>
-                            {step.owner_user_id ? <span className="instance-flow-step-inline-meta">{formatOwnerName(step.owner_user_id)}</span> : null}
-                          </div>
-                          <p className="muted">
-                            status: {step.status} · approval: {step.approval_status || 'none'} · responsibility: {step.responsibility} · owner: {formatOwnerName(step.owner_user_id)}
-                            {step.closed_at ? ` · completed: ${formatDate(step.closed_at)}` : null}
-                          </p>
-                          {step.description ? <p className="muted">Description: {step.description}</p> : null}
-                          {step.notes ? <p className="muted">Notes: {step.notes}</p> : null}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="inline-actions modal-actions">
-                  <Link href="#instance-workspace" className="button button-primary" onClick={() => setSelectedPhaseInstanceId(null)}>
-                    More Info
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-          </Modal>
-
           <Modal
             open={Boolean(selectedStepForBlockers)}
             title={selectedStepForBlockers ? 'Blockers · ' + selectedStepForBlockers.step_order + '. ' + selectedStepForBlockers.name : 'Step Blockers'}
