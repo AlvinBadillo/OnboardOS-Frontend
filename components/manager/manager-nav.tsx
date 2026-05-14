@@ -66,5 +66,5 @@ export default function ManagerNav() {
       </div>
     </aside>
   );
-  // deploy
+  // deploy 2
 }
