@@ -115,8 +115,11 @@ function summarizeInstancePhase(phase: PhaseInstance) {
 function isAssignableOwnerForClient(user: User, clientId: string) {
   if (!user.is_active) return false;
   const roles = user.roles || [];
-  return (user.client_id || '').trim() === clientId
-    && roles.some((role) => role === 'client_admin' || role === 'client_member');
+  return roles.some((role) => role === 'medido_onboarding_manager')
+    || (
+      (user.client_id || '').trim() === clientId
+      && roles.some((role) => role === 'client_admin' || role === 'client_member')
+    );
 }
 
 export default function OnboardingManagerClientDetailPage() {
@@ -414,7 +417,7 @@ export default function OnboardingManagerClientDetailPage() {
         apiRequest<User[]>({
           path: '/users',
           userId,
-          query: { client_id, limit: 200, offset: 0 },
+          query: { limit: 200, offset: 0 },
         }),
         apiRequest<OnboardingTemplate[]>({
           path: '/onboarding-templates',

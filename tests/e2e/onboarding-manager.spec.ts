@@ -298,11 +298,17 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(otherClientMember.email);
     await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(sameClientOnboardingManager.email);
-    await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
+    await expect(stepWorkspace.locator('.manager-owner-option').filter({ hasText: sameClientOnboardingManager.email })).toBeVisible();
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(unlinkedOnboardingManager.email);
-    await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
+    await expect(stepWorkspace.locator('.manager-owner-option').filter({ hasText: unlinkedOnboardingManager.email })).toBeVisible();
     await stepWorkspace.getByPlaceholder('Search people by name or email').fill(sameClientMember.email);
     await stepWorkspace.locator('.manager-owner-option').filter({ hasText: sameClientMember.email }).click();
+    await stepWorkspace.getByRole('button', { name: 'Assign Owner' }).click();
+    await expect(page.getByRole('status')).toContainText('Task owner assigned');
+
+    await stepWorkspace.getByPlaceholder('Search people by name or email').fill(unlinkedOnboardingManager.email);
+    await stepWorkspace.locator('.manager-owner-option').filter({ hasText: unlinkedOnboardingManager.email }).click();
+    await stepWorkspace.getByPlaceholder('Reason for the assignment change').fill('Manager reassignment to onboarding manager');
     await stepWorkspace.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
 
