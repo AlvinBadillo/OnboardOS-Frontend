@@ -71,10 +71,12 @@ export default function UserDetailPage() {
     [signedInUser?.roles],
   );
   const basePath = pathname.startsWith('/onboarding-manager/users') ? '/onboarding-manager/users' : '/admin/users';
+  const isOnboardingManagerWorkspace = basePath === '/onboarding-manager/users';
   const role = firstRole(targetUser);
   const roleOptions = isAdminUser ? adminRoleOptions : managerRoleOptions;
   const canEdit = Boolean(
     targetUser
+    && !isOnboardingManagerWorkspace
     && targetUser.user_id !== signedInUser?.user_id
     && (isAdminUser || isOnboardingManager)
     && (isAdminUser || editableTargetRoles.has(role)),

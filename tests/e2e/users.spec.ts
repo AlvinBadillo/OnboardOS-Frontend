@@ -179,7 +179,7 @@ test.describe('users workspace', () => {
     });
   });
 
-  test('onboarding manager can view user details and open the edit flow for allowed user types', async ({
+  test('onboarding manager can view user details without edit controls', async ({
     page,
     medidoOnboardingManagerSession,
     api,
@@ -217,19 +217,8 @@ test.describe('users workspace', () => {
     await expect(page).toHaveURL(new RegExp(`/onboarding-manager/users/${managedUser.user_id}`));
     await expect(page.getByRole('heading', { name: managedUser.name })).toBeVisible();
     await expect(page.getByText(managedUser.email).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit User' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Edit User' }).click();
-    const editDialog = page.getByRole('dialog').filter({
-      has: page.getByRole('heading', { name: 'Edit User' }),
-    });
-    await expect(editDialog.getByRole('button', { name: 'Medido Onboarding Manager' })).toBeVisible();
-    await expect(editDialog.getByRole('button', { name: 'Client Admin' })).toBeVisible();
-    await expect(editDialog.getByRole('button', { name: 'Client Member' })).toBeVisible();
-    await editDialog.getByRole('button', { name: 'Client Admin' }).click();
-    await expect(editDialog.getByRole('button', { name: 'Client Admin' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(editDialog).toContainText(managedUser.name);
-    await expect(editDialog).toContainText(managedUser.email);
+    await expect(page.getByRole('button', { name: 'Edit User' })).toHaveCount(0);
+    await expect(page.getByText('Edit Access: View only')).toBeVisible();
   });
 
   test('edits roles and deactivates/reactivates a user from the directory', async ({
