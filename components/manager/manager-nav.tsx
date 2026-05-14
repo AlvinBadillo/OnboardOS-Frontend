@@ -12,13 +12,13 @@ const links: Array<{
   description: string;
   roles?: string[];
 }> = [
-  { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager/templates', label: 'Templates', description: 'Create onboarding templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager/phases', label: 'Phases', description: 'Create reusable phase templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager/steps', label: 'Steps', description: 'Create reusable step templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
-  { href: '/onboarding-manager/users', label: 'Users', description: 'Create non-admin operators', roles: ['medido_admin', 'medido_onboarding_manager'] },
-];
+    { href: '/onboarding-manager', label: 'Queue', description: 'Assigned and unassigned client onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+    { href: '/onboarding-manager/clients', label: 'Clients', description: 'Client records and onboarding', roles: ['medido_admin', 'client_admin', 'medido_onboarding_manager'] },
+    { href: '/onboarding-manager/templates', label: 'Templates', description: 'Create onboarding templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+    { href: '/onboarding-manager/phases', label: 'Phases', description: 'Create reusable phase templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+    { href: '/onboarding-manager/steps', label: 'Steps', description: 'Create reusable step templates', roles: ['medido_admin', 'medido_onboarding_manager'] },
+    { href: '/onboarding-manager/users', label: 'Users', description: 'Create non-admin operators', roles: ['medido_admin', 'medido_onboarding_manager'] },
+  ];
 
 export default function ManagerNav() {
   const pathname = usePathname();
@@ -66,4 +66,5 @@ export default function ManagerNav() {
       </div>
     </aside>
   );
+  // deploy
 }
