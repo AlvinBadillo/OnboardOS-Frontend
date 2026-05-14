@@ -112,6 +112,21 @@ function summarizeInstancePhase(phase: PhaseInstance) {
   };
 }
 
+function isAssignableOwnerForClient(user: User, clientId: string) {
+  if (!user.is_active) return false;
+
+  const roles = user.roles || [];
+  if (roles.some((role) => role === 'medido_admin' || role === 'medido_onboarding_manager')) {
+    return true;
+  }
+
+  if (roles.some((role) => role === 'client_admin' || role === 'client_member')) {
+    return (user.client_id || '').trim() === clientId;
+  }
+
+  return false;
+}
+
 export default function OnboardingManagerClientDetailPage() {
   const { client_id } = useParams<{ client_id: string }>();
   const searchParams = useSearchParams();
@@ -1258,7 +1273,7 @@ export default function OnboardingManagerClientDetailPage() {
                     selectedPhase && normalizeStatus(selectedPhase.status) !== normalizeStatus(selectedStep.status),
                   );
                   const filteredOwnerOptions = users
-                    .filter((user) => user.is_active)
+                    .filter((user) => isAssignableOwnerForClient(user, client_id))
                     .filter((user) => {
                       const query = ownerSearchQuery.trim().toLowerCase();
                       if (!query) return true;

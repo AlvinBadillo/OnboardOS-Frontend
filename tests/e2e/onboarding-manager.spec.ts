@@ -14,6 +14,12 @@ type Client = {
   name?: string;
 };
 
+type User = {
+  user_id: string;
+  name: string;
+  email: string;
+};
+
 type OnboardingInstance = {
   instance_id: string;
   phases: Array<{
@@ -212,6 +218,43 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
       expectedStatus: 201,
     });
 
+    const otherClient = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('mgr-other-client'),
+        business_email: `${api.uniqueName('mgr-other-client')}@local.dev`,
+        primary_contact_name: 'Other Manager Contact',
+        primary_contact_email: `${api.uniqueName('mgr-other-contact')}@local.dev`,
+        phone_number: '+1 787 555 0998',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+
+    const sameClientMember = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('mgr-same-client-member'),
+        email: `${api.uniqueName('mgr-same-client-member')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['client_member'],
+        client_id: client.client_id,
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
+    const otherClientMember = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('mgr-other-client-member'),
+        email: `${api.uniqueName('mgr-other-client-member')}@local.dev`,
+        password: 'PlaywrightUser123!',
+        roles: ['client_member'],
+        client_id: otherClient.client_id,
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
     await adminApi.post('/onboarding-instances', {
       body: {
         client_id: client.client_id,
@@ -229,7 +272,10 @@ test.describe('Medido Onboarding Manager workspace controls', () => {
     await expect(page.getByRole('status')).toContainText('Task status updated');
 
     await stepWorkspace.getByRole('button', { name: 'Change Owner' }).click();
-    await stepWorkspace.locator('.manager-owner-option').first().click();
+    await stepWorkspace.getByPlaceholder('Search people by name or email').fill(otherClientMember.email);
+    await expect(stepWorkspace.locator('.manager-owner-option')).toHaveCount(0);
+    await stepWorkspace.getByPlaceholder('Search people by name or email').fill(sameClientMember.email);
+    await stepWorkspace.locator('.manager-owner-option').filter({ hasText: sameClientMember.email }).click();
     await stepWorkspace.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
 
