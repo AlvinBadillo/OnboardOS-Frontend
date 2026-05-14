@@ -15,8 +15,6 @@ import { Client, OnboardingInstance } from '../../../types';
 const DIRECTORY_PAGE_SIZE = 10;
 const FETCH_LIMIT = 200;
 
-type ClientFilter = 'all' | 'unassigned_work' | 'assigned_work';
-
 type ClientOnboardingRow = {
   client: Client;
   latestInstance: OnboardingInstance | null;
@@ -60,7 +58,6 @@ export default function OnboardingManagerClientsPage() {
   const [instances, setInstances] = useState<OnboardingInstance[]>([]);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const [clientFilter, setClientFilter] = useState<ClientFilter>('all');
 
   const clientRows = useMemo<ClientOnboardingRow[]>(() => {
     const byClient = new Map<string, OnboardingInstance[]>();
@@ -91,22 +88,17 @@ export default function OnboardingManagerClientsPage() {
 
   const filteredClientRows = useMemo(() => {
     const lookup = search.trim().toLowerCase();
-    const byAssignment = clientRows.filter((row) => {
-      if (clientFilter === 'unassigned_work') return row.unassignedSteps > 0;
-      if (clientFilter === 'assigned_work') return row.totalSteps > 0 && row.unassignedSteps === 0;
-      return true;
-    });
 
-    if (!lookup) return byAssignment;
+    if (!lookup) return clientRows;
 
-    return byAssignment.filter(({ client, latestInstance }) => {
+    return clientRows.filter(({ client, latestInstance }) => {
       const currentStatus = normalizeStatus(latestInstance?.status || 'not_started');
       return (
         client.name.toLowerCase().includes(lookup)
         || currentStatus.includes(lookup)
       );
     });
-  }, [clientRows, clientFilter, search]);
+  }, [clientRows, search]);
 
   const visibleClientRows = useMemo(
     () => filteredClientRows.slice(offset, offset + DIRECTORY_PAGE_SIZE),
@@ -123,7 +115,7 @@ export default function OnboardingManagerClientsPage() {
 
   useEffect(() => {
     setOffset(0);
-  }, [search, clientFilter]);
+  }, [search]);
 
   useEffect(() => {
     async function load() {
@@ -198,14 +190,6 @@ export default function OnboardingManagerClientsPage() {
             <p className="workspace-section-copy">Visible client status directory with quick access to the latest onboarding instance.</p>
           </div>
           <div className="inline-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <label className="field">
-              <span>Assignment filter</span>
-              <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value as ClientFilter)}>
-                <option value="all">Accessible clients</option>
-                <option value="unassigned_work">Unassigned task work</option>
-                <option value="assigned_work">Fully assigned tasks</option>
-              </select>
-            </label>
             <input
               className="search-input"
               placeholder="Search client name or onboarding status"
@@ -215,7 +199,7 @@ export default function OnboardingManagerClientsPage() {
           </div>
         </div>
 
-        {visibleClientRows.length === 0 ? <EmptyState label="No clients found for the current filter." /> : null}
+        {visibleClientRows.length === 0 ? <EmptyState label="No clients found for the current search." /> : null}
 
         {visibleClientRows.map(({ client, latestInstance, activeCount, totalInstances, unassignedSteps, totalSteps }) => (
           <div key={client.client_id} className="list-row">

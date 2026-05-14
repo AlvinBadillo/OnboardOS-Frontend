@@ -185,8 +185,9 @@ export function ClientDashboard({
   const clientUsersById = useMemo(() => {
     const next = new Map<string, User>();
     for (const item of clientUsers) next.set(item.user_id, item);
+    if (user?.user_id && !next.has(user.user_id)) next.set(user.user_id, user);
     return next;
-  }, [clientUsers]);
+  }, [clientUsers, user]);
 
   const isClientMemberOnly = useMemo(() => {
     const roles = new Set(user?.roles || []);
@@ -195,7 +196,10 @@ export function ClientDashboard({
 
   function formatOwnerName(ownerUserId?: string | null, fallback = '-') {
     if (!ownerUserId) return fallback;
-    return clientUsersById.get(ownerUserId)?.name || 'assigned user';
+    const owner = clientUsersById.get(ownerUserId);
+    if (owner?.name) return owner.name;
+    if (ownerUserId === userId && user?.name) return user.name;
+    return 'assigned user';
   }
 
   function canUpdateStepStatus(step: StepInstance) {
@@ -329,7 +333,6 @@ export function ClientDashboard({
   }, [selectedWorkspaceStepId]);
 
   const loadClientUsersForClient = useCallback(async () => {
-    if (!canAssignClientMembers) return [];
     const assignedClientUsers = await apiRequest<User[]>({
       path: '/users',
       userId,
@@ -337,7 +340,7 @@ export function ClientDashboard({
     });
     setClientUsers(assignedClientUsers);
     return assignedClientUsers;
-  }, [canAssignClientMembers, clientId, userId]);
+  }, [clientId, userId]);
 
   function getBlockerForm(stepInstanceID: string) {
     return blockerForms[stepInstanceID] || {
@@ -472,10 +475,10 @@ export function ClientDashboard({
         }
 
         let assignedClientUsers: User[] = [];
-        if (canAssignClientMembers) {
-          try {
-            assignedClientUsers = await loadClientUsersForClient();
-          } catch (error) {
+        try {
+          assignedClientUsers = await loadClientUsersForClient();
+        } catch (error) {
+          if (canAssignClientMembers) {
             const msg = normalizeErrorMessage(error);
             notify({ kind: 'error', title: msg.title, description: msg.description });
           }
@@ -1313,6 +1316,7 @@ export function ClientDashboard({
                     );
                     const hasNotesChange = noteValue !== (selectedWorkspaceStep.notes ?? '');
                     const hasPendingStepChanges = hasStatusChange || hasOwnerChange || hasNotesChange;
+                    const canEditSelectedStep = canUpdateStepStatus(selectedWorkspaceStep);
                     const stepBlockers = (selectedWorkspaceStep.blockers || [])
                       .filter((blocker) => blocker && blocker.blocker_id)
                       .sort((left, right) => {
@@ -1614,15 +1618,22 @@ export function ClientDashboard({
                                     [selectedWorkspaceStep.step_instance_id]: event.target.value,
                                   }))
                                 }
+                                disabled={!canEditSelectedStep}
                                 placeholder="Add a clear progress update, blocker context, or handoff detail."
                               />
                               <div className="manager-step-notes-footer">
-                                {selectedWorkspaceStep.notes ? <p className="muted">A saved note already exists for this step.</p> : <p className="muted">No saved notes yet.</p>}
+                                {!canEditSelectedStep ? (
+                                  <p className="muted">Only the assigned Client Member can edit notes for this step.</p>
+                                ) : selectedWorkspaceStep.notes ? (
+                                  <p className="muted">A saved note already exists for this step.</p>
+                                ) : (
+                                  <p className="muted">No saved notes yet.</p>
+                                )}
                                 <button
                                   className="button button-secondary"
                                   type="button"
                                   onClick={() => updateStepNotes(selectedWorkspaceStep)}
-                                  disabled={noteValue === (selectedWorkspaceStep.notes || '')}
+                                  disabled={!canEditSelectedStep || noteValue === (selectedWorkspaceStep.notes || '')}
                                 >
                                   Save Notes
                                 </button>
