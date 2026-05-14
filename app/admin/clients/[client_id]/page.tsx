@@ -196,6 +196,7 @@ export default function ClientDetailPage() {
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [clientDetailsOpen, setClientDetailsOpen] = useState(false);
+  const [createPhaseOpen, setCreatePhaseOpen] = useState(false);
   const [editClientOpen, setEditClientOpen] = useState(false);
   const [editClientSaving, setEditClientSaving] = useState(false);
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
@@ -2235,125 +2236,136 @@ export default function ClientDetailPage() {
           <article className="card workspace-section stack-sm">
             <div className="workspace-section-header">
               <div className="workspace-section-heading">
-                <h3>Create Client-Specific Phase</h3>
+                <h3>Client-Specific Phase</h3>
+              </div>
+              <button
+                className="button button-secondary button-compact"
+                type="button"
+                aria-expanded={createPhaseOpen}
+                aria-controls="create-client-specific-phase"
+                onClick={() => setCreatePhaseOpen((current) => !current)}
+              >
+                {createPhaseOpen ? 'Close' : 'Add Phase'}
+              </button>
+            </div>
+            {createPhaseOpen ? (
+              <form id="create-client-specific-phase" className="stack-sm" onSubmit={createClientPhase}>
                 <p className="workspace-section-copy">
                   Add client-only work when the template needs to be adapted for a specific onboarding instance.
                 </p>
-              </div>
-            </div>
-            <form className="stack-sm" onSubmit={createClientPhase}>
-              <div className="grid-2">
-                <label className="field">
-                  <span>Phase name *</span>
-                  <input
-                    required
-                    value={createPhaseForm.name}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, name: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Sequence position (optional)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={createPhaseForm.sequence_position}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, sequence_position: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Target duration days (optional)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={createPhaseForm.target_duration_days}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, target_duration_days: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Description (optional)</span>
-                  <input
-                    value={createPhaseForm.description}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, description: event.target.value }))}
-                  />
-                </label>
-                <label className="field span-2">
-                  <span>Internal notes (optional)</span>
-                  <textarea
-                    rows={2}
-                    value={createPhaseForm.internal_notes}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, internal_notes: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Initial step name *</span>
-                  <input
-                    required
-                    value={createPhaseForm.initial_step_name}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_name: event.target.value }))}
-                  />
-                </label>
-                <label className="field span-2">
-                  <span>Initial step description</span>
-                  <textarea
-                    rows={3}
-                    value={createPhaseForm.initial_step_description}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_description: event.target.value }))}
-                  />
-                </label>
-                <label className="field span-2">
-                  <span>Initial step notes</span>
-                  <textarea
-                    rows={3}
-                    value={createPhaseForm.initial_step_notes}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_notes: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Initial step order (optional)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={createPhaseForm.initial_step_order}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_order: event.target.value }))}
-                  />
-                </label>
-                <label className="field">
-                  <span>Initial step status (optional)</span>
-                  <select
-                    value={createPhaseForm.initial_step_status}
-                    onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_status: event.target.value }))}
-                  >
-                    <option value="">Default (not_started)</option>
-                    <option value="not_started">not_started</option>
-                    <option value="in_progress">in_progress</option>
-                    <option value="completed">completed</option>
-                    <option value="skipped">skipped</option>
-                    <option value="blocked">blocked</option>
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Initial step responsibility (optional)</span>
-                  <input
-                    value={createPhaseForm.initial_step_responsibility}
-                    onChange={(event) =>
-                      setCreatePhaseForm((prev) => ({ ...prev, initial_step_responsibility: event.target.value }))
-                    }
-                  />
-                </label>
-                <label className="field span-2">
-                  <span>Initial step owner (optional)</span>
-                  <input
-                    value={createPhaseForm.initial_step_owner_user_id}
-                    onChange={(event) =>
-                      setCreatePhaseForm((prev) => ({ ...prev, initial_step_owner_user_id: event.target.value }))
-                    }
-                  />
-                </label>
-              </div>
-              <div className="inline-actions">
-                <button className="button button-primary" type="submit">Create Client Phase</button>
-              </div>
-            </form>
+                <div className="grid-2">
+                  <label className="field">
+                    <span>Phase name *</span>
+                    <input
+                      required
+                      value={createPhaseForm.name}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, name: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Sequence position (optional)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={createPhaseForm.sequence_position}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, sequence_position: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Target duration days (optional)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={createPhaseForm.target_duration_days}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, target_duration_days: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Description (optional)</span>
+                    <input
+                      value={createPhaseForm.description}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, description: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field span-2">
+                    <span>Internal notes (optional)</span>
+                    <textarea
+                      rows={2}
+                      value={createPhaseForm.internal_notes}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, internal_notes: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Initial step name *</span>
+                    <input
+                      required
+                      value={createPhaseForm.initial_step_name}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_name: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field span-2">
+                    <span>Initial step description</span>
+                    <textarea
+                      rows={3}
+                      value={createPhaseForm.initial_step_description}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_description: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field span-2">
+                    <span>Initial step notes</span>
+                    <textarea
+                      rows={3}
+                      value={createPhaseForm.initial_step_notes}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_notes: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Initial step order (optional)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={createPhaseForm.initial_step_order}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_order: event.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Initial step status (optional)</span>
+                    <select
+                      value={createPhaseForm.initial_step_status}
+                      onChange={(event) => setCreatePhaseForm((prev) => ({ ...prev, initial_step_status: event.target.value }))}
+                    >
+                      <option value="">Default (not_started)</option>
+                      <option value="not_started">not_started</option>
+                      <option value="in_progress">in_progress</option>
+                      <option value="completed">completed</option>
+                      <option value="skipped">skipped</option>
+                      <option value="blocked">blocked</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Initial step responsibility (optional)</span>
+                    <input
+                      value={createPhaseForm.initial_step_responsibility}
+                      onChange={(event) =>
+                        setCreatePhaseForm((prev) => ({ ...prev, initial_step_responsibility: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="field span-2">
+                    <span>Initial step owner (optional)</span>
+                    <input
+                      value={createPhaseForm.initial_step_owner_user_id}
+                      onChange={(event) =>
+                        setCreatePhaseForm((prev) => ({ ...prev, initial_step_owner_user_id: event.target.value }))
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="inline-actions">
+                  <button className="button button-primary" type="submit">Create Client Phase</button>
+                </div>
+              </form>
+            ) : null}
           </article>
           <Modal
             open={Boolean(selectedStepForBlockers)}

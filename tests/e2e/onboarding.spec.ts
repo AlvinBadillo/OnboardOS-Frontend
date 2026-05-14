@@ -126,6 +126,7 @@ test.describe('client onboarding workspace', () => {
     await expect(page.getByRole('status')).toContainText('Attachment removed');
     await expect(templateStepRow).not.toContainText('owner-evidence.txt');
 
+    await page.getByRole('button', { name: 'Add Phase' }).click();
     await page.getByLabel('Phase name *').fill('Client Specific Phase');
     await page.getByLabel('Initial step name *').fill('Client Initial Step');
     await page.getByRole('button', { name: 'Create Client Phase' }).click();
