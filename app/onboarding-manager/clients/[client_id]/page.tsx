@@ -114,17 +114,7 @@ function summarizeInstancePhase(phase: PhaseInstance) {
 
 function isAssignableOwnerForClient(user: User, clientId: string) {
   if (!user.is_active) return false;
-
-  const roles = user.roles || [];
-  if (roles.some((role) => role === 'medido_admin' || role === 'medido_onboarding_manager')) {
-    return true;
-  }
-
-  if (roles.some((role) => role === 'client_admin' || role === 'client_member')) {
-    return (user.client_id || '').trim() === clientId;
-  }
-
-  return false;
+  return (user.client_id || '').trim() === clientId;
 }
 
 export default function OnboardingManagerClientDetailPage() {
@@ -422,7 +412,7 @@ export default function OnboardingManagerClientDetailPage() {
         apiRequest<User[]>({
           path: '/users',
           userId,
-          query: { limit: 200, offset: 0 },
+          query: { client_id, limit: 200, offset: 0 },
         }),
         apiRequest<OnboardingTemplate[]>({
           path: '/onboarding-templates',
@@ -450,7 +440,9 @@ export default function OnboardingManagerClientDetailPage() {
             instance.client_id === client_id
             || (instance.client_name || '').toLowerCase() === row.name.toLowerCase(),
         );
-      const nextUsers = usersRes.status === 'fulfilled' ? usersRes.value : [];
+      const nextUsers = usersRes.status === 'fulfilled'
+        ? usersRes.value.filter((user) => isAssignableOwnerForClient(user, client_id))
+        : [];
       const nextTemplates = templatesRes.status === 'fulfilled' ? templatesRes.value : [];
 
       setClient(row);
