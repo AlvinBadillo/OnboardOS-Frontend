@@ -121,10 +121,9 @@ function onboardingLookupValue(instance: OnboardingInstance): string {
 
 function instanceDisplayName(instance?: Partial<OnboardingInstance> | null): string {
   if (!instance) return 'Onboarding Instance';
-  return (
-    (instance.name || instance.instance_name || '').trim()
-    || `Instance ${instance.instance_id?.slice(0, 8) || ''}`.trim()
-  );
+  const explicitName = (instance.name || instance.instance_name || '').trim();
+  if (explicitName && !/^instance\s+[a-f0-9-]{6,}$/i.test(explicitName)) return explicitName;
+  return 'Onboarding Run';
 }
 
 function summarizeInstancePhase(phase: PhaseInstance) {
@@ -726,20 +725,20 @@ export default function ClientDetailPage() {
 
     const instanceLabel = instanceDisplayName(instance);
     const firstConfirm = window.confirm(
-      `Delete onboarding instance "${instanceLabel}" for ${client.name}? This will remove the current pipeline from this client.`,
+      `Delete "${instanceLabel}" for ${client.name}? This will remove the current pipeline from this client.`,
     );
     if (!firstConfirm) return;
 
     const secondConfirm = window.confirm(
-      'This permanently deletes the onboarding instance and all nested phases, steps, blockers, and related audit rows. This cannot be undone. Continue?',
+      'This permanently deletes the onboarding run and all nested phases, steps, blockers, and related audit rows. This cannot be undone. Continue?',
     );
     if (!secondConfirm) return;
 
     const typedConfirmation = window.prompt(
-      `Type DELETE ${instance.instance_id} to confirm permanent removal of this onboarding instance.`,
+      'Type DELETE to confirm permanent removal of this onboarding run.',
       '',
     );
-    if (typedConfirmation !== `DELETE ${instance.instance_id}`) {
+    if (typedConfirmation !== 'DELETE') {
       notify({ kind: 'info', title: 'Deletion cancelled', description: 'Confirmation text did not match. No changes were made.' });
       return;
     }
@@ -1551,7 +1550,7 @@ export default function ClientDetailPage() {
           </label>
 
           <label className="field">
-            <span>Existing onboarding instance</span>
+            <span>Existing onboarding</span>
             <select
               value={selectedInstanceId}
               onChange={(event) => {
@@ -1609,11 +1608,11 @@ export default function ClientDetailPage() {
             disabled={!deletableInstance || pipelineLoading}
             title={!deletableInstance ? 'No onboarding instance selected.' : 'Delete the currently selected onboarding instance and all of its nested data.'}
           >
-            Remove Current Instance
+            Remove Current Onboarding
           </button>
           {onboardingDetail ? (
             <Link href="#instance-workspace" className="button button-secondary">
-              Jump to Instance
+              Jump to Onboarding
             </Link>
           ) : null}
         </div>
@@ -1744,7 +1743,7 @@ export default function ClientDetailPage() {
                       </div>
                       <div className="template-flow-overview manager-instance-overview">
                         <div className="template-flow-overview-pill">
-                          <span>Instance</span>
+                          <span>Onboarding</span>
                           <strong>{instanceDisplayName(onboardingDetail.onboarding_instance)}</strong>
                         </div>
                         <div className="template-flow-overview-pill">
@@ -2353,12 +2352,19 @@ export default function ClientDetailPage() {
                   </label>
                   <label className="field span-2">
                     <span>Initial step owner (optional)</span>
-                    <input
+                    <select
                       value={createPhaseForm.initial_step_owner_user_id}
                       onChange={(event) =>
                         setCreatePhaseForm((prev) => ({ ...prev, initial_step_owner_user_id: event.target.value }))
                       }
-                    />
+                    >
+                      <option value="">Unassigned</option>
+                      {clientUsers.map((user) => (
+                        <option key={user.user_id} value={user.user_id}>
+                          {user.name} · {user.email}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
                 <div className="inline-actions">

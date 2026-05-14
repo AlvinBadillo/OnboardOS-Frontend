@@ -241,17 +241,16 @@ test.describe('client onboarding workspace', () => {
     const createdInstance = firstInstances.find((item) => item.client_id === client.client_id);
     expect(createdInstance).toBeTruthy();
 
-    const promptText = `DELETE ${createdInstance!.instance_id}`;
     const dialogHandler = async (dialog: { message: () => string; accept: (promptText?: string) => Promise<void> }) => {
       if (dialog.message().includes('Type DELETE')) {
-        await dialog.accept(promptText);
+        await dialog.accept('DELETE');
         page.off('dialog', dialogHandler);
         return;
       }
       await dialog.accept();
     };
     page.on('dialog', dialogHandler);
-    await page.getByRole('button', { name: 'Remove Current Instance' }).click();
+    await page.getByRole('button', { name: 'Remove Current Onboarding' }).click();
     await expect(page.getByRole('status')).toContainText('Onboarding instance removed');
 
     await page.getByLabel('Published template').selectOption(secondTemplate.template_id);
@@ -259,7 +258,7 @@ test.describe('client onboarding workspace', () => {
     await expect(page.getByRole('status')).toContainText('Onboarding started');
     await expect(page.getByRole('button', { name: 'Preview phase Kickoff B' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start Onboarding From Template' })).toBeDisabled();
-    await expect(page.getByLabel('Existing onboarding instance')).toContainText('Instance');
+    await expect(page.getByLabel('Existing onboarding')).toContainText('Onboarding Run');
   });
 
   test('updates task statuses, reopens phases on revert, and supports override phase completion', async ({
