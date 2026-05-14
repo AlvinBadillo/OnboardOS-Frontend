@@ -195,6 +195,7 @@ export default function ClientDetailPage() {
   const [selectedInstanceId, setSelectedInstanceId] = useState('');
   const [onboardingDetail, setOnboardingDetail] = useState<OnboardingInstanceDetailResponse | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
+  const [clientDetailsOpen, setClientDetailsOpen] = useState(false);
   const [editClientOpen, setEditClientOpen] = useState(false);
   const [editClientSaving, setEditClientSaving] = useState(false);
   const [selectedPhaseInstanceId, setSelectedPhaseInstanceId] = useState<string | null>(null);
@@ -1483,17 +1484,36 @@ export default function ClientDetailPage() {
         )}
       />
 
-      <article className="card workspace-section workspace-detail-grid">
-        <p><strong>Business Email:</strong> {client.business_email || '-'}</p>
-        <p><strong>Primary Contact:</strong> {client.primary_contact_name || '-'}</p>
-        <p><strong>Primary Contact Email:</strong> {client.primary_contact_email || '-'}</p>
-        <p><strong>Phone:</strong> {client.phone_number || '-'}</p>
-        <p><strong>Country / Region:</strong> {client.country_region || '-'}</p>
-        <p><strong>Time Zone:</strong> {client.time_zone || '-'}</p>
-        <p><strong>Billing Address:</strong> {client.billing_address || '-'}</p>
-        <p><strong>Notes:</strong> {client.notes || '-'}</p>
-        <p><strong>Created:</strong> {formatDate(client.created_at)}</p>
-        <p><strong>Updated:</strong> {formatDate(client.updated_at)}</p>
+      <article className="card workspace-section stack-sm">
+        <div className="workspace-section-header">
+          <div className="workspace-section-heading">
+            <h3>Client Details</h3>
+            <p className="workspace-section-copy">Private client contact and account information.</p>
+          </div>
+          <button
+            className="button button-secondary"
+            type="button"
+            aria-expanded={clientDetailsOpen}
+            aria-controls="admin-client-details"
+            onClick={() => setClientDetailsOpen((current) => !current)}
+          >
+            {clientDetailsOpen ? 'Hide Details' : 'Show Details'}
+          </button>
+        </div>
+        {clientDetailsOpen ? (
+          <div id="admin-client-details" className="workspace-detail-grid">
+            <p><strong>Business Email:</strong> {client.business_email || '-'}</p>
+            <p><strong>Primary Contact:</strong> {client.primary_contact_name || '-'}</p>
+            <p><strong>Primary Contact Email:</strong> {client.primary_contact_email || '-'}</p>
+            <p><strong>Phone:</strong> {client.phone_number || '-'}</p>
+            <p><strong>Country / Region:</strong> {client.country_region || '-'}</p>
+            <p><strong>Time Zone:</strong> {client.time_zone || '-'}</p>
+            <p><strong>Billing Address:</strong> {client.billing_address || '-'}</p>
+            <p><strong>Notes:</strong> {client.notes || '-'}</p>
+            <p><strong>Created:</strong> {formatDate(client.created_at)}</p>
+            <p><strong>Updated:</strong> {formatDate(client.updated_at)}</p>
+          </div>
+        ) : null}
       </article>
 
       <article className="card workspace-section stack-sm">

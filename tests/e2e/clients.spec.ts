@@ -138,6 +138,7 @@ test.describe('clients workspace', () => {
     await expect(page.getByRole('status')).toContainText('Client updated');
     await expect(page.getByText('Status: active')).toBeVisible();
     await expect(page.locator('.workspace-metric-chip').filter({ hasText: 'client status' })).toContainText('active');
+    await page.getByRole('button', { name: 'Show Details' }).click();
     await expect(page.getByText('Updated by Playwright')).toBeVisible();
   });
 
