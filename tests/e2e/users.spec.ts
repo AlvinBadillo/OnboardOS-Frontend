@@ -221,7 +221,7 @@ test.describe('users workspace', () => {
     await expect(page.getByText('Edit Access: View only')).toBeVisible();
   });
 
-  test('edits roles and deactivates/reactivates a user from the directory', async ({
+  test('edits a user and deactivates/reactivates from the directory', async ({
     page,
     adminSession,
     api,
@@ -259,10 +259,12 @@ test.describe('users workspace', () => {
     const row = directory.locator('.list-row').filter({ hasText: email }).first();
     await expect(row).toContainText('roles: client_member');
 
-    await row.getByRole('button', { name: 'Edit Roles' }).click();
+    await row.getByRole('button', { name: 'Edit' }).click();
     const editDialog = page.getByRole('dialog').filter({
-      has: page.getByRole('heading', { name: 'Edit Roles' }),
+      has: page.getByRole('heading', { name: 'Edit User' }),
     });
+    await expect(editDialog.getByLabel('Name *')).toHaveValue(managedUser.name);
+    await expect(editDialog.getByLabel('Email *')).toHaveValue(email);
     const editUserType = editDialog.getByLabel('User Type');
     await expect(editUserType.locator('option')).toHaveText([
       'Medido Admin',
@@ -271,8 +273,9 @@ test.describe('users workspace', () => {
       'Client Member',
     ]);
     await editUserType.selectOption('medido_onboarding_manager');
-    await editDialog.getByRole('button', { name: 'Save Roles' }).click();
-    await expect(page.getByRole('status')).toContainText('Roles updated');
+    await editDialog.getByLabel('Reason').fill('Playwright directory update');
+    await editDialog.getByRole('button', { name: 'Save User' }).click();
+    await expect(page.getByRole('status')).toContainText('User updated');
     await expect(row).toContainText('medido_onboarding_manager');
 
     await row.getByRole('button', { name: 'Deactivate' }).click();

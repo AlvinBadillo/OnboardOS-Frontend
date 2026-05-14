@@ -18,7 +18,7 @@ import {
   SetUserActivePayload,
   TransferUserWorkPayload,
   TransferUserWorkResult,
-  UpdateUserRolesPayload,
+  UpdateUserPayload,
   User,
   UserActiveWorkSummary,
 } from '../../../types';
@@ -42,6 +42,26 @@ const defaultForm: CreateUserPayload & { role: string } = {
   roles: ['client_member'],
 };
 
+type EditUserForm = {
+  name: string;
+  email: string;
+  password: string;
+  is_active: boolean;
+  client_id: string;
+  role: string;
+  reason: string;
+};
+
+const defaultEditForm: EditUserForm = {
+  name: '',
+  email: '',
+  password: '',
+  is_active: true,
+  client_id: '',
+  role: 'client_member',
+  reason: '',
+};
+
 export default function UsersPage() {
   const { user, userId } = useAuth();
   const { notify } = useToast();
@@ -55,7 +75,7 @@ export default function UsersPage() {
   const [form, setForm] = useState(defaultForm);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [editRolesInput, setEditRolesInput] = useState('');
+  const [editForm, setEditForm] = useState<EditUserForm>(defaultEditForm);
   const [transferUser, setTransferUser] = useState<User | null>(null);
   const [transferCandidates, setTransferCandidates] = useState<User[]>([]);
   const [transferToUserId, setTransferToUserId] = useState('');
@@ -66,6 +86,7 @@ export default function UsersPage() {
   const hasNextPage = rows.length === PAGE_SIZE;
   const activeUserCount = useMemo(() => rows.filter((item) => item.is_active).length, [rows]);
   const selectedCreateRoleRequiresClient = clientLinkedRoles.has(form.role);
+  const selectedEditRoleRequiresClient = clientLinkedRoles.has(editForm.role);
   const isAdminUser = useMemo(() => (user?.roles || []).includes('medido_admin'), [user?.roles]);
   const userDetailBasePath = pathname.startsWith('/onboarding-manager/users') ? '/onboarding-manager/users' : '/admin/users';
   const createRoleOptions = useMemo(() => {
@@ -178,32 +199,81 @@ export default function UsersPage() {
     }
   }
 
-  function openRoleEditor(item: User) {
+  function openUserEditor(item: User) {
     setEditingUser(item);
-    setEditRolesInput(item.roles?.[0] || 'client_member');
+    setEditForm({
+      name: item.name || '',
+      email: item.email || '',
+      password: '',
+      is_active: item.is_active,
+      client_id: item.client_id || '',
+      role: item.roles?.[0] || 'client_member',
+      reason: '',
+    });
   }
 
-  async function updateRoles(event: FormEvent) {
+  async function updateUser(event: FormEvent) {
     event.preventDefault();
     if (!editingUser) return;
-    const role = editRolesInput.trim();
-    if (!role) {
-      notify({ kind: 'info', title: 'Missing role', description: 'Select a user type.' });
+    const selectedRole = editForm.role.trim();
+    const payload: UpdateUserPayload = {
+      name: editForm.name.trim(),
+      email: editForm.email.trim(),
+      is_active: editForm.is_active,
+      roles: [selectedRole],
+      reason: editForm.reason.trim() || undefined,
+    };
+    if (editForm.password.trim()) {
+      payload.password = editForm.password.trim();
+    }
+    if (clientLinkedRoles.has(selectedRole)) {
+      payload.client_id = (editForm.client_id || '').trim();
+    }
+
+    if (!payload.name || !payload.email || !selectedRole) {
+      notify({ kind: 'info', title: 'Missing fields', description: 'Name, email, and user type are required.' });
+      return;
+    }
+    if (clientLinkedRoles.has(selectedRole) && !payload.client_id) {
+      notify({ kind: 'info', title: 'Missing client', description: 'Client Admin and Client Member users must be assigned to a client.' });
       return;
     }
 
     setSavingUserAction(true);
     try {
-      const payload: UpdateUserRolesPayload = { roles: [role] };
       const updated = await apiRequest<User>({
-        path: `/users/${editingUser.user_id}/roles`,
+        path: `/users/${editingUser.user_id}`,
         method: 'PATCH',
         userId,
         body: payload,
       });
-      notify({ kind: 'success', title: 'Roles updated', description: `${updated.name || updated.email}: ${updated.roles.join(', ')}` });
+      notify({ kind: 'success', title: 'User updated', description: `${updated.name || updated.email}: ${updated.roles.join(', ')}` });
       setEditingUser(null);
-      setEditRolesInput('');
+      setEditForm(defaultEditForm);
+      await load();
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSavingUserAction(false);
+    }
+  }
+
+  async function deleteUser() {
+    if (!editingUser) return;
+    if (!window.confirm(`Delete ${editingUser.email}? This removes the user from active app access.`)) return;
+
+    setSavingUserAction(true);
+    try {
+      await apiRequest<{ deleted: boolean }>({
+        path: `/users/${editingUser.user_id}`,
+        method: 'DELETE',
+        userId,
+        body: { reason: editForm.reason.trim() || undefined },
+      });
+      notify({ kind: 'success', title: 'User deleted', description: editingUser.email });
+      setEditingUser(null);
+      setEditForm(defaultEditForm);
       await load();
     } catch (error) {
       const msg = normalizeErrorMessage(error);
@@ -372,8 +442,8 @@ export default function UsersPage() {
               </Link>
               {isAdminUser ? (
                 <>
-                  <button className="button button-secondary" type="button" onClick={() => openRoleEditor(item)}>
-                    Edit Roles
+                  <button className="button button-secondary" type="button" onClick={() => openUserEditor(item)}>
+                    Edit
                   </button>
                   <button
                     className="button button-secondary"
@@ -473,28 +543,83 @@ export default function UsersPage() {
 
       <Modal
         open={Boolean(editingUser)}
-        title="Edit Roles"
-        description={editingUser ? `Update role assignments for ${editingUser.email}.` : ''}
+        title="Edit User"
+        description={editingUser ? `Update account details, access, and role assignment for ${editingUser.email}.` : ''}
         onClose={() => {
           setEditingUser(null);
-          setEditRolesInput('');
+          setEditForm(defaultEditForm);
         }}
       >
-        <form className="stack" onSubmit={updateRoles}>
-          <label className="field">
-            <span>User Type</span>
-            <select
-              required
-              value={editRolesInput}
-              onChange={(event) => setEditRolesInput(event.target.value)}
-            >
-              {userTypeOptions.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
-          </label>
+        <form className="stack" onSubmit={updateUser}>
+          <div className="grid-2">
+            <label className="field">
+              <span>Name *</span>
+              <input required value={editForm.name} onChange={(event) => setEditForm((prev) => ({ ...prev, name: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Email *</span>
+              <input required type="email" value={editForm.email} onChange={(event) => setEditForm((prev) => ({ ...prev, email: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                minLength={8}
+                value={editForm.password}
+                onChange={(event) => setEditForm((prev) => ({ ...prev, password: event.target.value }))}
+                placeholder="Leave blank to keep current password"
+              />
+            </label>
+            <label className="field">
+              <span>User Type</span>
+              <select
+                required
+                value={editForm.role}
+                onChange={(event) => {
+                  const role = event.target.value;
+                  setEditForm((prev) => ({
+                    ...prev,
+                    role,
+                    client_id: clientLinkedRoles.has(role) ? (prev.client_id || clients[0]?.client_id || '') : '',
+                  }));
+                }}
+              >
+                {userTypeOptions.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+            {selectedEditRoleRequiresClient ? (
+              <label className="field">
+                <span>Client *</span>
+                <select
+                  required
+                  value={editForm.client_id || ''}
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, client_id: event.target.value }))}
+                >
+                  <option value="" disabled>Select client</option>
+                  {clients.map((client) => (
+                    <option key={client.client_id} value={client.client_id}>{client.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label className="field">
+              <span>Reason</span>
+              <input value={editForm.reason} onChange={(event) => setEditForm((prev) => ({ ...prev, reason: event.target.value }))} />
+            </label>
+            <label className="checkbox-inline modal-checkbox">
+              <input
+                type="checkbox"
+                checked={editForm.is_active}
+                onChange={(event) => setEditForm((prev) => ({ ...prev, is_active: event.target.checked }))}
+              />
+              Active user
+            </label>
+          </div>
           <div className="inline-actions modal-actions">
-            <button className="button button-primary" type="submit" disabled={savingUserAction}>Save Roles</button>
+            <button className="button button-primary" type="submit" disabled={savingUserAction}>Save User</button>
+            <button className="button button-danger" type="button" disabled={savingUserAction} onClick={deleteUser}>Delete User</button>
           </div>
         </form>
       </Modal>
