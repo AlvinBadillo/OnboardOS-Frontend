@@ -104,6 +104,16 @@ export type CreateUserPayload = {
   roles?: string[];
 };
 
+export type UpdateUserPayload = {
+  name: string;
+  email: string;
+  password?: string;
+  is_active?: boolean;
+  client_id?: string;
+  roles: string[];
+  reason?: string;
+};
+
 export type UpdateUserRolesPayload = {
   roles: string[];
   reason?: string;

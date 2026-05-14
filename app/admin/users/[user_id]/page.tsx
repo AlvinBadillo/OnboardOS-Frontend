@@ -12,8 +12,7 @@ import { LoadingState } from '../../../../components/ui/page-states';
 import { apiRequest, normalizeErrorMessage } from '../../../../lib/api';
 import {
   Client,
-  SetUserActivePayload,
-  UpdateUserRolesPayload,
+  UpdateUserPayload,
   User,
 } from '../../../../types';
 
@@ -28,8 +27,13 @@ const adminRoleOptions = [
 const managerRoleOptions = adminRoleOptions.filter((item) => item.value !== 'medido_admin');
 
 type EditUserForm = {
+  name: string;
+  email: string;
+  password: string;
   role: string;
+  client_id: string;
   is_active: boolean;
+  reason: string;
 };
 
 function firstRole(user: User | null) {
@@ -43,8 +47,13 @@ function clientName(clients: Client[], clientId?: string | null) {
 
 function buildForm(user: User): EditUserForm {
   return {
+    name: user.name || '',
+    email: user.email || '',
+    password: '',
     role: firstRole(user),
+    client_id: user.client_id || '',
     is_active: user.is_active,
+    reason: '',
   };
 }
 
@@ -61,8 +70,13 @@ export default function UserDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<EditUserForm>({
+    name: '',
+    email: '',
+    password: '',
     role: 'client_member',
+    client_id: '',
     is_active: true,
+    reason: '',
   });
 
   const isAdminUser = useMemo(() => (signedInUser?.roles || []).includes('medido_admin'), [signedInUser?.roles]);
@@ -74,6 +88,7 @@ export default function UserDetailPage() {
   const isOnboardingManagerWorkspace = basePath === '/onboarding-manager/users';
   const role = firstRole(targetUser);
   const roleOptions = isAdminUser ? adminRoleOptions : managerRoleOptions;
+  const selectedRoleRequiresClient = clientLinkedRoles.has(form.role);
   const canEdit = Boolean(
     targetUser
     && !isOnboardingManagerWorkspace
@@ -116,44 +131,66 @@ export default function UserDetailPage() {
     event.preventDefault();
     if (!targetUser) return;
 
+    const name = form.name.trim();
+    const email = form.email.trim();
     const nextRole = form.role.trim();
-    if (!nextRole) {
-      notify({ kind: 'info', title: 'Missing role', description: 'Select a user type.' });
+    if (!name || !email || !nextRole) {
+      notify({ kind: 'info', title: 'Missing fields', description: 'Name, email, and user type are required.' });
       return;
     }
     if (!isAdminUser && !editableTargetRoles.has(nextRole)) {
       notify({ kind: 'error', title: 'Insufficient permissions', description: 'Onboarding managers cannot assign Medido Admin access.' });
       return;
     }
+    if (clientLinkedRoles.has(nextRole) && !form.client_id.trim()) {
+      notify({ kind: 'info', title: 'Missing client', description: 'Client Admin and Client Member users must be assigned to a client.' });
+      return;
+    }
 
     setSaving(true);
     try {
-      let updated = targetUser;
-
-      if ((updated.roles || []).join(',') !== [nextRole].join(',')) {
-        const rolesPayload: UpdateUserRolesPayload = { roles: [nextRole] };
-        updated = await apiRequest<User>({
-          path: `/users/${targetUser.user_id}/roles`,
-          method: 'PATCH',
-          userId,
-          body: rolesPayload,
-        });
-      }
-
-      if (updated.is_active !== form.is_active) {
-        const lifecyclePayload: SetUserActivePayload = { is_active: form.is_active };
-        updated = await apiRequest<User>({
-          path: `/users/${targetUser.user_id}/lifecycle`,
-          method: 'PATCH',
-          userId,
-          body: lifecyclePayload,
-        });
-      }
+      const payload: UpdateUserPayload = {
+        name,
+        email,
+        password: form.password.trim() || undefined,
+        roles: [nextRole],
+        client_id: clientLinkedRoles.has(nextRole) ? form.client_id.trim() : undefined,
+        is_active: form.is_active,
+        reason: form.reason.trim() || undefined,
+      };
+      const updated = await apiRequest<User>({
+        path: `/users/${targetUser.user_id}`,
+        method: 'PATCH',
+        userId,
+        body: payload,
+      });
 
       setTargetUser(updated);
       setForm(buildForm(updated));
       setEditOpen(false);
       notify({ kind: 'success', title: 'User updated', description: `${updated.name} (${updated.email})` });
+    } catch (error) {
+      const msg = normalizeErrorMessage(error);
+      notify({ kind: 'error', title: msg.title, description: msg.description });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteUser() {
+    if (!targetUser || !canEdit) return;
+    if (!window.confirm(`Delete ${targetUser.email}? This cannot be undone.`)) return;
+
+    setSaving(true);
+    try {
+      await apiRequest<{ deleted: boolean }>({
+        path: `/users/${targetUser.user_id}`,
+        method: 'DELETE',
+        userId,
+        body: { reason: `Deleted from admin user detail for ${targetUser.email}` },
+      });
+      notify({ kind: 'success', title: 'User deleted', description: targetUser.email });
+      window.location.href = basePath;
     } catch (error) {
       const msg = normalizeErrorMessage(error);
       notify({ kind: 'error', title: msg.title, description: msg.description });
@@ -237,11 +274,40 @@ export default function UserDetailPage() {
         }}
       >
         <form className="stack" onSubmit={saveUser}>
-          <div className="workspace-detail-grid">
-            <p><strong>Name:</strong> {targetUser.name || '-'}</p>
-            <p><strong>Email:</strong> {targetUser.email || '-'}</p>
-            <p><strong>Client:</strong> {clientName(clients, targetUser.client_id)}</p>
-            <p><strong>Current Status:</strong> {targetUser.is_active ? 'Active' : 'Inactive'}</p>
+          <div className="grid-2">
+            <label className="field">
+              <span>Name *</span>
+              <input required value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Email *</span>
+              <input required type="email" value={form.email} onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))} />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                minLength={8}
+                value={form.password}
+                placeholder="Leave blank to keep current password"
+                onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
+              />
+            </label>
+            {selectedRoleRequiresClient ? (
+              <label className="field">
+                <span>Client *</span>
+                <select
+                  required
+                  value={form.client_id}
+                  onChange={(event) => setForm((prev) => ({ ...prev, client_id: event.target.value }))}
+                >
+                  <option value="" disabled>Select client</option>
+                  {clients.map((client) => (
+                    <option key={client.client_id} value={client.client_id}>{client.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
           <div className="stack-sm">
             <div className="field">
@@ -255,7 +321,11 @@ export default function UserDetailPage() {
                       type="button"
                       className={`button ${selected ? 'button-primary' : 'button-secondary'} user-role-option`}
                       aria-pressed={selected}
-                      onClick={() => setForm((prev) => ({ ...prev, role: item.value }))}
+                      onClick={() => setForm((prev) => ({
+                        ...prev,
+                        role: item.value,
+                        client_id: clientLinkedRoles.has(item.value) ? (prev.client_id || clients[0]?.client_id || '') : '',
+                      }))}
                     >
                       {item.label}
                     </button>
@@ -271,6 +341,10 @@ export default function UserDetailPage() {
               />
               Active user
             </label>
+            <label className="field">
+              <span>Reason</span>
+              <input value={form.reason} onChange={(event) => setForm((prev) => ({ ...prev, reason: event.target.value }))} />
+            </label>
           </div>
           <div className="inline-actions modal-actions">
             <button className="button button-secondary" type="button" onClick={() => setEditOpen(false)}>
@@ -278,6 +352,9 @@ export default function UserDetailPage() {
             </button>
             <button className="button button-primary" type="submit" disabled={saving}>
               {saving ? 'Saving...' : 'Save User'}
+            </button>
+            <button className="button button-danger" type="button" disabled={saving} onClick={deleteUser}>
+              Delete User
             </button>
           </div>
         </form>

@@ -288,6 +288,72 @@ test.describe('users workspace', () => {
     expect(refreshed.roles).toContain('medido_onboarding_manager');
   });
 
+  test('admin edits full user details and deletes a user from detail page', async ({
+    page,
+    adminSession,
+    api,
+  }) => {
+    const adminApi = await api.forRole('medido_admin');
+    const originalEmail = `${api.uniqueName('detail-edit-user')}@local.dev`;
+    const updatedEmail = `${api.uniqueName('detail-edit-updated')}@local.dev`;
+    const client = await adminApi.post<Client>('/clients', {
+      body: {
+        name: api.uniqueName('detail-edit-client'),
+        business_email: `${api.uniqueName('detail-edit-client')}@local.dev`,
+        primary_contact_name: 'Detail Edit Contact',
+        primary_contact_email: `${api.uniqueName('detail-edit-contact')}@local.dev`,
+        phone_number: '+1 787 555 0771',
+        country_region: 'PR',
+        status: 'active',
+      },
+      expectedStatus: 201,
+    });
+    const managedUser = await adminApi.post<User>('/users', {
+      body: {
+        name: api.uniqueName('detail-edit-user'),
+        email: originalEmail,
+        password: 'PlaywrightUser123!',
+        roles: ['client_member'],
+        client_id: client.client_id,
+        is_active: true,
+      },
+      expectedStatus: 201,
+    });
+
+    await adminSession.goto(page, `/admin/users/${managedUser.user_id}`);
+    await page.getByRole('button', { name: 'Edit User' }).click();
+    const dialog = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Edit User' }),
+    });
+    await dialog.getByLabel('Name *').fill('Updated Detail User');
+    await dialog.getByLabel('Email *').fill(updatedEmail);
+    await dialog.getByLabel('Password').fill('UpdatedUser123!');
+    await dialog.getByRole('button', { name: 'Medido Onboarding Manager' }).click();
+    await dialog.getByLabel('Active user').uncheck();
+    await dialog.getByLabel('Reason').fill('Playwright full detail update');
+    await dialog.getByRole('button', { name: 'Save User' }).click();
+    await expect(page.getByRole('status')).toContainText('User updated');
+    await expect(page.getByRole('heading', { name: 'Updated Detail User' })).toBeVisible();
+    await expect(page.getByText(updatedEmail).first()).toBeVisible();
+    await expect(page.getByText('User Type: medido_onboarding_manager')).toBeVisible();
+    await expect(page.getByText('Status: Inactive')).toBeVisible();
+
+    const refreshed = await adminApi.get<User>(`/users/${managedUser.user_id}`);
+    expect(refreshed.name).toBe('Updated Detail User');
+    expect(refreshed.email).toBe(updatedEmail);
+    expect(refreshed.roles).toEqual(['medido_onboarding_manager']);
+    expect(refreshed.client_id).toBeNull();
+    expect(refreshed.is_active).toBe(false);
+
+    await page.getByRole('button', { name: 'Edit User' }).click();
+    page.once('dialog', (dialogBox) => dialogBox.accept());
+    await page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Edit User' }),
+    }).getByRole('button', { name: 'Delete User' }).click();
+    await expect(page).toHaveURL(/\/admin\/users$/);
+    await adminApi.get(`/users/${managedUser.user_id}`, { expectedStatus: 404 });
+  });
+
   test('requires ownership transfer before deactivating a user with active work', async ({
     page,
     adminSession,
