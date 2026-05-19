@@ -285,10 +285,13 @@ Notes:
 Commands:
 
 ```bash
+npm run test:e2e:auto
 npm run test:e2e
 npm run test:e2e:ui
 npm run test:e2e:headed
 ```
+
+`test:e2e:auto` runs the same Playwright suite with the seeded local role credentials and default local `PLAYWRIGHT_DATABASE_URL`/`PLAYWRIGHT_API_BASE_URL` values prefilled.
 
 Each `npm run test:e2e` run also refreshes the generated frontend performance report:
 
@@ -298,16 +301,17 @@ docs/performance-report.html
 
 Current automated inventory:
 
-- `tests/e2e/blockers.spec.ts`: 1 test
 - `tests/e2e/auth.spec.ts`: 2 tests
-- `tests/e2e/smoke.spec.ts`: 9 tests
-- `tests/e2e/users.spec.ts`: 7 tests
+- `tests/e2e/blockers.spec.ts`: 2 tests
 - `tests/e2e/clients.spec.ts`: 4 tests
-- `tests/e2e/templates.spec.ts`: 5 tests
-- `tests/e2e/onboarding.spec.ts`: 3 tests
-- `tests/e2e/onboarding-manager.spec.ts`: 4 tests
+- `tests/e2e/full-onboarding.spec.ts`: 1 test
+- `tests/e2e/onboarding-manager.spec.ts`: 6 tests
+- `tests/e2e/onboarding.spec.ts`: 4 tests
+- `tests/e2e/smoke.spec.ts`: 9 tests
+- `tests/e2e/templates.spec.ts`: 8 tests
+- `tests/e2e/users.spec.ts`: 9 tests
 
-Current total: `35` Playwright tests.
+Current total: `45` Playwright tests.
 
 ### Debug Mode
 

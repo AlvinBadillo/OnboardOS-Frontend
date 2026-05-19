@@ -3,13 +3,18 @@ const path = require('path');
 const { performance } = require('perf_hooks');
 
 const DEFAULT_OUTPUT_FILE = 'docs/performance-report.html';
-const DEFAULT_EXPECTED_TEST_COUNT = 18;
 const ENDPOINT_TIMEOUT_MS = 10_000;
+const ENDPOINT_BUDGET_MS = 2_000;
+const SLOW_WORKFLOW_MS = 10_000;
 
 const COLORS = {
+  auth: '#7dd3fc',
+  blockers: '#f87171',
   templates: '#55a7ff',
   clients: '#2dd4e6',
   onboarding: '#48d597',
+  'onboarding-manager': '#a78bfa',
+  'full-onboarding': '#fb7185',
   users: '#f7b32b',
   smoke: '#8da2bd',
   default: '#c084fc',
@@ -37,6 +42,11 @@ function clamp(value, min, max) {
 function average(values) {
   if (values.length === 0) return 0;
   return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function positiveNumber(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 function percentile(values, p) {
@@ -81,6 +91,23 @@ function finalAttempt(record) {
   return record.attempts[record.attempts.length - 1];
 }
 
+function finalStatus(record) {
+  return finalAttempt(record)?.status || 'unknown';
+}
+
+function isPassed(record) {
+  return finalStatus(record) === 'passed';
+}
+
+function isSkipped(record) {
+  return finalStatus(record) === 'skipped';
+}
+
+function isFlaky(record) {
+  if (!isPassed(record) || record.attempts.length <= 1) return false;
+  return record.attempts.slice(0, -1).some((attempt) => attempt.status !== 'passed');
+}
+
 function getBaseURL(config) {
   if (process.env.PLAYWRIGHT_BASE_URL?.trim()) {
     return process.env.PLAYWRIGHT_BASE_URL.trim();
@@ -99,7 +126,11 @@ function joinUrl(baseURL, resourcePath) {
 
 function areaKey(group) {
   const value = String(group || '').toLowerCase();
+  if (value.includes('auth')) return 'auth';
+  if (value.includes('blocker')) return 'blockers';
   if (value.includes('client onboarding')) return 'onboarding';
+  if (value.includes('full-onboarding')) return 'full-onboarding';
+  if (value.includes('onboarding-manager')) return 'onboarding-manager';
   if (value.includes('client')) return 'clients';
   if (value.includes('template')) return 'templates';
   if (value.includes('user')) return 'users';
@@ -231,6 +262,136 @@ function buildDurationBuckets(records) {
   return buckets;
 }
 
+const AREA_MEANING = {
+  auth: {
+    title: 'Authentication and sessions',
+    question: 'Can protected access be restored and cleared correctly?',
+  },
+  blockers: {
+    title: 'Blocker management',
+    question: 'Can teams open, resolve, filter, and reopen work-blocking issues?',
+  },
+  clients: {
+    title: 'Client administration',
+    question: 'Can client records and quick onboarding starts be managed from the UI?',
+  },
+  'full-onboarding': {
+    title: 'End-to-end onboarding journey',
+    question: 'Does the core workflow hold together across all major roles?',
+  },
+  'onboarding-manager': {
+    title: 'Onboarding manager operations',
+    question: 'Can managers control queues, approvals, attachments, owners, and blockers?',
+  },
+  onboarding: {
+    title: 'Client onboarding workspace',
+    question: 'Can active pipelines be started, changed, completed, and governed?',
+  },
+  smoke: {
+    title: 'Route access smoke checks',
+    question: 'Do role workspaces and protected-route boundaries load correctly?',
+  },
+  templates: {
+    title: 'Template and catalog governance',
+    question: 'Can reusable workflow definitions be created, published, edited, and versioned?',
+  },
+  users: {
+    title: 'User and role governance',
+    question: 'Can user roles, lifecycle, deletion, and active-work transfer rules be enforced?',
+  },
+  default: {
+    title: 'Other workflow coverage',
+    question: 'Additional UI behavior covered by the suite.',
+  },
+};
+
+function areaMeta(label) {
+  return AREA_MEANING[areaKey(label)] || AREA_MEANING.default;
+}
+
+function buildCoverageAreas(records) {
+  const groups = new Map();
+
+  for (const record of records) {
+    const label = fileLabel(record.file);
+    if (!groups.has(label)) {
+      groups.set(label, {
+        label,
+        meta: areaMeta(label),
+        total: 0,
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        flaky: 0,
+        durations: [],
+        durationMs: 0,
+        slowestTitle: '',
+        slowestMs: 0,
+      });
+    }
+
+    const group = groups.get(label);
+    const attempt = finalAttempt(record);
+    const durationMs = attempt?.durationMs || 0;
+
+    group.total += 1;
+    group.durationMs += durationMs;
+    group.durations.push(durationMs);
+    if (durationMs > group.slowestMs) {
+      group.slowestMs = durationMs;
+      group.slowestTitle = record.title;
+    }
+
+    if (isPassed(record)) group.passed += 1;
+    else if (isSkipped(record)) group.skipped += 1;
+    else group.failed += 1;
+
+    if (isFlaky(record)) group.flaky += 1;
+  }
+
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      passRate: group.total === 0 ? 0 : (group.passed / group.total) * 100,
+      p95Ms: percentile(group.durations, 95),
+    }))
+    .sort((left, right) => {
+      if (right.failed !== left.failed) return right.failed - left.failed;
+      return right.durationMs - left.durationMs;
+    });
+}
+
+function statusLabelForArea(area) {
+  if (area.failed > 0) return 'Needs attention';
+  if (area.skipped > 0) return 'Partial';
+  if (area.flaky > 0) return 'Passed with retry';
+  return 'Covered';
+}
+
+function statusClassForArea(area) {
+  if (area.failed > 0) return 'fail';
+  if (area.skipped > 0 || area.flaky > 0) return 'warn';
+  return 'pass';
+}
+
+function endpointSignal(check) {
+  if (check.skipped) return 'Skipped: missing admin user for authenticated endpoint.';
+  if (!check.ok) return `Failing smoke check: ${check.error || check.status}`;
+  if (check.durationMs > ENDPOINT_BUDGET_MS) return 'Reachable, but above the interactive-response target.';
+  return 'Reachable and within the interactive-response target.';
+}
+
+function endpointStatusClass(check) {
+  if (check.skipped) return 'warn';
+  if (!check.ok) return 'fail';
+  if (check.durationMs > ENDPOINT_BUDGET_MS) return 'warn';
+  return 'pass';
+}
+
+function sortedRecordsByDuration(records) {
+  return [...records].sort((left, right) => finalAttempt(right).durationMs - finalAttempt(left).durationMs);
+}
+
 function axisTicks(min, max, count) {
   if (count <= 1) return [min];
   const step = (max - min) / (count - 1);
@@ -303,14 +464,16 @@ function renderPlot({
     .join('');
   const legendItems = showLegend
     ? [
+        ['auth', COLORS.auth],
+        ['blockers', COLORS.blockers],
         ['templates', COLORS.templates],
         ['clients', COLORS.clients],
         ['onboarding', COLORS.onboarding],
+        ['manager', COLORS['onboarding-manager']],
         ['users', COLORS.users],
-        ['smoke', COLORS.smoke],
       ]
         .map(([label, color], index) => {
-          const x = margin.left + index * 138;
+          const x = margin.left + index * 122;
           return `
             <g transform="translate(${x}, ${height - 18})">
               <circle r="5" fill="${color}" />
@@ -414,8 +577,8 @@ function describeTest(record) {
     return 'This validates role-based access control feedback. A Client Member session reaches an admin-only area and receives a forbidden response through the existing UI error path, confirming that unauthorized access is surfaced clearly.';
   }
 
-  if (title.includes('redirects root to /admin')) {
-    return 'This smoke test confirms the root route redirects to the admin workspace and that the main navigation and working-user header render correctly for a Medido Admin user.';
+  if (title.includes('redirects root to /login')) {
+    return 'This smoke test confirms the root route sends anonymous visitors to the login page instead of loading a protected workspace.';
   }
 
   if (title.includes('blocks protected routes')) {
@@ -467,8 +630,8 @@ function renderTestTimingPlot(records) {
   });
 
   return renderPlot({
-    title: 'Timing Chart',
-    subtitle: 'graph 1',
+    title: 'Slowest User Journeys',
+    subtitle: 'workflow ranking',
     xLabel: 'test case order',
     yLabel: 'execution time',
     xMin: 1,
@@ -482,7 +645,7 @@ function renderTestTimingPlot(records) {
     yFormatter: (value) => `${value.toFixed(1)}s`,
     detailsHtml: renderTestTimingDetails(sorted),
     description:
-      `This chart compares the execution time of all ${records.length} Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.`,
+      `This ranks all ${records.length} browser workflows from slowest to fastest. The first few points are the best candidates for optimization because they combine navigation, mutation, validation, and backend-backed UI work.`,
   });
 }
 
@@ -500,8 +663,8 @@ function renderEndpointScatter(endpointChecks) {
   }));
 
   return renderPlot({
-    title: 'Endpoint Scatter',
-    subtitle: 'graph 2',
+    title: 'Endpoint Smoke Shape',
+    subtitle: 'supporting view',
     xLabel: 'response time',
     yLabel: 'response size',
     xMin: 0,
@@ -515,7 +678,7 @@ function renderEndpointScatter(endpointChecks) {
     yFormatter: formatBytes,
     showLegend: false,
     description:
-      'This compares endpoint response time against payload size. Points farther right are slower; points higher on the chart return more data. This is useful partial performance evidence for API-backed screens.',
+      `Each point is one reachability sample collected after the browser run. Use this to spot unusual payload/latency combinations; use the table above for the actual pass/slow/fail interpretation.`,
   });
 }
 
@@ -532,8 +695,8 @@ function renderWorkflowScatter(groups) {
   }));
 
   return renderPlot({
-    title: 'Workflow Runtime',
-    subtitle: 'graph 3',
+    title: 'Runtime By Product Area',
+    subtitle: 'cost map',
     xLabel: 'total time',
     yLabel: 'test count',
     xMin: 0,
@@ -546,7 +709,7 @@ function renderWorkflowScatter(groups) {
     xFormatter: (value) => `${value.toFixed(0)}s`,
     yFormatter: (value) => `${value.toFixed(0)}`,
     description:
-      'This shows which functional areas dominate runtime. Points farther right consume more total test time, while points higher on the chart contain more test cases.',
+      'This shows which product areas consume the most suite time. A point far to the right is where regressions will hurt iteration speed first; a point high on the chart has broader behavioral coverage.',
   });
 }
 
@@ -570,7 +733,7 @@ function renderRuntimeSummaryPlot(data) {
 
   return renderPlot({
     title: 'Runtime Summary',
-    subtitle: 'graph 4',
+    subtitle: 'suite economics',
     xLabel: 'time',
     yLabel: 'metric',
     xMin: 0,
@@ -584,7 +747,7 @@ function renderRuntimeSummaryPlot(data) {
     yFormatter: (value) => rows[rows.length - Math.round(value)]?.label || '',
     showLegend: false,
     description:
-      'This separates typical workflow time from the cost of running the full evidence suite. Median and average describe individual tests; total and wall-clock describe the entire run.',
+      'This separates typical workflow cost from full-suite cost. Median and p95 describe user-flow complexity; wall-clock describes how expensive the suite is to run during development.',
   });
 }
 
@@ -602,7 +765,7 @@ function renderBucketPlot(records) {
 
   return renderPlot({
     title: 'Duration Buckets',
-    subtitle: 'graph 5',
+    subtitle: 'runtime distribution',
     xLabel: 'time bucket',
     yLabel: 'number of tests',
     xMin: 0,
@@ -616,7 +779,7 @@ function renderBucketPlot(records) {
     yFormatter: (value) => `${value.toFixed(0)}`,
     showLegend: false,
     description:
-      'This distribution shows how many tests fall into each duration range. It helps demonstrate whether the suite is mostly fast or whether there is a long runtime tail.',
+      'This distribution shows whether the suite is mostly quick checks or a few long journeys. A growing >10s bucket is an optimization backlog signal.',
   });
 }
 
@@ -630,12 +793,181 @@ function renderSummaryCell(label, value, detail) {
   `;
 }
 
+function renderInsightCard(label, value, detail, tone = 'neutral') {
+  return `
+    <article class="insight-card ${escapeHtml(tone)}">
+      <span>${escapeHtml(label)}</span>
+      <strong>${escapeHtml(value)}</strong>
+      <p>${escapeHtml(detail)}</p>
+    </article>
+  `;
+}
+
+function renderEvidenceSummary(data, coverageAreas, endpointDurations) {
+  const slowest = sortedRecordsByDuration(data.records)[0];
+  const slowestAttempt = slowest ? finalAttempt(slowest) : null;
+  const slowestArea = coverageAreas[0];
+  const endpointFailures = data.endpointChecks.filter((check) => !check.skipped && !check.ok);
+  const endpointSlow = data.endpointChecks.filter((check) => check.ok && check.durationMs > ENDPOINT_BUDGET_MS);
+  const flakyCount = data.records.filter(isFlaky).length;
+  const suiteTone = data.failed > 0 ? 'fail' : data.skipped > 0 || flakyCount > 0 ? 'warn' : 'pass';
+  const scopeText = data.expectedCount && data.total < data.expectedCount
+    ? `Partial run: ${data.total}/${data.expectedCount} collected tests.`
+    : `Full collected suite: ${data.total} tests across ${coverageAreas.length} workflow areas.`;
+  const endpointTone = endpointFailures.length > 0 ? 'fail' : endpointSlow.length > 0 ? 'warn' : 'pass';
+  const endpointDetail = endpointFailures.length > 0
+    ? `${endpointFailures.length} endpoint smoke check(s) failed.`
+    : endpointSlow.length > 0
+      ? `${endpointSlow.length} endpoint smoke check(s) exceeded ${formatDuration(ENDPOINT_BUDGET_MS)}.`
+      : `${endpointDurations.length} endpoint smoke check(s) were reachable within target.`;
+
+  return `
+    <section class="insight-grid" aria-label="Meaningful run interpretation">
+      ${renderInsightCard(
+        'Release Evidence',
+        `${data.passed}/${data.total} passed`,
+        `${scopeText} This is primarily regression evidence for user workflows, not a load test.`,
+        suiteTone,
+      )}
+      ${renderInsightCard(
+        'Slowest Workflow',
+        slowestAttempt ? formatDuration(slowestAttempt.durationMs) : 'n/a',
+        slowest ? `${truncate(slowest.title, 96)} (${fileLabel(slowest.file)})` : 'No completed workflow timings were captured.',
+        slowestAttempt && slowestAttempt.durationMs > SLOW_WORKFLOW_MS ? 'warn' : 'neutral',
+      )}
+      ${renderInsightCard(
+        'Cost Center',
+        slowestArea ? slowestArea.meta.title : 'n/a',
+        slowestArea ? `${slowestArea.total} test(s), ${formatDuration(slowestArea.durationMs)} total browser time.` : 'No workflow groups were captured.',
+        slowestArea && slowestArea.failed > 0 ? 'fail' : 'neutral',
+      )}
+      ${renderInsightCard(
+        'Endpoint Signal',
+        endpointFailures.length > 0 ? 'Failing' : endpointSlow.length > 0 ? 'Watch' : 'Healthy',
+        endpointDetail,
+        endpointTone,
+      )}
+    </section>
+  `;
+}
+
+function renderCoverageMatrix(coverageAreas) {
+  const rows = coverageAreas
+    .map((area) => `
+      <tr class="${statusClassForArea(area)}">
+        <td>
+          <strong>${escapeHtml(area.meta.title)}</strong>
+          <small>${escapeHtml(area.meta.question)}</small>
+        </td>
+        <td><span class="status-pill ${statusClassForArea(area)}">${escapeHtml(statusLabelForArea(area))}</span></td>
+        <td>${area.passed}/${area.total}</td>
+        <td>${formatDuration(area.p95Ms)}</td>
+        <td>${formatDuration(area.durationMs)}</td>
+        <td>${escapeHtml(truncate(area.slowestTitle || '-', 72))}</td>
+      </tr>
+    `)
+    .join('');
+
+  return `
+    <section class="evidence-panel">
+      <div class="panel-head">
+        <div>
+          <span>coverage map</span>
+          <h2>What The Suite Actually Proves</h2>
+        </div>
+        <p>Grouped by product risk, not by chart shape.</p>
+      </div>
+      <table class="evidence-table">
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Signal</th>
+            <th>Pass</th>
+            <th>P95</th>
+            <th>Total</th>
+            <th>Slowest covered behavior</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>
+  `;
+}
+
+function renderEndpointEvidence(endpointChecks) {
+  const rows = endpointChecks
+    .map((check) => {
+      const statusClass = endpointStatusClass(check);
+      const statusText = check.skipped
+        ? 'Skipped'
+        : check.ok
+          ? check.durationMs <= ENDPOINT_BUDGET_MS ? 'Within target' : 'Slow'
+          : 'Failed';
+
+      return `
+        <tr class="${statusClass}">
+          <td>
+            <strong>${escapeHtml(check.label)}</strong>
+            <small>${escapeHtml(truncate(check.url || check.fallbackUrl || '-', 96))}</small>
+          </td>
+          <td><span class="status-pill ${statusClass}">${escapeHtml(statusText)}</span></td>
+          <td>${check.skipped ? '-' : formatDuration(check.durationMs)}</td>
+          <td>${check.skipped ? '-' : formatBytes(check.sizeBytes)}</td>
+          <td>${escapeHtml(endpointSignal(check))}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <section class="evidence-panel">
+      <div class="panel-head">
+        <div>
+          <span>endpoint smoke</span>
+          <h2>API Checks With A Real Interpretation</h2>
+        </div>
+        <p>One request per endpoint, target ${formatDuration(ENDPOINT_BUDGET_MS)}.</p>
+      </div>
+      <table class="evidence-table">
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Signal</th>
+            <th>Time</th>
+            <th>Size</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p class="method-note">
+        Treat this as reachability and regression evidence for API-backed screens. For real backend capacity, use the backend benchmark reports in <code>tmp/test-reports</code>.
+      </p>
+    </section>
+  `;
+}
+
+function renderMethodology(data) {
+  return `
+    <section class="method-panel">
+      <h2>How To Read This Report</h2>
+      <div class="method-grid">
+        <p><strong>Strong evidence:</strong> browser workflows passed, role boundaries held, and critical onboarding paths completed under normal test data.</p>
+        <p><strong>Useful trend signal:</strong> slowest workflows, p95 browser time, and total runtime by product area show where future regressions are likely to appear.</p>
+        <p><strong>Weak evidence:</strong> endpoint timings are single-request smoke samples. They are not concurrency, capacity, or production latency benchmarks.</p>
+        <p><strong>Run context:</strong> generated ${escapeHtml(data.generatedAt)} against ${escapeHtml(data.baseURL)} with ${escapeHtml(data.workers)} Playwright worker(s).</p>
+      </div>
+    </section>
+  `;
+}
+
 function renderHtml(data) {
   const endpointDurations = data.endpointChecks
     .filter((check) => check.ok && !check.skipped)
     .map((check) => check.durationMs);
   const endpointP95 = percentile(endpointDurations, 95);
-  const endpointBudgetPass = endpointDurations.filter((duration) => duration <= 2_000).length;
+  const endpointBudgetPass = endpointDurations.filter((duration) => duration <= ENDPOINT_BUDGET_MS).length;
+  const coverageAreas = buildCoverageAreas(data.records);
 
   return `<!doctype html>
 <html lang="en">
@@ -705,6 +1037,10 @@ function renderHtml(data) {
       vertical-align: 2px;
     }
 
+    .status-dot.fail {
+      background: #f87171;
+    }
+
     .subtitle {
       color: var(--muted);
       font-size: 12px;
@@ -743,6 +1079,152 @@ function renderHtml(data) {
     .summary-cell small {
       display: block;
       margin-top: 2px;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .insight-card {
+      min-height: 120px;
+      background: var(--panel);
+      border: 1px solid #20233b;
+      padding: 12px;
+    }
+
+    .insight-card.pass {
+      border-color: rgba(75, 215, 157, 0.55);
+    }
+
+    .insight-card.warn {
+      border-color: rgba(247, 209, 84, 0.62);
+    }
+
+    .insight-card.fail {
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+
+    .insight-card span,
+    .panel-head span {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .insight-card strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .insight-card p {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .evidence-panel,
+    .method-panel {
+      background: var(--panel);
+      border: 1px solid #20233b;
+      margin-top: 14px;
+      padding: 14px 16px 16px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .panel-head p,
+    .method-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .evidence-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .evidence-table th,
+    .evidence-table td {
+      border-top: 1px solid #252840;
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+      font-size: 12px;
+    }
+
+    .evidence-table th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .evidence-table strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .evidence-table small {
+      display: block;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      border-radius: 99px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .status-pill.pass {
+      background: rgba(75, 215, 157, 0.12);
+      color: #9af0c5;
+    }
+
+    .status-pill.warn {
+      background: rgba(247, 209, 84, 0.13);
+      color: #f7d154;
+    }
+
+    .status-pill.fail {
+      background: rgba(248, 113, 113, 0.13);
+      color: #fca5a5;
+    }
+
+    .method-note {
+      border-top: 1px solid #252840;
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 18px;
+      margin-top: 10px;
+    }
+
+    .method-grid p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    code {
+      color: var(--ink);
     }
 
     .plot-card {
@@ -866,6 +1348,15 @@ function renderHtml(data) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
+      .insight-grid,
+      .method-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .panel-head {
+        display: block;
+      }
+
       .test-analysis ol {
         grid-template-columns: 1fr;
       }
@@ -875,8 +1366,8 @@ function renderHtml(data) {
 <body>
   <main>
     <header>
-      <h1><span class="status-dot"></span>Frontend Performance Report</h1>
-      <p class="subtitle">Playwright E2E benchmark report generated from the current ${data.total}-test frontend suite.</p>
+      <h1><span class="status-dot ${data.failed > 0 ? 'fail' : 'pass'}"></span>Frontend Performance Report</h1>
+      <p class="subtitle">Evidence report generated from the current ${data.total}-test frontend suite at ${escapeHtml(data.generatedAt)}.</p>
     </header>
 
     <section class="summary-grid" aria-label="Run summary">
@@ -884,15 +1375,19 @@ function renderHtml(data) {
       ${renderSummaryCell('Tests', `${data.passed}/${data.total}`, 'passed / total')}
       ${renderSummaryCell('Median', formatDuration(data.p50TestMs), 'typical test')}
       ${renderSummaryCell('P95', formatDuration(data.p95TestMs), 'long-tail test')}
-      ${renderSummaryCell('Endpoint p95', formatDuration(endpointP95), 'API sample')}
-      ${renderSummaryCell('2s KPI', `${endpointBudgetPass}/${endpointDurations.length}`, 'endpoints under target')}
+      ${renderSummaryCell('Endpoint p95', endpointDurations.length ? formatDuration(endpointP95) : 'n/a', 'API sample')}
+      ${renderSummaryCell('2s KPI', endpointDurations.length ? `${endpointBudgetPass}/${endpointDurations.length}` : 'n/a', 'endpoints under target')}
     </section>
 
+    ${renderEvidenceSummary(data, coverageAreas, endpointDurations)}
+    ${renderCoverageMatrix(coverageAreas)}
     ${renderTestTimingPlot(data.records)}
-    ${renderEndpointScatter(data.endpointChecks)}
     ${renderWorkflowScatter(data.groups)}
     ${renderRuntimeSummaryPlot(data)}
     ${renderBucketPlot(data.records)}
+    ${renderEndpointEvidence(data.endpointChecks)}
+    ${renderEndpointScatter(data.endpointChecks)}
+    ${renderMethodology(data)}
   </main>
 </body>
 </html>
@@ -902,11 +1397,7 @@ function renderHtml(data) {
 class PerformanceHtmlReporter {
   constructor(options = {}) {
     this.outputFile = options.outputFile || process.env.PERFORMANCE_REPORT_PATH || DEFAULT_OUTPUT_FILE;
-    this.expectedCount = Number(
-      options.expectedTestCount
-        || process.env.PERF_EXPECTED_TEST_COUNT
-        || DEFAULT_EXPECTED_TEST_COUNT,
-    );
+    this.expectedCount = positiveNumber(options.expectedTestCount || process.env.PERF_EXPECTED_TEST_COUNT);
     this.recordsById = new Map();
     this.config = null;
     this.startedAtMs = 0;
@@ -915,7 +1406,7 @@ class PerformanceHtmlReporter {
   onBegin(config, suite) {
     this.config = config;
     this.startedAtMs = performance.now();
-    this.expectedCount = Number(process.env.PERF_EXPECTED_TEST_COUNT || this.expectedCount || suite.allTests().length);
+    this.expectedCount = positiveNumber(process.env.PERF_EXPECTED_TEST_COUNT) || this.expectedCount || suite.allTests().length;
   }
 
   onTestEnd(test, result) {

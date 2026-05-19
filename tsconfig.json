@@ -38,8 +38,9 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-role-local/types/**/*.ts",
     "next-env.d.ts",
-    ".next-role-local/types/**/*.ts"
+    ".next-playwright/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

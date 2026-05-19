@@ -461,5 +461,4 @@ These users must be associated with a client.
 - Client Admin and Client Member views share the `ClientDashboard` component, but permissions differ based on role and props.
 - Onboarding Manager and Client Dashboard use the same modern phase/step workspace pattern.
 - The highest-signal e2e coverage for a complete real workflow is `tests/e2e/full-onboarding.spec.ts`.
-- The full e2e suite should currently report 43 tests.
-
+- The full e2e suite should currently report 45 tests.
