@@ -71,6 +71,7 @@ test.describe('clients workspace', () => {
     await page.getByRole('link', { name: 'Details' }).first().click();
 
     await expect(page.getByRole('heading', { name })).toBeVisible();
+    await page.getByRole('button', { name: 'Show Details' }).click();
     await expect(page.getByText(email)).toBeVisible();
 
     const duplicateWarningEmail = `${api.uniqueName('pw-client-warning')}@local.dev`;

@@ -66,6 +66,10 @@
       vertical-align: 2px;
     }
 
+    .status-dot.fail {
+      background: #f87171;
+    }
+
     .subtitle {
       color: var(--muted);
       font-size: 12px;
@@ -104,6 +108,169 @@
     .summary-cell small {
       display: block;
       margin-top: 2px;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .insight-card {
+      min-height: 120px;
+      background: var(--panel);
+      border: 1px solid #20233b;
+      padding: 12px;
+    }
+
+    .insight-card.pass {
+      border-color: rgba(75, 215, 157, 0.55);
+    }
+
+    .insight-card.warn {
+      border-color: rgba(247, 209, 84, 0.62);
+    }
+
+    .insight-card.fail {
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+
+    .insight-card span,
+    .panel-head span {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .insight-card strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .insight-card p {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .evidence-panel,
+    .method-panel {
+      background: var(--panel);
+      border: 1px solid #20233b;
+      margin-top: 14px;
+      padding: 14px 16px 16px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .panel-head p,
+    .method-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .evidence-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .evidence-table th,
+    .evidence-table td {
+      border-top: 1px solid #252840;
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+      font-size: 12px;
+    }
+
+    .evidence-table th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .evidence-table strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .evidence-table small {
+      display: block;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      border-radius: 99px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .status-pill.pass {
+      background: rgba(75, 215, 157, 0.12);
+      color: #9af0c5;
+    }
+
+    .status-pill.warn {
+      background: rgba(247, 209, 84, 0.13);
+      color: #f7d154;
+    }
+
+    .status-pill.fail {
+      background: rgba(248, 113, 113, 0.13);
+      color: #fca5a5;
+    }
+
+    .latency-meter {
+      display: block;
+      width: min(220px, 100%);
+      height: 7px;
+      margin-top: 6px;
+      background: #222841;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .latency-meter span {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      border-radius: inherit;
+    }
+
+    .method-note {
+      border-top: 1px solid #252840;
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 18px;
+      margin-top: 10px;
+    }
+
+    .method-grid p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    code {
+      color: var(--ink);
     }
 
     .plot-card {
@@ -227,6 +394,15 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
+      .insight-grid,
+      .method-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .panel-head {
+        display: block;
+      }
+
       .test-analysis ol {
         grid-template-columns: 1fr;
       }
@@ -236,65 +412,229 @@
 <body>
   <main>
     <header>
-      <h1><span class="status-dot"></span>Frontend Performance Report</h1>
-      <p class="subtitle">Playwright E2E benchmark report generated from the current 45-test frontend suite.</p>
+      <h1><span class="status-dot pass"></span>Frontend Performance Report</h1>
+      <p class="subtitle">Evidence report generated from the current 45-test frontend suite at 5/19/2026, 6:46:02 PM.</p>
     </header>
 
     <section class="summary-grid" aria-label="Run summary">
       
     <div class="summary-cell">
       <span>Status</span>
-      <strong>failed</strong>
+      <strong>passed</strong>
       <small>suite result</small>
     </div>
   
       
     <div class="summary-cell">
       <span>Tests</span>
-      <strong>40/45</strong>
+      <strong>45/45</strong>
       <small>passed / total</small>
     </div>
   
       
     <div class="summary-cell">
       <span>Median</span>
-      <strong>3.63 s</strong>
+      <strong>5.61 s</strong>
       <small>typical test</small>
     </div>
   
       
     <div class="summary-cell">
       <span>P95</span>
-      <strong>61.59 s</strong>
+      <strong>15.15 s</strong>
       <small>long-tail test</small>
     </div>
   
       
     <div class="summary-cell">
       <span>Endpoint p95</span>
-      <strong>11 ms</strong>
+      <strong>49 ms</strong>
       <small>API sample</small>
     </div>
   
       
     <div class="summary-cell">
       <span>2s KPI</span>
-      <strong>1/1</strong>
+      <strong>6/6</strong>
       <small>endpoints under target</small>
     </div>
   
     </section>
 
     
+    <section class="insight-grid" aria-label="Meaningful run interpretation">
+      
+    <article class="insight-card pass">
+      <span>Release Evidence</span>
+      <strong>45/45 passed</strong>
+      <p>Full collected suite: 45 tests across 9 workflow areas. This is primarily regression evidence for user workflows, not a load test.</p>
+    </article>
+  
+      
+    <article class="insight-card warn">
+      <span>Slowest Workflow</span>
+      <strong>80.33 s</strong>
+      <p>runs a complete onboarding across admin, onboarding manager, client admin, and client members (full-onboarding)</p>
+    </article>
+  
+      
+    <article class="insight-card neutral">
+      <span>Cost Center</span>
+      <strong>End-to-end onboarding journey</strong>
+      <p>1 test(s), 80.33 s total browser time.</p>
+    </article>
+  
+      
+    <article class="insight-card pass">
+      <span>Endpoint Signal</span>
+      <strong>Healthy</strong>
+      <p>6 endpoint smoke check(s) were reachable within target.</p>
+    </article>
+  
+    </section>
+  
+    
+    <section class="evidence-panel">
+      <div class="panel-head">
+        <div>
+          <span>coverage map</span>
+          <h2>What The Suite Actually Proves</h2>
+        </div>
+        <p>Grouped by product risk, not by chart shape.</p>
+      </div>
+      <table class="evidence-table">
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Signal</th>
+            <th>Pass</th>
+            <th>P95</th>
+            <th>Total</th>
+            <th>Slowest covered behavior</th>
+          </tr>
+        </thead>
+        <tbody>
+      <tr class="pass">
+        <td>
+          <strong>End-to-end onboarding journey</strong>
+          <small>Does the core workflow hold together across all major roles?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>1/1</td>
+        <td>80.33 s</td>
+        <td>80.33 s</td>
+        <td>runs a complete onboarding across admin, onboarding manager, client adm...</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Template and catalog governance</strong>
+          <small>Can reusable workflow definitions be created, published, edited, and versioned?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>8/8</td>
+        <td>27.47 s</td>
+        <td>74.75 s</td>
+        <td>updates, reuses, reorders, and navigates steps from phase and step cata...</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>User and role governance</strong>
+          <small>Can user roles, lifecycle, deletion, and active-work transfer rules be enforced?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>9/9</td>
+        <td>13.65 s</td>
+        <td>71.39 s</td>
+        <td>onboarding manager can create non-admin user types but not admins</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Onboarding manager operations</strong>
+          <small>Can managers control queues, approvals, attachments, owners, and blockers?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>6/6</td>
+        <td>15.15 s</td>
+        <td>45.82 s</td>
+        <td>preserves template descriptions as instance instructions while notes pe...</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Other workflow coverage</strong>
+          <small>Additional UI behavior covered by the suite.</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>4/4</td>
+        <td>14.67 s</td>
+        <td>38.05 s</td>
+        <td>starts onboarding, loads pipeline by id, creates client phases/steps, a...</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Client administration</strong>
+          <small>Can client records and quick onboarding starts be managed from the UI?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>4/4</td>
+        <td>9.87 s</td>
+        <td>22.13 s</td>
+        <td>creates a client, shows duplicate warning, and opens details</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Route access smoke checks</strong>
+          <small>Do role workspaces and protected-route boundaries load correctly?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>9/9</td>
+        <td>4.92 s</td>
+        <td>21.11 s</td>
+        <td>loads the Client Member workspace after login for a Client Member user</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Blocker management</strong>
+          <small>Can teams open, resolve, filter, and reopen work-blocking issues?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>2/2</td>
+        <td>7.30 s</td>
+        <td>14.11 s</td>
+        <td>allows a client admin to resolve and update blockers from the client wo...</td>
+      </tr>
+    
+      <tr class="pass">
+        <td>
+          <strong>Authentication and sessions</strong>
+          <small>Can protected access be restored and cleared correctly?</small>
+        </td>
+        <td><span class="status-pill pass">Covered</span></td>
+        <td>2/2</td>
+        <td>5.61 s</td>
+        <td>8.10 s</td>
+        <td>logs in, restores protected workspace access, and logs out</td>
+      </tr>
+    </tbody>
+      </table>
+    </section>
+  
+    
     <section class="plot-card">
       <div class="plot-head">
         <div>
-          <span>graph 1</span>
-          <h2>Timing Chart</h2>
+          <span>workflow ranking</span>
+          <h2>Slowest User Journeys</h2>
         </div>
         <p>test case order / execution time</p>
       </div>
-      <svg viewBox="0 0 1180 520" role="img" aria-label="Timing Chart">
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Slowest User Journeys">
         <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
         
         <line x1="96" y1="38" x2="96" y2="444" class="grid" />
@@ -437,16 +777,16 @@
         <text x="80" y="448" class="axis-label" text-anchor="end">0.0s</text>
       
         <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
-        <text x="80" y="346.5" class="axis-label" text-anchor="end">18.0s</text>
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">23.3s</text>
       
         <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
-        <text x="80" y="245" class="axis-label" text-anchor="end">36.0s</text>
+        <text x="80" y="245" class="axis-label" text-anchor="end">46.5s</text>
       
         <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
-        <text x="80" y="143.5" class="axis-label" text-anchor="end">54.0s</text>
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">69.8s</text>
       
         <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
-        <text x="80" y="42" class="axis-label" text-anchor="end">72.0s</text>
+        <text x="80" y="42" class="axis-label" text-anchor="end">93.0s</text>
       
         <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
         <line x1="96" y1="38" x2="96" y2="444" class="axis" />
@@ -454,303 +794,313 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">execution time</text>
         
         <g>
-          <title>#1 creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution: 61.75s</title>
-          <text x="96" y="69.79297222222226" class="point-label" text-anchor="middle">creates blockers,...</text>
-          <circle cx="96" cy="95.79297222222226" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#1 runs a complete onboarding across admin, onboarding manager, client admin, and client members: 80.33s</title>
+          <text x="96" y="67.29458064516126" class="point-label" text-anchor="middle">runs a complete o...</text>
+          <circle cx="96" cy="93.29458064516126" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#2 starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase: 61.73s</title>
-          <text x="119.77272727272728" y="69.9395833333333" class="point-label" text-anchor="middle">starts onboarding...</text>
-          <circle cx="119.77272727272728" cy="95.9395833333333" r="18" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#2 updates, reuses, reorders, and navigates steps from phase and step catalog pages: 27.47s</title>
+          <text x="119.77272727272728" y="298.0597419354839" class="point-label" text-anchor="middle">updates, reuses, ...</text>
+          <circle cx="119.77272727272728" cy="324.0597419354839" r="18" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#3 updates task statuses, reopens phases on revert, and supports override phase completion: 61.59s</title>
-          <text x="143.54545454545456" y="70.68955555555556" class="point-label" text-anchor="middle">updates task stat...</text>
-          <circle cx="143.54545454545456" cy="96.68955555555556" r="18" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#3 preserves template descriptions as instance instructions while notes persist separately: 15.15s</title>
+          <text x="143.54545454545456" y="351.86129032258066" class="point-label" text-anchor="middle">preserves templat...</text>
+          <circle cx="143.54545454545456" cy="377.86129032258066" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#4 runs a complete onboarding across admin, onboarding manager, client admin, and client members: 47.22s</title>
-          <text x="167.3181818181818" y="151.73166666666668" class="point-label" text-anchor="middle">runs a complete o...</text>
-          <circle cx="167.3181818181818" cy="177.73166666666668" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#4 starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase: 14.67s</title>
+          <text x="167.3181818181818" y="353.94367741935486" class="point-label" text-anchor="middle">starts onboarding...</text>
+          <circle cx="167.3181818181818" cy="379.94367741935486" r="18" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#5 updates, reuses, reorders, and navigates steps from phase and step catalog pages: 16.80s</title>
-          <text x="191.0909090909091" y="323.2723055555556" class="point-label" text-anchor="middle">updates, reuses, ...</text>
-          <circle cx="191.0909090909091" cy="349.2723055555556" r="18" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>#5 adds a phase, reuses a phase, creates a step, and reorders phases from template detail: 14.14s</title>
+          <text x="191.0909090909091" y="356.2792688172043" class="point-label" text-anchor="middle">adds a phase, reu...</text>
+          <circle cx="191.0909090909091" cy="382.2792688172043" r="18" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#6 creates a client, shows duplicate warning, and opens details: 13.82s</title>
+          <title>#6 onboarding manager can create non-admin user types but not admins: 13.65s</title>
           
-          <circle cx="214.86363636363637" cy="366.06491666666665" r="18" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="214.86363636363637" cy="384.4184086021505" r="18" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#7 allows an active client without a current instance to start onboarding, delete it, and assign a replacement template: 12.97s</title>
+          <title>#7 manages step owner, status, and blockers from the manager client workspace: 11.07s</title>
           
-          <circle cx="238.63636363636363" cy="370.8354166666667" r="18" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="238.63636363636363" cy="395.6510752688172" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#8 preserves template descriptions as instance instructions while notes persist separately: 10.61s</title>
+          <title>#8 admin can create all user types from the dropdown: 11.07s</title>
           
-          <circle cx="262.4090909090909" cy="384.19394444444447" r="18" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="262.4090909090909" cy="395.686" r="18" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#9 adds a phase, reuses a phase, creates a step, and reorders phases from template detail: 9.71s</title>
+          <title>#9 client members update assigned task status and client admins can submit approval tasks: 10.99s</title>
           
-          <circle cx="286.1818181818182" cy="389.26894444444446" r="18" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="286.1818181818182" cy="396.0396129032258" r="18" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#10 manages step owner, status, and blockers from the manager client workspace: 8.68s</title>
+          <title>#10 creates a template from scratch with a reused phase and a reused step: 10.34s</title>
           
-          <circle cx="309.9545454545455" cy="395.0713611111111" r="17.412399999999998" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="309.9545454545455" cy="398.8728817204301" r="18" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#11 client members update assigned task status and client admins can submit approval tasks: 6.79s</title>
+          <title>#11 admin edits full user details and deletes a user from detail page: 10.22s</title>
           
-          <circle cx="333.72727272727275" cy="405.7232222222222" r="15.1456" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="333.72727272727275" cy="399.4011182795699" r="18" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#12 edits a user and deactivates/reactivates from the directory: 6.75s</title>
+          <title>#12 onboarding manager can view user details without edit controls: 10.17s</title>
           
-          <circle cx="357.5" cy="405.96569444444447" r="15.094" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="357.5" cy="399.59756989247313" r="18" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#13 creates a template from scratch with a reused phase and a reused step: 6.48s</title>
+          <title>#13 creates a client, shows duplicate warning, and opens details: 9.87s</title>
           
-          <circle cx="381.27272727272725" cy="407.4712777777778" r="14.773599999999998" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="381.27272727272725" cy="400.9203440860215" r="18" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#14 approves and rejects submitted approval steps from the manager inbox: 6.43s</title>
+          <title>#14 updates task statuses, reopens phases on revert, and supports override phase completion: 9.12s</title>
           
-          <circle cx="405.04545454545456" cy="407.72502777777777" r="14.7196" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="405.04545454545456" cy="404.1989032258065" r="17.9404" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#15 onboarding manager can create non-admin user types but not admins: 6.18s</title>
+          <title>#15 edits a user and deactivates/reactivates from the directory: 7.87s</title>
           
-          <circle cx="428.8181818181818" cy="409.13475" r="14.419599999999999" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="428.8181818181818" cy="409.6427956989247" r="16.444" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#16 allows a client admin to resolve and update blockers from the client workspace: 5.30s</title>
+          <title>#16 allows a client admin to resolve and update blockers from the client workspace: 7.30s</title>
           
-          <circle cx="452.59090909090907" cy="414.13644444444446" r="13.3552" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="452.59090909090907" cy="412.1093548387097" r="15.766" fill="#f87171" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#17 admin can create all user types from the dropdown: 4.68s</title>
+          <title>#17 creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution: 6.80s</title>
           
-          <circle cx="476.3636363636364" cy="417.58744444444443" r="12.6208" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="476.3636363636364" cy="414.2921505376344" r="15.165999999999999" fill="#f87171" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#18 admin edits full user details and deletes a user from detail page: 4.51s</title>
+          <title>#18 creates and publishes a template from the templates workspace: 6.70s</title>
           
-          <circle cx="500.1363636363636" cy="418.58552777777777" r="12.4084" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="500.1363636363636" cy="414.76800000000003" r="15.0352" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#19 logs in, restores protected workspace access, and logs out: 4.34s</title>
+          <title>#19 creates a user, supports search, and shows duplicate conflict feedback: 6.67s</title>
           
-          <circle cx="523.909090909091" cy="419.49902777777777" r="12.213999999999999" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="523.909090909091" cy="414.8815053763441" r="15.004" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#20 creates and publishes a template from the templates workspace: 4.25s</title>
+          <title>#20 approves and rejects submitted approval steps from the manager inbox: 6.65s</title>
           
-          <circle cx="547.6818181818182" cy="420.01216666666664" r="12.1048" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="547.6818181818182" cy="414.9513548387097" r="14.9848" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#21 onboarding manager can view user details without edit controls: 3.95s</title>
+          <title>#21 reveals the latest pipeline from the manager queue: 6.00s</title>
           
-          <circle cx="571.4545454545455" cy="421.7151111111111" r="11.7424" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="571.4545454545455" cy="417.8108172043011" r="14.198799999999999" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#22 blocks protected workspace without a restored session: 3.65s</title>
+          <title>#22 starts onboarding from the client list quick action and auto-loads the pipeline in client detail: 5.63s</title>
           
-          <circle cx="595.2272727272727" cy="423.41805555555555" r="11.379999999999999" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="595.2272727272727" cy="419.43481720430105" r="13.7524" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#23 loads a seeded client detail from dashboard navigation: 3.63s</title>
+          <title>#23 logs in, restores protected workspace access, and logs out: 5.61s</title>
           
-          <circle cx="619" cy="423.55902777777777" r="11.35" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="619" cy="419.53086021505374" r="13.725999999999999" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#24 reveals the latest pipeline from the manager queue: 3.45s</title>
+          <title>#24 requires ownership transfer before deactivating a user with active work: 5.44s</title>
           
-          <circle cx="642.7727272727273" cy="424.5683888888889" r="11.135200000000001" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="642.7727272727273" cy="420.24681720430107" r="13.5292" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#25 creates a user, supports search, and shows duplicate conflict feedback: 3.39s</title>
+          <title>#25 loads the Client Member workspace after login for a Client Member user: 4.92s</title>
           
-          <circle cx="666.5454545454545" cy="424.8728888888889" r="11.0704" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="666.5454545454545" cy="422.51255913978497" r="12.9064" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#26 allows onboarding managers to create templates from the template workspace: 3.36s</title>
+          <title>#26 shows a clear validation error when template metadata is invalid: 4.88s</title>
           
-          <circle cx="690.3181818181819" cy="425.07025" r="11.028400000000001" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="690.3181818181819" cy="422.68281720430105" r="12.8596" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#27 edits a client from detail and updates the status badge: 3.02s</title>
+          <title>#27 surfaces backend 403 clearly for manager mutations: 4.54s</title>
           
-          <circle cx="714.0909090909091" cy="426.948" r="10.6288" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="714.0909090909091" cy="424.1845806451613" r="12.4468" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#28 deletes a step from a published phase by following the editable draft phase: 2.97s</title>
+          <title>#28 allows onboarding managers to create templates from the template workspace: 4.22s</title>
           
-          <circle cx="737.8636363636364" cy="427.24122222222223" r="10.5664" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="737.8636363636364" cy="425.57720430107526" r="12.064" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#29 requires ownership transfer before deactivating a user with active work: 2.87s</title>
+          <title>#29 blocks inactive users from logging in: 3.98s</title>
           
-          <circle cx="761.6363636363636" cy="427.83330555555557" r="10.4404" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="761.6363636363636" cy="426.61184946236557" r="11.7796" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#30 edits published template metadata by cloning into a new draft version: 2.71s</title>
+          <title>#30 edits published template metadata by cloning into a new draft version: 3.63s</title>
           
-          <circle cx="785.4090909090909" cy="428.7129722222222" r="10.2532" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="785.4090909090909" cy="428.13544086021506" r="11.3608" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#31 shows a clear validation error when template metadata is invalid: 2.65s</title>
+          <title>#31 deletes a step from a published phase by following the editable draft phase: 3.37s</title>
           
-          <circle cx="809.1818181818181" cy="429.0738611111111" r="10.1764" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="809.1818181818181" cy="429.28795698924733" r="11.044" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#32 starts onboarding from the client list quick action and auto-loads the pipeline in client detail: 2.60s</title>
+          <title>#32 loads a seeded client detail from dashboard navigation: 3.36s</title>
           
-          <circle cx="832.9545454545455" cy="429.3445277777778" r="10.1188" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="832.9545454545455" cy="429.3316129032258" r="11.032" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#33 surfaces backend 403 clearly for manager mutations: 2.48s</title>
+          <title>#33 edits a client from detail and updates the status badge: 3.28s</title>
           
-          <circle cx="856.7272727272727" cy="430.0324722222222" r="9.9724" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="856.7272727272727" cy="429.69832258064514" r="10.9312" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#34 opens the Client Member profile page from the workspace header: 2.40s</title>
+          <title>#34 allows an active client without a current instance to start onboarding, delete it, and assign a replacement template: 3.27s</title>
           
-          <circle cx="880.5" cy="430.4553888888889" r="9.8824" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="880.5" cy="429.7288817204301" r="10.9228" fill="#48d597" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#35 shows an access denied page for Client Admin users on Medido Onboarding Manager routes: 2.24s</title>
+          <title>#35 opens the Client Member profile page from the workspace header: 2.79s</title>
           
-          <circle cx="904.2727272727273" cy="431.38016666666664" r="9.6856" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="904.2727272727273" cy="431.8112688172043" r="10.3504" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#36 uploads attachments for required-attachment tasks from the manager client workspace: 2.13s</title>
+          <title>#36 blocks protected workspace without a restored session: 2.50s</title>
           
-          <circle cx="928.0454545454545" cy="431.9666111111111" r="9.5608" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="928.0454545454545" cy="433.0991182795699" r="9.9964" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#37 admin create user type dropdown includes all user types: 1.84s</title>
+          <title>#37 uploads attachments for required-attachment tasks from the manager client workspace: 2.40s</title>
           
-          <circle cx="951.8181818181819" cy="433.6413611111111" r="9.2044" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="951.8181818181819" cy="433.50948387096776" r="9.8836" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#38 shows an access denied page for Client Member sessions on admin routes: 1.69s</title>
+          <title>#38 shows an access denied page for Client Admin users on Medido Onboarding Manager routes: 2.33s</title>
           
-          <circle cx="975.5909090909091" cy="434.4646388888889" r="9.0292" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="975.5909090909091" cy="433.8412688172043" r="9.7924" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#39 redirects root to /login for anonymous users: 1.64s</title>
+          <title>#39 admin create user type dropdown includes all user types: 2.32s</title>
           
-          <circle cx="999.3636363636364" cy="434.73530555555556" r="8.9716" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="999.3636363636364" cy="433.8587311827957" r="9.7876" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#40 loads the admin workspace after login for a Medido Admin user: 1.57s</title>
+          <title>#40 redirects root to /login for anonymous users: 2.03s</title>
           
-          <circle cx="1023.1363636363636" cy="435.1356666666667" r="8.8864" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1023.1363636363636" cy="435.1334838709677" r="9.4372" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#41 loads the Client Member workspace after login for a Client Member user: 1.54s</title>
+          <title>#41 blocks protected routes when no session is restored: 1.90s</title>
           
-          <circle cx="1046.909090909091" cy="435.3273888888889" r="8.8456" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1046.909090909091" cy="435.72283870967743" r="9.2752" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#42 loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user: 1.52s</title>
+          <title>#42 loads the client admin workspace after login for a Client Admin user: 1.88s</title>
           
-          <circle cx="1070.681818181818" cy="435.4458055555556" r="8.8204" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1070.681818181818" cy="435.7970537634409" r="9.2548" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#43 loads the client admin workspace after login for a Client Admin user: 1.47s</title>
+          <title>#43 loads the admin workspace after login for a Medido Admin user: 1.83s</title>
           
-          <circle cx="1094.4545454545455" cy="435.69391666666667" r="8.7676" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1094.4545454545455" cy="436.0284301075269" r="9.1912" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#44 blocks inactive users from logging in: 1.27s</title>
+          <title>#44 shows an access denied page for Client Member sessions on admin routes: 1.75s</title>
           
-          <circle cx="1118.2272727272727" cy="436.84988888888887" r="8.5216" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1118.2272727272727" cy="436.36894623655917" r="9.0976" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>#45 blocks protected routes when no session is restored: 1.18s</title>
+          <title>#45 loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user: 1.68s</title>
           
-          <circle cx="1142" cy="437.33483333333334" r="8.4184" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <circle cx="1142" cy="436.6483440860215" r="9.0208" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
             <g transform="translate(96, 502)">
+              <circle r="5" fill="#7dd3fc" />
+              <text x="12" y="4" class="axis-label">auth</text>
+            </g>
+          
+            <g transform="translate(218, 502)">
+              <circle r="5" fill="#f87171" />
+              <text x="12" y="4" class="axis-label">blockers</text>
+            </g>
+          
+            <g transform="translate(340, 502)">
               <circle r="5" fill="#55a7ff" />
               <text x="12" y="4" class="axis-label">templates</text>
             </g>
           
-            <g transform="translate(234, 502)">
+            <g transform="translate(462, 502)">
               <circle r="5" fill="#2dd4e6" />
               <text x="12" y="4" class="axis-label">clients</text>
             </g>
           
-            <g transform="translate(372, 502)">
+            <g transform="translate(584, 502)">
               <circle r="5" fill="#48d597" />
               <text x="12" y="4" class="axis-label">onboarding</text>
             </g>
           
-            <g transform="translate(510, 502)">
+            <g transform="translate(706, 502)">
+              <circle r="5" fill="#a78bfa" />
+              <text x="12" y="4" class="axis-label">manager</text>
+            </g>
+          
+            <g transform="translate(828, 502)">
               <circle r="5" fill="#f7b32b" />
               <text x="12" y="4" class="axis-label">users</text>
             </g>
           
-            <g transform="translate(648, 502)">
-              <circle r="5" fill="#8da2bd" />
-              <text x="12" y="4" class="axis-label">smoke</text>
-            </g>
-          
       </svg>
-      <p class="description">This chart compares the execution time of all 45 Playwright end-to-end tests. Each circle represents one user workflow, ordered from slowest to fastest from left to right. The y-axis shows runtime in seconds, so higher points identify the workflows that require the most browser execution time. This provides partial performance evidence for the frontend by showing that the full operational test suite completes successfully while also highlighting the areas most likely to benefit from future optimization.</p>
+      <p class="description">This ranks all 45 browser workflows from slowest to fastest. The first few points are the best candidates for optimization because they combine navigation, mutation, validation, and backend-backed UI work.</p>
       
     <div class="test-analysis">
       <h3>Graph 1 Detailed Interpretation</h3>
@@ -759,273 +1109,273 @@
       </p>
       <ol>
         <li>
-          <strong>#1 - creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution</strong>
-          <span>blocker workflow · tests/e2e/blockers.spec.ts:19 · 61.75 s</span>
-          <p>This validates the step blocker workflow inside an active onboarding pipeline. It creates a blocker, closes it with resolution details, verifies closed and active filters, and confirms a new blocker can be opened after the prior issue is resolved.</p>
-        </li>
-      
-        <li>
-          <strong>#2 - starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase</strong>
-          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:45 · 61.73 s</span>
-          <p>This is the main client onboarding workspace workflow. It starts onboarding from a template, loads the resulting pipeline, creates client-specific phases and steps, assigns an owner, updates phase information, and deletes a client-specific phase. It demonstrates operational use of the onboarding pipeline rather than only catalog setup.</p>
-        </li>
-      
-        <li>
-          <strong>#3 - updates task statuses, reopens phases on revert, and supports override phase completion</strong>
-          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:264 · 61.59 s</span>
-          <p>This validates lifecycle behavior inside an active onboarding pipeline. It updates task statuses, verifies phase reopen behavior when work is reverted, and confirms admin override completion. This directly supports the project objective around lifecycle governance and state transition correctness.</p>
-        </li>
-      
-        <li>
-          <strong>#4 - runs a complete onboarding across admin, onboarding manager, client admin, and client members</strong>
-          <span>ultimate onboarding journey · tests/e2e/full-onboarding.spec.ts:230 · 47.22 s</span>
+          <strong>#1 - runs a complete onboarding across admin, onboarding manager, client admin, and client members</strong>
+          <span>ultimate onboarding journey · tests/e2e/full-onboarding.spec.ts:230 · 80.33 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#5 - updates, reuses, reorders, and navigates steps from phase and step catalog pages</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:406 · 16.80 s</span>
+          <strong>#2 - updates, reuses, reorders, and navigates steps from phase and step catalog pages</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:406 · 27.47 s</span>
           <p>This is the broadest phase/step catalog workflow. It exercises editing reusable phase metadata, adding or reusing step templates, persisting step order, and navigating between the step catalog and phase detail pages. A longer runtime is expected because the test crosses multiple screens and performs several backend-backed mutations.</p>
         </li>
       
         <li>
-          <strong>#6 - creates a client, shows duplicate warning, and opens details</strong>
-          <span>clients workspace · tests/e2e/clients.spec.ts:27 · 13.82 s</span>
-          <p>This validates the client creation workflow, including form submission, duplicate-detection feedback, confirmed duplicate handling, search, and opening the newly created client detail page. Its runtime reflects both UI form work and conflict-handling logic.</p>
-        </li>
-      
-        <li>
-          <strong>#7 - allows an active client without a current instance to start onboarding, delete it, and assign a replacement template</strong>
-          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:188 · 12.97 s</span>
-          <p>This checks replacement onboarding behavior. It confirms that an active client without a current onboarding instance can start onboarding, delete the instance, and assign a replacement template, which supports real operational correction scenarios.</p>
-        </li>
-      
-        <li>
-          <strong>#8 - preserves template descriptions as instance instructions while notes persist separately</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:34 · 10.61 s</span>
+          <strong>#3 - preserves template descriptions as instance instructions while notes persist separately</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:34 · 15.15 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#9 - adds a phase, reuses a phase, creates a step, and reorders phases from template detail</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:282 · 9.71 s</span>
+          <strong>#4 - starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:59 · 14.67 s</span>
+          <p>This is the main client onboarding workspace workflow. It starts onboarding from a template, loads the resulting pipeline, creates client-specific phases and steps, assigns an owner, updates phase information, and deletes a client-specific phase. It demonstrates operational use of the onboarding pipeline rather than only catalog setup.</p>
+        </li>
+      
+        <li>
+          <strong>#5 - adds a phase, reuses a phase, creates a step, and reorders phases from template detail</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:282 · 14.14 s</span>
           <p>This covers the template detail workflow where an onboarding template is expanded with phases and steps. It verifies phase creation, phase reuse, direct step creation, and persisted phase reordering, which are central to the reusable onboarding-template objective.</p>
         </li>
       
         <li>
-          <strong>#10 - manages step owner, status, and blockers from the manager client workspace</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:182 · 8.68 s</span>
+          <strong>#6 - onboarding manager can create non-admin user types but not admins</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:134 · 13.65 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#11 - client members update assigned task status and client admins can submit approval tasks</strong>
-          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:348 · 6.79 s</span>
+          <strong>#7 - manages step owner, status, and blockers from the manager client workspace</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:182 · 11.07 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#12 - edits a user and deactivates/reactivates from the directory</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:224 · 6.75 s</span>
+          <strong>#8 - admin can create all user types from the dropdown</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:109 · 11.07 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#13 - creates a template from scratch with a reused phase and a reused step</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:76 · 6.48 s</span>
+          <strong>#9 - client members update assigned task status and client admins can submit approval tasks</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:360 · 10.99 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#14 - approves and rejects submitted approval steps from the manager inbox</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:326 · 6.43 s</span>
+          <strong>#10 - creates a template from scratch with a reused phase and a reused step</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:76 · 10.34 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#15 - onboarding manager can create non-admin user types but not admins</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:134 · 6.18 s</span>
+          <strong>#11 - admin edits full user details and deletes a user from detail page</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:294 · 10.22 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#12 - onboarding manager can view user details without edit controls</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:182 · 10.17 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#13 - creates a client, shows duplicate warning, and opens details</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:27 · 9.87 s</span>
+          <p>This validates the client creation workflow, including form submission, duplicate-detection feedback, confirmed duplicate handling, search, and opening the newly created client detail page. Its runtime reflects both UI form work and conflict-handling logic.</p>
+        </li>
+      
+        <li>
+          <strong>#14 - updates task statuses, reopens phases on revert, and supports override phase completion</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:278 · 9.12 s</span>
+          <p>This validates lifecycle behavior inside an active onboarding pipeline. It updates task statuses, verifies phase reopen behavior when work is reverted, and confirms admin override completion. This directly supports the project objective around lifecycle governance and state transition correctness.</p>
+        </li>
+      
+        <li>
+          <strong>#15 - edits a user and deactivates/reactivates from the directory</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:224 · 7.87 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
           <strong>#16 - allows a client admin to resolve and update blockers from the client workspace</strong>
-          <span>blocker workflow · tests/e2e/blockers.spec.ts:108 · 5.30 s</span>
+          <span>blocker workflow · tests/e2e/blockers.spec.ts:123 · 7.30 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#17 - admin can create all user types from the dropdown</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:109 · 4.68 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+          <strong>#17 - creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution</strong>
+          <span>blocker workflow · tests/e2e/blockers.spec.ts:29 · 6.80 s</span>
+          <p>This validates the step blocker workflow inside an active onboarding pipeline. It creates a blocker, closes it with resolution details, verifies closed and active filters, and confirms a new blocker can be opened after the prior issue is resolved.</p>
         </li>
       
         <li>
-          <strong>#18 - admin edits full user details and deletes a user from detail page</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:294 · 4.51 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#19 - logs in, restores protected workspace access, and logs out</strong>
-          <span>login and session flow · tests/e2e/auth.spec.ts:41 · 4.34 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#20 - creates and publishes a template from the templates workspace</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:20 · 4.25 s</span>
+          <strong>#18 - creates and publishes a template from the templates workspace</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:20 · 6.70 s</span>
           <p>This validates the core template creation path. It creates an onboarding template and publishes it, proving that reusable workflow definitions can be prepared for client onboarding assignment.</p>
         </li>
       
         <li>
-          <strong>#21 - onboarding manager can view user details without edit controls</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:182 · 3.95 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#22 - blocks protected workspace without a restored session</strong>
-          <span>login and session flow · tests/e2e/auth.spec.ts:32 · 3.65 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#23 - loads a seeded client detail from dashboard navigation</strong>
-          <span>clients workspace · tests/e2e/clients.spec.ts:94 · 3.63 s</span>
-          <p>This checks dashboard-to-client-detail navigation using a pre-seeded client. It verifies that dashboard/list navigation reaches the correct client workspace and that client data renders successfully after route transition.</p>
-        </li>
-      
-        <li>
-          <strong>#24 - reveals the latest pipeline from the manager queue</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:121 · 3.45 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#25 - creates a user, supports search, and shows duplicate conflict feedback</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:70 · 3.39 s</span>
+          <strong>#19 - creates a user, supports search, and shows duplicate conflict feedback</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:70 · 6.67 s</span>
           <p>This verifies user administration behavior, including user creation, search, and duplicate-email conflict feedback. It supports the role and accountability portion of the system by ensuring users can be managed through the admin UI.</p>
         </li>
       
         <li>
-          <strong>#26 - allows onboarding managers to create templates from the template workspace</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:49 · 3.36 s</span>
+          <strong>#20 - approves and rejects submitted approval steps from the manager inbox</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:326 · 6.65 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#27 - edits a client from detail and updates the status badge</strong>
-          <span>clients workspace · tests/e2e/clients.spec.ts:116 · 3.02 s</span>
-          <p>This checks client detail editing and confirms that the visible status badge updates after saving changes. It demonstrates that client record updates are reflected in the UI.</p>
-        </li>
-      
-        <li>
-          <strong>#28 - deletes a step from a published phase by following the editable draft phase</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:557 · 2.97 s</span>
+          <strong>#21 - reveals the latest pipeline from the manager queue</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:121 · 6.00 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#29 - requires ownership transfer before deactivating a user with active work</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:360 · 2.87 s</span>
+          <strong>#22 - starts onboarding from the client list quick action and auto-loads the pipeline in client detail</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:146 · 5.63 s</span>
+          <p>This validates a faster operational path: starting onboarding directly from the client list and then automatically loading the resulting pipeline on the client detail page. It demonstrates an efficient user workflow for Medido Onboarding Manager users.</p>
+        </li>
+      
+        <li>
+          <strong>#23 - logs in, restores protected workspace access, and logs out</strong>
+          <span>login and session flow · tests/e2e/auth.spec.ts:41 · 5.61 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#24 - requires ownership transfer before deactivating a user with active work</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:360 · 5.44 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#25 - loads the Client Member workspace after login for a Client Member user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:55 · 4.92 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#26 - shows a clear validation error when template metadata is invalid</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:237 · 4.88 s</span>
+          <p>This is a negative validation test for the template metadata form. It confirms that invalid template data is rejected and that the user receives clear feedback instead of silently accepting bad workflow configuration.</p>
+        </li>
+      
+        <li>
+          <strong>#27 - surfaces backend 403 clearly for manager mutations</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:477 · 4.54 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#28 - allows onboarding managers to create templates from the template workspace</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:49 · 4.22 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#29 - blocks inactive users from logging in</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:457 · 3.98 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
           <strong>#30 - edits published template metadata by cloning into a new draft version</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:186 · 2.71 s</span>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:186 · 3.63 s</span>
           <p>This verifies the governance rule for published templates. Instead of mutating the published record directly, editing metadata clones the template into a new draft version. This protects published workflow definitions from unsafe in-place edits.</p>
         </li>
       
         <li>
-          <strong>#31 - shows a clear validation error when template metadata is invalid</strong>
-          <span>template, phase, and step management · tests/e2e/templates.spec.ts:237 · 2.65 s</span>
-          <p>This is a negative validation test for the template metadata form. It confirms that invalid template data is rejected and that the user receives clear feedback instead of silently accepting bad workflow configuration.</p>
-        </li>
-      
-        <li>
-          <strong>#32 - starts onboarding from the client list quick action and auto-loads the pipeline in client detail</strong>
-          <span>clients workspace · tests/e2e/clients.spec.ts:145 · 2.60 s</span>
-          <p>This validates a faster operational path: starting onboarding directly from the client list and then automatically loading the resulting pipeline on the client detail page. It demonstrates an efficient user workflow for Medido Onboarding Manager users.</p>
-        </li>
-      
-        <li>
-          <strong>#33 - surfaces backend 403 clearly for manager mutations</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:477 · 2.48 s</span>
+          <strong>#31 - deletes a step from a published phase by following the editable draft phase</strong>
+          <span>template, phase, and step management · tests/e2e/templates.spec.ts:557 · 3.37 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#34 - opens the Client Member profile page from the workspace header</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:68 · 2.40 s</span>
+          <strong>#32 - loads a seeded client detail from dashboard navigation</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:95 · 3.36 s</span>
+          <p>This checks dashboard-to-client-detail navigation using a pre-seeded client. It verifies that dashboard/list navigation reaches the correct client workspace and that client data renders successfully after route transition.</p>
+        </li>
+      
+        <li>
+          <strong>#33 - edits a client from detail and updates the status badge</strong>
+          <span>clients workspace · tests/e2e/clients.spec.ts:117 · 3.28 s</span>
+          <p>This checks client detail editing and confirms that the visible status badge updates after saving changes. It demonstrates that client record updates are reflected in the UI.</p>
+        </li>
+      
+        <li>
+          <strong>#34 - allows an active client without a current instance to start onboarding, delete it, and assign a replacement template</strong>
+          <span>client onboarding workspace · tests/e2e/onboarding.spec.ts:202 · 3.27 s</span>
+          <p>This checks replacement onboarding behavior. It confirms that an active client without a current onboarding instance can start onboarding, delete the instance, and assign a replacement template, which supports real operational correction scenarios.</p>
+        </li>
+      
+        <li>
+          <strong>#35 - opens the Client Member profile page from the workspace header</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:68 · 2.79 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#35 - shows an access denied page for Client Admin users on Medido Onboarding Manager routes</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:80 · 2.24 s</span>
+          <strong>#36 - blocks protected workspace without a restored session</strong>
+          <span>login and session flow · tests/e2e/auth.spec.ts:32 · 2.50 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#36 - uploads attachments for required-attachment tasks from the manager client workspace</strong>
-          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:412 · 2.13 s</span>
+          <strong>#37 - uploads attachments for required-attachment tasks from the manager client workspace</strong>
+          <span>Medido Onboarding Manager workspace controls · tests/e2e/onboarding-manager.spec.ts:412 · 2.40 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#37 - admin create user type dropdown includes all user types</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:96 · 1.84 s</span>
+          <strong>#38 - shows an access denied page for Client Admin users on Medido Onboarding Manager routes</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:80 · 2.33 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#38 - shows an access denied page for Client Member sessions on admin routes</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:90 · 1.69 s</span>
+          <strong>#39 - admin create user type dropdown includes all user types</strong>
+          <span>users workspace · tests/e2e/users.spec.ts:96 · 2.32 s</span>
           <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       
         <li>
-          <strong>#39 - redirects root to /login for anonymous users</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:11 · 1.64 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+          <strong>#40 - redirects root to /login for anonymous users</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:11 · 2.03 s</span>
+          <p>This smoke test confirms the root route sends anonymous visitors to the login page instead of loading a protected workspace.</p>
         </li>
       
         <li>
-          <strong>#40 - loads the admin workspace after login for a Medido Admin user</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:18 · 1.57 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#41 - loads the Client Member workspace after login for a Client Member user</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:55 · 1.54 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#42 - loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:44 · 1.52 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#43 - loads the client admin workspace after login for a Client Admin user</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:31 · 1.47 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#44 - blocks inactive users from logging in</strong>
-          <span>users workspace · tests/e2e/users.spec.ts:457 · 1.27 s</span>
-          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
-        </li>
-      
-        <li>
-          <strong>#45 - blocks protected routes when no session is restored</strong>
-          <span>smoke and access control · tests/e2e/smoke.spec.ts:4 · 1.18 s</span>
+          <strong>#41 - blocks protected routes when no session is restored</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:4 · 1.90 s</span>
           <p>This smoke test verifies the local protected gate. Without a stored dev user header, the admin workspace is blocked before protected backend data loads, preventing unauthenticated protected-page usage.</p>
+        </li>
+      
+        <li>
+          <strong>#42 - loads the client admin workspace after login for a Client Admin user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:31 · 1.88 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#43 - loads the admin workspace after login for a Medido Admin user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:18 · 1.83 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#44 - shows an access denied page for Client Member sessions on admin routes</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:90 · 1.75 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
+        </li>
+      
+        <li>
+          <strong>#45 - loads the Medido Onboarding Manager workspace after login for a Medido Onboarding Manager user</strong>
+          <span>smoke and access control · tests/e2e/smoke.spec.ts:44 · 1.68 s</span>
+          <p>This test exercises one frontend user workflow and contributes to the overall operational evidence for the current system increment.</p>
         </li>
       </ol>
     </div>
@@ -1036,94 +1386,28 @@
     <section class="plot-card">
       <div class="plot-head">
         <div>
-          <span>graph 2</span>
-          <h2>Endpoint Scatter</h2>
-        </div>
-        <p>response time / response size</p>
-      </div>
-      <svg viewBox="0 0 1180 520" role="img" aria-label="Endpoint Scatter">
-        <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
-        
-        <line x1="96" y1="38" x2="96" y2="444" class="grid" />
-        <text x="96" y="484" class="axis-label" text-anchor="middle">0ms</text>
-      
-        <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">4ms</text>
-      
-        <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">8ms</text>
-      
-        <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">11ms</text>
-      
-        <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">15ms</text>
-      
-        
-        <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
-        <text x="80" y="448" class="axis-label" text-anchor="end">0 B</text>
-      
-        <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
-        <text x="80" y="346.5" class="axis-label" text-anchor="end">5 B</text>
-      
-        <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
-        <text x="80" y="245" class="axis-label" text-anchor="end">9 B</text>
-      
-        <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
-        <text x="80" y="143.5" class="axis-label" text-anchor="end">14 B</text>
-      
-        <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
-        <text x="80" y="42" class="axis-label" text-anchor="end">18 B</text>
-      
-        <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
-        <line x1="96" y1="38" x2="96" y2="444" class="axis" />
-        <text x="619" y="468" class="axis-title" text-anchor="middle">response time</text>
-        <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">response size</text>
-        
-        <g>
-          <title>Frontend health: 10 ms, 0 B</title>
-          <text x="810.9564110664651" y="428" class="point-label" text-anchor="middle">Frontend health</text>
-          <circle cx="810.9564110664651" cy="444" r="8" fill="#f87171" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
-        </g>
-      
-        <g>
-          <title>Backend health: 11 ms, 15 B</title>
-          <text x="877.2634668017737" y="71.66666666666663" class="point-label" text-anchor="middle">Backend health</text>
-          <circle cx="877.2634668017737" cy="105.66666666666663" r="26" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
-        </g>
-      
-        
-      </svg>
-      <p class="description">This compares endpoint response time against payload size. Points farther right are slower; points higher on the chart return more data. This is useful partial performance evidence for API-backed screens.</p>
-      
-    </section>
-  
-    
-    <section class="plot-card">
-      <div class="plot-head">
-        <div>
-          <span>graph 3</span>
-          <h2>Workflow Runtime</h2>
+          <span>cost map</span>
+          <h2>Runtime By Product Area</h2>
         </div>
         <p>total time / test count</p>
       </div>
-      <svg viewBox="0 0 1180 520" role="img" aria-label="Workflow Runtime">
+      <svg viewBox="0 0 1180 520" role="img" aria-label="Runtime By Product Area">
         <rect x="96" y="38" width="1046" height="406" class="plot-bg" />
         
         <line x1="96" y1="38" x2="96" y2="444" class="grid" />
         <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
       
         <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">43s</text>
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">24s</text>
       
         <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">86s</text>
+        <text x="619" y="484" class="axis-label" text-anchor="middle">49s</text>
       
         <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">129s</text>
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">73s</text>
       
         <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">172s</text>
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">97s</text>
       
         
         <line x1="96" y1="444" x2="1142" y2="444" class="grid" />
@@ -1147,87 +1431,97 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">test count</text>
         
         <g>
-          <title>onboarding: 143.08 s, 4 tests</title>
-          <text x="966.1260465116279" y="292.0769230769231" class="point-label" text-anchor="middle">onboarding</text>
-          <circle cx="966.1260465116279" cy="319.0769230769231" r="19" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>full-onboarding: 80.33 s, 1 tests</title>
+          <text x="962.2821030927836" y="393.2692307692308" class="point-label" text-anchor="middle">full-onboarding</text>
+          <circle cx="962.2821030927836" cy="412.7692307692308" r="11.5" fill="#fb7185" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>blockers: 67.05 s, 2 tests</title>
-          <text x="503.73931395348836" y="359.53846153846155" class="point-label" text-anchor="middle">blockers</text>
-          <circle cx="503.73931395348836" cy="381.53846153846155" r="14" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>templates: 74.75 s, 8 tests</title>
+          <text x="902.0885773195877" y="162.15384615384613" class="point-label" text-anchor="middle">templates</text>
+          <circle cx="902.0885773195877" cy="194.15384615384613" r="24" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>templates: 48.92 s, 8 tests</title>
-          <text x="393.5261860465116" y="162.15384615384613" class="point-label" text-anchor="middle">templates</text>
-          <circle cx="393.5261860465116" cy="194.15384615384613" r="24" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>users: 71.39 s, 9 tests</title>
+          <text x="865.8236494845361" y="130.9230769230769" class="point-label" text-anchor="middle">users</text>
+          <circle cx="865.8236494845361" cy="162.9230769230769" r="24" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>full-onboarding: 47.22 s, 1 tests</title>
-          <text x="383.163488372093" y="393.2692307692308" class="point-label" text-anchor="middle">full-onboarding</text>
-          <circle cx="383.163488372093" cy="412.7692307692308" r="11.5" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>onboarding-manager: 45.82 s, 6 tests</title>
+          <text x="590.100206185567" y="224.61538461538464" class="point-label" text-anchor="middle">onboarding-manager</text>
+          <circle cx="590.100206185567" cy="256.61538461538464" r="24" fill="#a78bfa" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>users: 35.44 s, 9 tests</title>
-          <text x="311.49424418604656" y="130.9230769230769" class="point-label" text-anchor="middle">users</text>
-          <circle cx="311.49424418604656" cy="162.9230769230769" r="24" fill="#f7b32b" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>onboarding: 38.05 s, 4 tests</title>
+          <text x="506.25845360824746" y="292.0769230769231" class="point-label" text-anchor="middle">onboarding</text>
+          <circle cx="506.25845360824746" cy="319.0769230769231" r="19" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>onboarding-manager: 33.77 s, 6 tests</title>
-          <text x="301.3869651162791" y="224.61538461538464" class="point-label" text-anchor="middle">onboarding-manager</text>
-          <circle cx="301.3869651162791" cy="256.61538461538464" r="24" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>clients: 22.13 s, 4 tests</title>
+          <text x="334.6497525773196" y="292.0769230769231" class="point-label" text-anchor="middle">clients</text>
+          <circle cx="334.6497525773196" cy="319.0769230769231" r="19" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>clients: 23.07 s, 4 tests</title>
-          <text x="236.2917093023256" y="292.0769230769231" class="point-label" text-anchor="middle">clients</text>
-          <circle cx="236.2917093023256" cy="319.0769230769231" r="19" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>smoke: 21.11 s, 9 tests</title>
+          <text x="323.58587628865985" y="130.9230769230769" class="point-label" text-anchor="middle">smoke</text>
+          <circle cx="323.58587628865985" cy="162.9230769230769" r="24" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>smoke: 15.26 s, 9 tests</title>
-          <text x="188.77776744186048" y="130.9230769230769" class="point-label" text-anchor="middle">smoke</text>
-          <circle cx="188.77776744186048" cy="162.9230769230769" r="24" fill="#8da2bd" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>blockers: 14.11 s, 2 tests</title>
+          <text x="248.15525773195876" y="359.53846153846155" class="point-label" text-anchor="middle">blockers</text>
+          <circle cx="248.15525773195876" cy="381.53846153846155" r="14" fill="#f87171" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>auth: 8.00 s, 2 tests</title>
-          <text x="144.62075581395348" y="359.53846153846155" class="point-label" text-anchor="middle">auth</text>
-          <circle cx="144.62075581395348" cy="381.53846153846155" r="14" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>auth: 8.10 s, 2 tests</title>
+          <text x="183.3679587628866" y="359.53846153846155" class="point-label" text-anchor="middle">auth</text>
+          <circle cx="183.3679587628866" cy="381.53846153846155" r="14" fill="#7dd3fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
             <g transform="translate(96, 502)">
+              <circle r="5" fill="#7dd3fc" />
+              <text x="12" y="4" class="axis-label">auth</text>
+            </g>
+          
+            <g transform="translate(218, 502)">
+              <circle r="5" fill="#f87171" />
+              <text x="12" y="4" class="axis-label">blockers</text>
+            </g>
+          
+            <g transform="translate(340, 502)">
               <circle r="5" fill="#55a7ff" />
               <text x="12" y="4" class="axis-label">templates</text>
             </g>
           
-            <g transform="translate(234, 502)">
+            <g transform="translate(462, 502)">
               <circle r="5" fill="#2dd4e6" />
               <text x="12" y="4" class="axis-label">clients</text>
             </g>
           
-            <g transform="translate(372, 502)">
+            <g transform="translate(584, 502)">
               <circle r="5" fill="#48d597" />
               <text x="12" y="4" class="axis-label">onboarding</text>
             </g>
           
-            <g transform="translate(510, 502)">
+            <g transform="translate(706, 502)">
+              <circle r="5" fill="#a78bfa" />
+              <text x="12" y="4" class="axis-label">manager</text>
+            </g>
+          
+            <g transform="translate(828, 502)">
               <circle r="5" fill="#f7b32b" />
               <text x="12" y="4" class="axis-label">users</text>
             </g>
           
-            <g transform="translate(648, 502)">
-              <circle r="5" fill="#8da2bd" />
-              <text x="12" y="4" class="axis-label">smoke</text>
-            </g>
-          
       </svg>
-      <p class="description">This shows which functional areas dominate runtime. Points farther right consume more total test time, while points higher on the chart contain more test cases.</p>
+      <p class="description">This shows which product areas consume the most suite time. A point far to the right is where regressions will hurt iteration speed first; a point high on the chart has broader behavioral coverage.</p>
       
     </section>
   
@@ -1235,7 +1529,7 @@
     <section class="plot-card">
       <div class="plot-head">
         <div>
-          <span>graph 4</span>
+          <span>suite economics</span>
           <h2>Runtime Summary</h2>
         </div>
         <p>time / metric</p>
@@ -1247,16 +1541,16 @@
         <text x="96" y="484" class="axis-label" text-anchor="middle">0s</text>
       
         <line x1="357.5" y1="38" x2="357.5" y2="444" class="grid" />
-        <text x="357.5" y="484" class="axis-label" text-anchor="middle">123s</text>
+        <text x="357.5" y="484" class="axis-label" text-anchor="middle">109s</text>
       
         <line x1="619" y1="38" x2="619" y2="444" class="grid" />
-        <text x="619" y="484" class="axis-label" text-anchor="middle">247s</text>
+        <text x="619" y="484" class="axis-label" text-anchor="middle">218s</text>
       
         <line x1="880.5" y1="38" x2="880.5" y2="444" class="grid" />
-        <text x="880.5" y="484" class="axis-label" text-anchor="middle">370s</text>
+        <text x="880.5" y="484" class="axis-label" text-anchor="middle">326s</text>
       
         <line x1="1142" y1="38" x2="1142" y2="444" class="grid" />
-        <text x="1142" y="484" class="axis-label" text-anchor="middle">493s</text>
+        <text x="1142" y="484" class="axis-label" text-anchor="middle">435s</text>
       
         
         <line x1="96" y1="376.33333333333337" x2="1142" y2="376.33333333333337" class="grid" />
@@ -1280,38 +1574,38 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">metric</text>
         
         <g>
-          <title>median: 3.63s</title>
-          <text x="103.69117647058823" y="85.66666666666663" class="point-label" text-anchor="middle">median</text>
-          <circle cx="103.69117647058823" cy="105.66666666666663" r="12" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>median: 5.61s</title>
+          <text x="109.47777011494253" y="85.66666666666663" class="point-label" text-anchor="middle">median</text>
+          <circle cx="109.47777011494253" cy="105.66666666666663" r="12" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>average: 9.37s</title>
-          <text x="115.88739030876718" y="153.33333333333337" class="point-label" text-anchor="middle">average</text>
-          <circle cx="115.88739030876718" cy="173.33333333333337" r="12" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>average: 8.35s</title>
+          <text x="116.08042135376756" y="153.33333333333337" class="point-label" text-anchor="middle">average</text>
+          <circle cx="116.08042135376756" cy="173.33333333333337" r="12" fill="#2dd4e6" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>p95: 61.59s</title>
-          <text x="226.67998377281947" y="221" class="point-label" text-anchor="middle">p95</text>
-          <circle cx="226.67998377281947" cy="241" r="12" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>p95: 15.15s</title>
+          <text x="132.4296551724138" y="221" class="point-label" text-anchor="middle">p95</text>
+          <circle cx="132.4296551724138" cy="241" r="12" fill="#f7d154" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>total: 421.80s</title>
-          <text x="990.9325638945232" y="284.6666666666667" class="point-label" text-anchor="middle">total</text>
-          <circle cx="990.9325638945232" cy="308.6666666666667" r="16" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>total: 375.79s</title>
+          <text x="999.6189609195402" y="284.6666666666667" class="point-label" text-anchor="middle">total</text>
+          <circle cx="999.6189609195402" cy="308.6666666666667" r="16" fill="#55a7ff" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>wall-clock: 428.53s</title>
-          <text x="1005.2166590300243" y="352.33333333333337" class="point-label" text-anchor="middle">wall-clock</text>
-          <circle cx="1005.2166590300243" cy="376.33333333333337" r="16" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>wall-clock: 377.84s</title>
+          <text x="1004.5444953730438" y="352.33333333333337" class="point-label" text-anchor="middle">wall-clock</text>
+          <circle cx="1004.5444953730438" cy="376.33333333333337" r="16" fill="#c084fc" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
       </svg>
-      <p class="description">This separates typical workflow time from the cost of running the full evidence suite. Median and average describe individual tests; total and wall-clock describe the entire run.</p>
+      <p class="description">This separates typical workflow cost from full-suite cost. Median and p95 describe user-flow complexity; wall-clock describes how expensive the suite is to run during development.</p>
       
     </section>
   
@@ -1319,7 +1613,7 @@
     <section class="plot-card">
       <div class="plot-head">
         <div>
-          <span>graph 5</span>
+          <span>runtime distribution</span>
           <h2>Duration Buckets</h2>
         </div>
         <p>time bucket / number of tests</p>
@@ -1347,16 +1641,16 @@
         <text x="80" y="448" class="axis-label" text-anchor="end">0</text>
       
         <line x1="96" y1="342.5" x2="1142" y2="342.5" class="grid" />
-        <text x="80" y="346.5" class="axis-label" text-anchor="end">6</text>
+        <text x="80" y="346.5" class="axis-label" text-anchor="end">5</text>
       
         <line x1="96" y1="241" x2="1142" y2="241" class="grid" />
-        <text x="80" y="245" class="axis-label" text-anchor="end">13</text>
+        <text x="80" y="245" class="axis-label" text-anchor="end">10</text>
       
         <line x1="96" y1="139.5" x2="1142" y2="139.5" class="grid" />
-        <text x="80" y="143.5" class="axis-label" text-anchor="end">19</text>
+        <text x="80" y="143.5" class="axis-label" text-anchor="end">15</text>
       
         <line x1="96" y1="38" x2="1142" y2="38" class="grid" />
-        <text x="80" y="42" class="axis-label" text-anchor="end">25</text>
+        <text x="80" y="42" class="axis-label" text-anchor="end">20</text>
       
         <line x1="96" y1="444" x2="1142" y2="444" class="axis" />
         <line x1="96" y1="38" x2="96" y2="444" class="axis" />
@@ -1364,33 +1658,154 @@
         <text x="28" y="241" class="axis-title" text-anchor="middle" transform="rotate(-90 28 241)">number of tests</text>
         
         <g>
-          <title>&lt;2s: 9 tests</title>
-          <text x="183.16666666666666" y="263.84000000000003" class="point-label" text-anchor="middle">&lt;2s</text>
-          <circle cx="183.16666666666666" cy="297.84000000000003" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>&lt;2s: 5 tests</title>
+          <text x="183.16666666666666" y="315.5" class="point-label" text-anchor="middle">&lt;2s</text>
+          <circle cx="183.16666666666666" cy="342.5" r="19" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>2-5s: 20 tests</title>
+          <title>2-5s: 16 tests</title>
           <text x="401.08333333333337" y="85.19999999999999" class="point-label" text-anchor="middle">2-5s</text>
           <circle cx="401.08333333333337" cy="119.19999999999999" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>5-10s: 8 tests</title>
-          <text x="749.75" y="280.47999999999996" class="point-label" text-anchor="middle">5-10s</text>
-          <circle cx="749.75" cy="314.08" r="25.6" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>5-10s: 12 tests</title>
+          <text x="749.75" y="166.4" class="point-label" text-anchor="middle">5-10s</text>
+          <circle cx="749.75" cy="200.4" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         <g>
-          <title>&gt;10s: 8 tests</title>
-          <text x="1054.8333333333333" y="280.47999999999996" class="point-label" text-anchor="middle">&gt;10s</text>
-          <circle cx="1054.8333333333333" cy="314.08" r="25.6" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
+          <title>&gt;10s: 12 tests</title>
+          <text x="1054.8333333333333" y="166.4" class="point-label" text-anchor="middle">&gt;10s</text>
+          <circle cx="1054.8333333333333" cy="200.4" r="26" fill="#4bd79d" fill-opacity="0.88" stroke="#e6fff4" stroke-opacity="0.65" stroke-width="1.4" />
         </g>
       
         
       </svg>
-      <p class="description">This distribution shows how many tests fall into each duration range. It helps demonstrate whether the suite is mostly fast or whether there is a long runtime tail.</p>
+      <p class="description">This distribution shows whether the suite is mostly quick checks or a few long journeys. A growing &gt;10s bucket is an optimization backlog signal.</p>
       
+    </section>
+  
+    
+    <section class="evidence-panel">
+      <div class="panel-head">
+        <div>
+          <span>endpoint smoke</span>
+          <h2>API Checks With A Real Interpretation</h2>
+        </div>
+        <p>One request per endpoint, target 2.00 s.</p>
+      </div>
+      <table class="evidence-table">
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Signal</th>
+            <th>Latency</th>
+            <th>Target</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="pass">
+          <td>
+            <strong>Frontend health</strong>
+            <small>http://localhost:3000/api/health</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>41 ms</strong>
+            <span class="latency-meter"><span style="width: 2.0388971500000026%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      
+        <tr class="pass">
+          <td>
+            <strong>Backend health</strong>
+            <small>http://localhost:8080/health</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>6 ms</strong>
+            <span class="latency-meter"><span style="width: 2%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      
+        <tr class="pass">
+          <td>
+            <strong>Clients API</strong>
+            <small>http://localhost:3000/api/backend/clients?limit=10&amp;offset=0</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>49 ms</strong>
+            <span class="latency-meter"><span style="width: 2.466579599999977%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      
+        <tr class="pass">
+          <td>
+            <strong>Templates API</strong>
+            <small>http://localhost:3000/api/backend/onboarding-templates?limit=10&amp;offset=0</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>34 ms</strong>
+            <span class="latency-meter"><span style="width: 2%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      
+        <tr class="pass">
+          <td>
+            <strong>Phases API</strong>
+            <small>http://localhost:3000/api/backend/phase-templates</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>28 ms</strong>
+            <span class="latency-meter"><span style="width: 2%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      
+        <tr class="pass">
+          <td>
+            <strong>Steps API</strong>
+            <small>http://localhost:3000/api/backend/step-templates</small>
+          </td>
+          <td><span class="status-pill pass">Within target</span></td>
+          <td>
+            <strong>27 ms</strong>
+            <span class="latency-meter"><span style="width: 2%"></span></span>
+          </td>
+          <td>2.00 s</td>
+          <td>Reachable and within the interactive-response target.</td>
+        </tr>
+      </tbody>
+      </table>
+      <p class="method-note">
+        Treat this as reachability and regression evidence for API-backed screens. For real backend capacity, use the backend benchmark reports in <code>tmp/test-reports</code>.
+      </p>
+    </section>
+  
+    
+    <section class="method-panel">
+      <h2>How To Read This Report</h2>
+      <div class="method-grid">
+        <p><strong>Strong evidence:</strong> browser workflows passed, role boundaries held, and critical onboarding paths completed under normal test data.</p>
+        <p><strong>Useful trend signal:</strong> slowest workflows, p95 browser time, and total runtime by product area show where future regressions are likely to appear.</p>
+        <p><strong>Weak evidence:</strong> endpoint timings are single-request smoke samples. They are not concurrency, capacity, or production latency benchmarks.</p>
+        <p><strong>Run context:</strong> generated 5/19/2026, 6:46:02 PM against http://localhost:3000 with 1 Playwright worker(s).</p>
+      </div>
     </section>
   
   </main>

@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 type Client = {
@@ -40,6 +42,18 @@ type StepInstance = {
   status: string;
   owner_user_id?: string | null;
 };
+
+function phaseButton(page: Page, name: string) {
+  return page.locator('.manager-phase-card').filter({ hasText: name }).first();
+}
+
+function stepButton(page: Page, name: string) {
+  return page.locator('.manager-step-list-item').filter({ hasText: name }).first();
+}
+
+function stepWorkspace(page: Page) {
+  return page.locator('.manager-step-workspace');
+}
 
 test.describe('client onboarding workspace', () => {
   test('starts onboarding, loads pipeline by id, creates client phases/steps, assigns owner, and updates/deletes the client phase', async ({
@@ -113,18 +127,19 @@ test.describe('client onboarding workspace', () => {
 
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
-    const templateStepRow = page.locator('.list-row').filter({ hasText: 'Template Step' }).first();
-    await templateStepRow.locator('input[type="file"]').setInputFiles({
+    const workspace = stepWorkspace(page);
+    await expect(workspace).toContainText('Template Step');
+    await workspace.locator('input[type="file"]').setInputFiles({
       name: 'owner-evidence.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('owner evidence'),
     });
     await expect(page.getByRole('status')).toContainText('Attachment uploaded');
-    await expect(templateStepRow).toContainText('owner-evidence.txt');
+    await expect(workspace).toContainText('owner-evidence.txt');
     page.once('dialog', (dialog) => dialog.accept());
-    await templateStepRow.getByRole('button', { name: 'Remove' }).click();
+    await workspace.getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('status')).toContainText('Attachment removed');
-    await expect(templateStepRow).not.toContainText('owner-evidence.txt');
+    await expect(workspace).not.toContainText('owner-evidence.txt');
 
     await page.getByRole('button', { name: 'Add Phase' }).click();
     await page.getByLabel('Phase name *').fill('Client Specific Phase');
@@ -132,34 +147,33 @@ test.describe('client onboarding workspace', () => {
     await page.getByRole('button', { name: 'Create Client Phase' }).click();
     await expect(page.getByRole('status')).toContainText('Client phase created');
 
-    const clientSpecificPanel = page.locator('.panel.subtle').filter({
-      has: page.getByText('Client Specific Phase'),
-    }).first();
-    await clientSpecificPanel.getByLabel('Step name *').fill('Follow-up Step');
-    await clientSpecificPanel.getByRole('button', { name: 'Add Client Step' }).click();
+    await phaseButton(page, 'Client Specific Phase').click();
+    await expect(workspace).toContainText('Client Initial Step');
+    const selectedPhasePanel = page.locator('.manager-phase-main').first();
+    await selectedPhasePanel.getByLabel('Step name *').fill('Follow-up Step');
+    await selectedPhasePanel.getByRole('button', { name: 'Add Client Step' }).click();
     await expect(page.getByRole('status')).toContainText('Client step created');
+    await expect(stepButton(page, 'Follow-up Step')).toBeVisible();
 
-    await clientSpecificPanel
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${clientOwner.user_id}"]`) })
-      .first()
-      .selectOption(clientOwner.user_id);
-    await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Playwright assignment');
-    await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
+    await workspace.getByRole('button', { name: 'Change Owner' }).click();
+    await workspace.getByPlaceholder('Search people by name or email').fill(clientOwner.email || clientOwner.name);
+    await workspace.locator('.manager-owner-option').filter({ hasText: clientOwner.name }).click();
+    await workspace.getByPlaceholder('Reason for the assignment change').fill('Playwright assignment');
+    await workspace.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
-    const assignedOwnerRow = clientSpecificPanel.locator('.list-row').filter({ hasText: 'owner:' }).first();
-    await expect(assignedOwnerRow).toContainText(`owner: ${clientOwner.name}`);
-    await expect(assignedOwnerRow).not.toContainText(clientOwner.user_id);
+    await expect(workspace).toContainText(clientOwner.name);
+    await expect(workspace).not.toContainText(clientOwner.user_id);
 
-    await clientSpecificPanel
-      .locator('select')
-      .filter({ has: page.locator(`option[value="${onboardingManagerOwner.user_id}"]`) })
-      .first()
-      .selectOption(onboardingManagerOwner.user_id);
-    await clientSpecificPanel.getByPlaceholder('reason (optional)').first().fill('Admin assignment to onboarding manager');
-    await clientSpecificPanel.getByRole('button', { name: 'Assign Owner' }).first().click();
+    const reopenOwnerButton = workspace.getByRole('button', { name: 'Change Owner' });
+    if (await reopenOwnerButton.isVisible()) {
+      await reopenOwnerButton.click();
+    }
+    await workspace.getByPlaceholder('Search people by name or email').fill(onboardingManagerOwner.email || onboardingManagerOwner.name);
+    await workspace.locator('.manager-owner-option').filter({ hasText: onboardingManagerOwner.name }).click();
+    await workspace.getByPlaceholder('Reason for the assignment change').fill('Admin assignment to onboarding manager');
+    await workspace.getByRole('button', { name: 'Assign Owner' }).click();
     await expect(page.getByRole('status')).toContainText('Task owner assigned');
-    await expect(assignedOwnerRow).toContainText(`owner: ${onboardingManagerOwner.name}`);
+    await expect(workspace).toContainText(onboardingManagerOwner.name);
 
     const promptResponses = [
       'Client Specific Phase Updated',
@@ -175,11 +189,11 @@ test.describe('client onboarding workspace', () => {
       }
     };
     page.on('dialog', promptHandler);
-    await clientSpecificPanel.getByRole('button', { name: 'Edit' }).click();
+    await selectedPhasePanel.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByRole('status')).toContainText('Client phase updated');
 
     page.once('dialog', (dialog) => dialog.accept('Cleanup'));
-    await clientSpecificPanel.getByRole('button', { name: 'Delete' }).click();
+    await selectedPhasePanel.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('status')).toContainText('Client phase deleted');
 
     await expect(page.getByText('Client Specific Phase Updated')).toHaveCount(0);
@@ -256,7 +270,7 @@ test.describe('client onboarding workspace', () => {
     await page.getByLabel('Published template').selectOption(secondTemplate.template_id);
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
     await expect(page.getByRole('status')).toContainText('Onboarding started');
-    await expect(page.getByRole('button', { name: 'Preview phase Kickoff B' })).toBeVisible();
+    await expect(phaseButton(page, 'Kickoff B')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start Onboarding From Template' })).toBeDisabled();
     await expect(page.getByLabel('Existing onboarding')).toContainText('Onboarding Run');
   });
@@ -310,39 +324,37 @@ test.describe('client onboarding workspace', () => {
 
     await expect(page.getByRole('heading', { name: 'Onboarding Pipeline' })).toBeVisible();
 
-    const phaseOnePanel = page.locator('.panel.subtle').filter({
-      has: page.getByText('Phase One'),
-    }).first();
-    const phaseTwoPanel = page.locator('.panel.subtle').filter({
-      has: page.getByText('Phase Two'),
-    }).first();
-    const phaseOneTaskRow = phaseOnePanel.locator('.list-row').filter({
-      has: page.getByText('Phase One Task'),
-    }).first();
+    const workspace = stepWorkspace(page);
+    const phaseOnePanel = phaseButton(page, 'Phase One');
+    const phaseTwoPanel = phaseButton(page, 'Phase Two');
+    await phaseOnePanel.click();
+    await stepButton(page, 'Phase One Task').click();
+    await expect(workspace).toContainText('Phase One Task');
 
-    await phaseOneTaskRow.locator('select').first().selectOption('completed');
-    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
+    await workspace.locator('select').first().selectOption('completed');
+    await workspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Task status updated');
     await expect(page.getByRole('status')).toContainText('phase auto-completed');
     await expect(page.getByRole('status')).toContainText('next phase activated');
-    await expect(phaseOnePanel).toContainText('status: completed');
-    await expect(phaseTwoPanel).toContainText('status: in_progress');
+    await expect(phaseOnePanel).toContainText('completed');
+    await expect(phaseTwoPanel).toContainText('in progress');
 
-    await phaseOneTaskRow.locator('select').first().selectOption('in_progress');
-    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
+    await workspace.locator('select').first().selectOption('in_progress');
+    await workspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('phase reopened');
-    await expect(phaseOnePanel).toContainText('status: in_progress');
+    await expect(phaseOnePanel).toContainText('in progress');
 
-    await phaseOneTaskRow.locator('select').first().selectOption('completed');
-    await phaseOneTaskRow.getByRole('button', { name: 'Update Status' }).click();
-    await expect(phaseOnePanel).toContainText('status: completed');
+    await workspace.locator('select').first().selectOption('completed');
+    await workspace.getByRole('button', { name: 'Update Status' }).click();
+    await expect(phaseOnePanel).toContainText('completed');
 
     page.once('dialog', (dialog) => dialog.accept('Playwright override completion'));
-    await phaseTwoPanel.getByRole('button', { name: 'Override Complete' }).click();
+    await phaseTwoPanel.click();
+    await page.locator('.manager-phase-main').getByRole('button', { name: 'Override Complete' }).click();
     await expect(page.getByRole('status')).toContainText('Phase completed');
     await expect(page.getByRole('status')).toContainText('onboarding completed');
     await expect(page.getByRole('status')).toContainText('1 task(s) were incomplete');
-    await expect(phaseTwoPanel).toContainText('status: completed');
+    await expect(phaseTwoPanel).toContainText('completed');
   });
 
   test('client members update assigned task status and client admins can submit approval tasks', async ({

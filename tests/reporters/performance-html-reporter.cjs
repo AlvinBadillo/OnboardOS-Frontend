@@ -67,12 +67,6 @@ function formatPercent(value) {
   return `${value.toFixed(1)}%`;
 }
 
-function formatBytes(value) {
-  if (!Number.isFinite(value)) return '0 B';
-  if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${Math.round(value)} B`;
-}
-
 function truncate(value, maxLength = 48) {
   const text = String(value ?? '');
   if (text.length <= maxLength) return text;
@@ -120,8 +114,28 @@ function getBaseURL(config) {
   return 'http://localhost:3000';
 }
 
+function firstEnv(...names) {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return '';
+}
+
 function joinUrl(baseURL, resourcePath) {
   return new URL(resourcePath.replace(/^\//, ''), `${baseURL.replace(/\/$/, '')}/`).toString();
+}
+
+function getApiBaseURL(baseURL) {
+  return process.env.PLAYWRIGHT_API_BASE_URL?.trim() || joinUrl(baseURL, '/api/backend');
+}
+
+function getBackendBaseURL() {
+  return (
+    process.env.PERF_BACKEND_BASE_URL?.trim()
+    || process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
+    || 'http://localhost:8080'
+  );
 }
 
 function areaKey(group) {
@@ -143,12 +157,8 @@ function areaColor(group) {
 }
 
 function buildEndpointChecks(baseURL) {
-  const apiBaseURL =
-    process.env.PLAYWRIGHT_API_BASE_URL?.trim() || joinUrl(baseURL, '/api/backend');
-  const backendBaseURL =
-    process.env.PERF_BACKEND_BASE_URL?.trim()
-    || process.env.NEXT_PUBLIC_API_BASE_URL?.trim()
-    || 'http://localhost:8080';
+  const apiBaseURL = getApiBaseURL(baseURL);
+  const backendBaseURL = getBackendBaseURL();
 
   return [
     { label: 'Frontend health', url: joinUrl(baseURL, '/api/health') },
@@ -164,8 +174,53 @@ function buildEndpointChecks(baseURL) {
   ];
 }
 
-async function timedFetch(check, adminUserId) {
-  if (check.requiresAdminUser && !adminUserId) {
+function cookieHeaderFromSetCookie(setCookie) {
+  if (!setCookie) return '';
+  return setCookie
+    .split(/,(?=[^;,]+=)/)
+    .map((cookie) => cookie.split(';')[0]?.trim())
+    .filter(Boolean)
+    .join('; ');
+}
+
+async function loginForAdminAuth(url) {
+  const email = firstEnv('PW_MEDIDO_ADMIN_EMAIL', 'PW_ADMIN_EMAIL') || 'seed.admin@local.dev';
+  const password = firstEnv('PW_MEDIDO_ADMIN_PASSWORD', 'PW_ADMIN_PASSWORD') || 'SeedUser123!';
+
+  try {
+    const response = await fetch(joinUrl(url, '/auth/login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) return '';
+
+    const payload = await response.json();
+    const userId = payload?.user?.user_id?.trim?.() || '';
+    const cookie = cookieHeaderFromSetCookie(response.headers.get('set-cookie') || '');
+    return userId || cookie ? { userId, cookie } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveAdminAuth(baseURL) {
+  const configuredUserId = firstEnv(
+    'PW_MEDIDO_ADMIN_USER_ID',
+    'PW_ADMIN_USER_ID',
+    'NEXT_PUBLIC_DEV_USER_ID',
+  );
+  if (configuredUserId) return { userId: configuredUserId, cookie: '' };
+
+  return (
+    await loginForAdminAuth(getApiBaseURL(baseURL))
+    || await loginForAdminAuth(getBackendBaseURL())
+    || { userId: '', cookie: '' }
+  );
+}
+
+async function timedFetch(check, adminAuth) {
+  if (check.requiresAdminUser && !adminAuth?.userId && !adminAuth?.cookie) {
     return {
       ...check,
       skipped: true,
@@ -178,7 +233,10 @@ async function timedFetch(check, adminUserId) {
   }
 
   const headers = {};
-  if (check.requiresAdminUser) headers['X-User-Id'] = adminUserId;
+  if (check.requiresAdminUser) {
+    if (adminAuth.userId) headers['X-User-Id'] = adminAuth.userId;
+    if (adminAuth.cookie) headers.Cookie = adminAuth.cookie;
+  }
 
   const attempt = async (url) => {
     const controller = new AbortController();
@@ -649,39 +707,6 @@ function renderTestTimingPlot(records) {
   });
 }
 
-function renderEndpointScatter(endpointChecks) {
-  const measured = endpointChecks.filter((check) => !check.skipped);
-  const maxMs = Math.max(...measured.map((check) => check.durationMs), 1);
-  const maxBytes = Math.max(...measured.map((check) => check.sizeBytes), 1);
-  const points = measured.map((check, index) => ({
-    x: check.durationMs,
-    y: check.sizeBytes,
-    radius: clamp(8 + (check.sizeBytes / maxBytes) * 18, 8, 26),
-    color: check.ok ? [COLORS.green, COLORS.cyan, COLORS.blue, COLORS.yellow, COLORS.purple][index % 5] : '#f87171',
-    label: check.label.replace(' API', ''),
-    title: `${check.label}: ${formatDuration(check.durationMs)}, ${formatBytes(check.sizeBytes)}`,
-  }));
-
-  return renderPlot({
-    title: 'Endpoint Smoke Shape',
-    subtitle: 'supporting view',
-    xLabel: 'response time',
-    yLabel: 'response size',
-    xMin: 0,
-    xMax: Math.ceil(maxMs * 1.25),
-    yMin: 0,
-    yMax: Math.ceil(maxBytes * 1.2),
-    xTicks: axisTicks(0, Math.ceil(maxMs * 1.25), 5),
-    yTicks: axisTicks(0, Math.ceil(maxBytes * 1.2), 5),
-    points,
-    xFormatter: (value) => `${Math.round(value)}ms`,
-    yFormatter: formatBytes,
-    showLegend: false,
-    description:
-      `Each point is one reachability sample collected after the browser run. Use this to spot unusual payload/latency combinations; use the table above for the actual pass/slow/fail interpretation.`,
-  });
-}
-
 function renderWorkflowScatter(groups) {
   const maxDuration = Math.max(...groups.map((group) => group.durationMs / 1000), 1);
   const maxTests = Math.max(...groups.map((group) => group.total), 1);
@@ -903,6 +928,7 @@ function renderEndpointEvidence(endpointChecks) {
         : check.ok
           ? check.durationMs <= ENDPOINT_BUDGET_MS ? 'Within target' : 'Slow'
           : 'Failed';
+      const latencyWidth = check.skipped ? 0 : clamp((check.durationMs / ENDPOINT_BUDGET_MS) * 100, 2, 100);
 
       return `
         <tr class="${statusClass}">
@@ -911,8 +937,11 @@ function renderEndpointEvidence(endpointChecks) {
             <small>${escapeHtml(truncate(check.url || check.fallbackUrl || '-', 96))}</small>
           </td>
           <td><span class="status-pill ${statusClass}">${escapeHtml(statusText)}</span></td>
-          <td>${check.skipped ? '-' : formatDuration(check.durationMs)}</td>
-          <td>${check.skipped ? '-' : formatBytes(check.sizeBytes)}</td>
+          <td>
+            <strong>${check.skipped ? '-' : formatDuration(check.durationMs)}</strong>
+            <span class="latency-meter"><span style="width: ${latencyWidth}%"></span></span>
+          </td>
+          <td>${formatDuration(ENDPOINT_BUDGET_MS)}</td>
           <td>${escapeHtml(endpointSignal(check))}</td>
         </tr>
       `;
@@ -933,8 +962,8 @@ function renderEndpointEvidence(endpointChecks) {
           <tr>
             <th>Endpoint</th>
             <th>Signal</th>
-            <th>Time</th>
-            <th>Size</th>
+            <th>Latency</th>
+            <th>Target</th>
             <th>Meaning</th>
           </tr>
         </thead>
@@ -1205,6 +1234,23 @@ function renderHtml(data) {
       color: #fca5a5;
     }
 
+    .latency-meter {
+      display: block;
+      width: min(220px, 100%);
+      height: 7px;
+      margin-top: 6px;
+      background: #222841;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .latency-meter span {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      border-radius: inherit;
+    }
+
     .method-note {
       border-top: 1px solid #252840;
       margin-top: 10px;
@@ -1386,7 +1432,6 @@ function renderHtml(data) {
     ${renderRuntimeSummaryPlot(data)}
     ${renderBucketPlot(data.records)}
     ${renderEndpointEvidence(data.endpointChecks)}
-    ${renderEndpointScatter(data.endpointChecks)}
     ${renderMethodology(data)}
   </main>
 </body>
@@ -1401,12 +1446,14 @@ class PerformanceHtmlReporter {
     this.recordsById = new Map();
     this.config = null;
     this.startedAtMs = 0;
+    this.endpointChecksPromise = null;
   }
 
   onBegin(config, suite) {
     this.config = config;
     this.startedAtMs = performance.now();
     this.expectedCount = positiveNumber(process.env.PERF_EXPECTED_TEST_COUNT) || this.expectedCount || suite.allTests().length;
+    this.endpointChecksPromise = this.collectEndpointChecks(getBaseURL(config));
   }
 
   onTestEnd(test, result) {
@@ -1440,7 +1487,7 @@ class PerformanceHtmlReporter {
     }
 
     const baseURL = getBaseURL(this.config || { projects: [] });
-    const endpointChecks = await this.collectEndpointChecks(baseURL);
+    const endpointChecks = await (this.endpointChecksPromise || this.collectEndpointChecks(baseURL));
     const records = [...this.recordsById.values()];
     const finalAttempts = records.map(finalAttempt).filter(Boolean);
     const durations = finalAttempts.map((attempt) => attempt.durationMs);
@@ -1475,11 +1522,11 @@ class PerformanceHtmlReporter {
 
   async collectEndpointChecks(baseURL) {
     try {
-      const adminUserId = process.env.PW_ADMIN_USER_ID?.trim() || process.env.NEXT_PUBLIC_DEV_USER_ID?.trim() || '';
+      const adminAuth = await resolveAdminAuth(baseURL);
       const results = [];
 
       for (const check of buildEndpointChecks(baseURL)) {
-        results.push(await timedFetch(check, adminUserId));
+        results.push(await timedFetch(check, adminAuth));
       }
 
       return results;

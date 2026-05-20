@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 type Client = {
@@ -14,6 +16,14 @@ type User = {
   user_id: string;
   email: string;
 };
+
+function stepButton(page: Page, name: string) {
+  return page.locator('.manager-step-list-item').filter({ hasText: name }).first();
+}
+
+function stepWorkspace(page: Page) {
+  return page.locator('.manager-step-workspace');
+}
 
 test.describe('blocker workflow', () => {
   test('creates blockers, closes one, views closed blockers, and allows opening new blockers after resolution', async ({
@@ -61,11 +71,12 @@ test.describe('blocker workflow', () => {
     await page.getByRole('button', { name: 'Start Onboarding From Template' }).click();
     await expect(page.getByRole('status')).toContainText('Onboarding started');
 
-    const phasePanel = page.locator('.panel.subtle').filter({ hasText: 'Kickoff' }).first();
-    const stepRow = phasePanel.locator('.list-row').filter({ hasText: templateStepName }).first();
-    const followUpStepRow = phasePanel.locator('.list-row').filter({ hasText: followUpStepName }).first();
+    const workspace = stepWorkspace(page);
+    const stepRow = stepButton(page, templateStepName);
+    const followUpStepRow = stepButton(page, followUpStepName);
 
-    await stepRow.getByRole('button', { name: /View Blockers/ }).click();
+    await expect(workspace).toContainText(templateStepName);
+    await workspace.getByRole('button', { name: /View Blockers/ }).click();
     await expect(page.getByRole('dialog')).toContainText('Blockers');
 
     await page.getByPlaceholder('blocker title').fill(firstBlockerTitle);
@@ -75,14 +86,18 @@ test.describe('blocker workflow', () => {
     await expect(page.getByText(firstBlockerTitle).first()).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
 
-    await expect(stepRow).toContainText('status: blocked');
-    await expect(followUpStepRow).toContainText('status: not_started');
-    await followUpStepRow.locator('select').first().selectOption('in_progress');
-    await followUpStepRow.getByRole('button', { name: 'Update Status' }).click();
+    await expect(stepRow).toContainText('blocked');
+    await expect(followUpStepRow).toContainText('not started');
+    await followUpStepRow.click();
+    await expect(workspace).toContainText(followUpStepName);
+    await workspace.locator('select').first().selectOption('in_progress');
+    await workspace.getByRole('button', { name: 'Update Status' }).click();
     await expect(page.getByRole('status')).toContainText('Task status updated');
-    await expect(followUpStepRow).toContainText('status: in_progress');
+    await expect(followUpStepRow).toContainText('in progress');
 
-    await stepRow.getByRole('button', { name: /View Blockers/ }).click();
+    await stepRow.click();
+    await expect(workspace).toContainText(templateStepName);
+    await workspace.getByRole('button', { name: /View Blockers/ }).click();
 
     await page.getByPlaceholder('resolution notes').first().fill('Received signed contract and validated documents');
     await page.getByPlaceholder('reason (optional)').first().fill('Issue resolved by client legal team');
@@ -102,7 +117,7 @@ test.describe('blocker workflow', () => {
     await expect(page.getByText(secondBlockerTitle).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(stepRow.getByText('active blockers: 1')).toBeVisible();
+    await expect(workspace).toContainText('1 active blocker');
   });
 
   test('allows a client admin to resolve and update blockers from the client workspace', async ({
