@@ -53,17 +53,6 @@ function LoginForm() {
           <p className="eyebrow">Medido Health</p>
           <h1>Onboarding Workspace</h1>
           <p className="login-copy">Sign in with your assigned workspace account.</p>
-          <div className="login-notes">
-            <div>
-              <strong>Secure session</strong>
-            </div>
-            <div>
-              <strong>Role-aware access</strong>
-            </div>
-            <div>
-              <strong>No public signup</strong>
-            </div>
-          </div>
         </div>
 
         <article className="login-panel" aria-labelledby="login-title">

@@ -38,9 +38,10 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-playwright/types/**/*.ts",
     ".next-role-local/types/**/*.ts",
     "next-env.d.ts",
-    ".next-playwright/types/**/*.ts"
+    "/tmp/onboardos-next-build/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
